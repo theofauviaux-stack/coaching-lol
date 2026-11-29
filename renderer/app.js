@@ -40,7 +40,7 @@ const PERIODS = [['10', '10 dernières'], ['20', '20 dernières'], ['all', 'Tout
 const state = {
   data: null, page: 'accueil', playerId: null, period: '20', metric: null, sessionOpen: null, settingsTab: 'joueur',
   code: '', setupFirst: null, busy: false, loginMsg: '', shake: false, loginView: 'welcome', wlOut: false, updBusy: false, updMsg: '',
-  gameFilter: 'all', q: '', showCodes: {}, drawer: null, pending: false,
+  gameFilter: 'all', gameRoles: {}, q: '', showCodes: {}, drawer: null, pending: false,
   collapsed: (() => { try { return localStorage.getItem('collapsed') === '1'; } catch (e) { return false; } })()
 };
 
@@ -819,13 +819,28 @@ function bilanSection(p) {
 function pageParties() {
   const d = D(), p = player();
   if (!p) return `<h1>Parties</h1><div class="empty">Aucune donnée pour l'instant.</div>`;
-  let gs = d.games.filter(g => g.playerId === p.id).sort((a, b) => b.date - a.date);
+  const mine = d.games.filter(g => g.playerId === p.id).sort((a, b) => b.date - a.date);
+  // rôle de chaque partie (partie perso au poste inconnu : comptée au rôle du joueur)
+  const roleOf = g => g.role || p.role;
+  const counts = {};
+  for (const g of mine) counts[roleOf(g)] = (counts[roleOf(g)] || 0) + 1;
+  const others = ROLES.filter(r => r !== p.role && counts[r]);
+  // par défaut : seulement les parties à son rôle ; les autres se choisissent en haut
+  let sel = p.role ? state.gameRoles[p.id] || '' : 'all';
+  if (sel && sel !== 'all' && !counts[sel]) sel = '';
+  const shown = sel === 'all' ? mine : mine.filter(g => roleOf(g) === (sel || p.role));
+  let gs = shown;
   const total = gs.length;
   const persos = gs.filter(g => g.custom).length;
   if (state.gameFilter === 'w') gs = gs.filter(g => g.win);
   if (state.gameFilter === 'l') gs = gs.filter(g => !g.win);
   const q = state.q.trim().toLowerCase();
   if (q) gs = gs.filter(g => [g.champion, g.opponent, champInfo(g.champion) && champInfo(g.champion)[1], champInfo(g.opponent) && champInfo(g.opponent)[1]].some(x => String(x || '').toLowerCase().includes(q)));
+  const tag = g => {
+    if (g.custom) return `<span class="chip accent" data-tip="${g.pending ? 'Partie personnalisée ajoutée : ton coach la reprend à sa prochaine ouverture de l\'app. ' : 'Partie personnalisée : '}pas comptée dans les statistiques ni les LP">Perso</span>`;
+    if (sel === 'all' && roleOf(g) !== p.role) return `<span class="chip" data-tip="Jouée ${esc(roleOf(g))} : hors rôle, pas comptée dans les statistiques">${esc(roleOf(g))}</span>`;
+    return g.comment || g.mental ? icon('book', 15, 'muted') : '';
+  };
   const rows = gs.map(g => `<tr class="click" data-action="game" data-id="${esc(g.matchId)}">
       <td class="l muted">${dateTimeFr(g.date)}</td>
       <td class="l">${img(g.champion)}${champ(g.champion)} <span class="faint">contre</span> ${champ(g.opponent) || '?'}</td>
@@ -835,15 +850,21 @@ function pageParties() {
       <td class="${g.goldDiff15 > 0 ? 'ok' : g.goldDiff15 < 0 ? 'red' : ''}">${Stats.fmt(g.goldDiff15, 'diff')}</td>
       <td>${g.deaths15 === null || g.deaths15 === undefined ? '—' : g.deaths15}</td>
       <td>${g.custom ? '<span class="faint">—</span>' : lpCell(g)}</td>
-      <td>${g.custom ? `<span class="chip accent" data-tip="${g.pending ? 'Partie personnalisée ajoutée : ton coach la reprend à sa prochaine ouverture de l\'app. ' : 'Partie personnalisée : '}pas comptée dans les statistiques ni les LP">Perso</span>` : g.role !== p.role ? '<span class="chip">hors rôle</span>' : g.comment || g.mental ? icon('book', 15, 'muted') : ''}</td></tr>`).join('');
-  return `<h1>Parties</h1>
-    <div class="sub">${total - persos} partie${total - persos > 1 ? 's' : ''} classée${total - persos > 1 ? 's' : ''} en solo${persos ? ` et ${persos} personnalisée${persos > 1 ? 's' : ''} (pas comptée${persos > 1 ? 's' : ''} dans les statistiques)` : ''}. Clique sur une partie pour voir le détail${canEdit() ? ' et ajouter ton suivi' : ''}.
+      <td>${tag(g)}</td></tr>`).join('');
+  const roleBtn = (v, label, n, tip) => `<button class="${sel === v ? 'on' : ''}" data-action="grole" data-v="${v}" data-tip="${esc(tip)}">${label}<span class="seg-n">${n}</span></button>`;
+  const me = isPlayerSpace();
+  const roleSeg = p.role ? `<div class="seg role-seg">${roleBtn('', esc(p.role), counts[p.role] || 0, `Parties à ${me ? 'ton' : 'son'} rôle : celles comptées dans les statistiques`)}${others.map(r => roleBtn(r, esc(r), counts[r], 'Parties jouées ' + r + ' : hors rôle, pas comptées dans les statistiques')).join('')}${roleBtn('all', 'Tous les rôles', mine.length, 'Toutes les parties, quel que soit le rôle')}</div>` : '';
+  const ranked = total - persos, pl = n => (n > 1 ? 's' : '');
+  const scope = sel === 'all' ? 'à tous les rôles' : 'au rôle ' + esc(sel || p.role);
+  const hint = sel ? ` Seules les parties au rôle ${esc(p.role)} comptent dans les statistiques.` : others.length ? ` ${me ? 'Tes' : 'Ses'} parties à un autre rôle se choisissent en haut à droite.` : '';
+  return `<div class="row parties-head"><h1>Parties</h1><span class="spacer"></span>${roleSeg}</div>
+    <div class="sub">${ranked} partie${pl(ranked)} classée${pl(ranked)} en solo ${scope}${persos ? ` et ${persos} personnalisée${pl(persos)} (pas comptée${pl(persos)} dans les statistiques)` : ''}.${hint} Clique sur une partie pour voir le détail${canEdit() ? ' et ajouter ton suivi' : ''}.
       <br><span class="small">LP : calculés automatiquement à partir du rang relevé toutes les 5 minutes (≈ = estimation). Inconnus pour les parties jouées avant le début du suivi.</span></div>
     <div class="row" style="margin-bottom:14px">
       <div class="seg">${[['all', 'Toutes'], ['w', 'Victoires'], ['l', 'Défaites']].map(([k, l]) => `<button class="${state.gameFilter === k ? 'on' : ''}" data-action="gfilter" data-v="${k}">${l}</button>`).join('')}</div>
       <span class="spacer"></span>${isPlayerSpace() ? `<button class="btn" data-action="custom-open" data-tip="Importer une partie personnalisée (scrim) depuis l'historique de ton client LoL">${icon('plus', 15)} Partie perso</button>` : ''}<input id="q" data-input="q" placeholder="Chercher un champion…" value="${esc(state.q)}" style="width:240px"></div>
     ${rows ? `<table class="table"><tr><th class="l">Date</th><th class="l">Partie</th><th>Rés.</th><th>K/D/A</th><th>KP</th><th>CS/min</th><th>Vision/min</th><th>Écart or 15</th><th>Morts &lt;15</th><th>LP</th><th></th></tr>${rows}</table>`
-      : `<div class="empty">${total ? 'Aucune partie ne correspond.' : 'Les parties arrivent automatiquement après chaque partie classée.'}</div>`}`;
+      : `<div class="empty">${total ? 'Aucune partie ne correspond.' : mine.length ? `Aucune partie ${scope} pour l'instant.` : 'Les parties arrivent automatiquement après chaque partie classée.'}</div>`}`;
 }
 
 // ======================================================================== détail d'une partie (panneau latéral)
@@ -873,7 +894,7 @@ function renderDrawer() {
        ${g.objectiveMet === true || g.objectiveMet === false ? `<label>Objectif de la partie</label><div>${g.objectiveMet ? 'Atteint' : 'Pas atteint'}</div>` : ''}
        ${g.comment ? `<label>Commentaire du coach</label><div class="note">${esc(g.comment)}</div>` : ''}
        ${!g.mental && !g.comment && g.objectiveMet !== true && g.objectiveMet !== false ? '<div class="muted small">Pas encore de commentaire du coach sur cette partie.</div>' : ''}`;
-  morph($('#drawer'), `<div class="row"><span class="chip ${g.win ? 'accent' : 'red'}">${g.win ? 'Victoire' : 'Défaite'}</span><span class="muted small">${dateTimeFr(g.date)} · ${g.duration} min</span>${g.custom ? '<span class="chip" data-tip="Partie personnalisée : pas comptée dans les statistiques ni les LP">Perso</span>' : ''}<span class="spacer"></span><button class="icon-btn" data-action="close-drawer">${icon('close', 18)}</button></div>
+  morph($('#drawer'), `<div class="row"><span class="chip ${g.win ? 'accent' : 'red'}">${g.win ? 'Victoire' : 'Défaite'}</span><span class="muted small">${dateTimeFr(g.date)} · ${g.duration} min</span>${g.custom ? '<span class="chip" data-tip="Partie personnalisée : pas comptée dans les statistiques ni les LP">Perso</span>' : g.role && g.role !== p.role ? `<span class="chip" data-tip="Jouée ${esc(g.role)} alors que son rôle est ${esc(p.role)} : pas comptée dans les statistiques">hors rôle</span>` : ''}<span class="spacer"></span><button class="icon-btn" data-action="close-drawer">${icon('close', 18)}</button></div>
     <div class="game-head">${img(g.champion, '')}<div><h2 style="margin:0">${champ(g.champion)}</h2><div class="muted small">${esc(g.role)} · côté ${esc(g.side || '?')} · niveau ${g.level || '?'}</div></div><span class="spacer"></span>
       ${g.opponent ? `<div class="vs" style="text-align:center"><div class="faint tiny">contre</div>${img(g.opponent, '')}<div class="small">${champ(g.opponent)}</div></div>` : ''}</div>
     ${(edit && isCoach()) || isPlayerSpace() ? `<button class="btn primary mo-open" data-action="moments" data-id="${esc(g.matchId)}">${icon('target', 15)} Moments clés de la partie</button>` : ''}
@@ -2106,7 +2127,14 @@ document.addEventListener('click', async e => {
     case 'upd-install': updInstall(); break;
     case 'open-player': state.playerId = id; state.page = 'dashboard'; state.metric = null; render(); $('#page').scrollTop = 0; break;
     case 'res-close': el.closest('.res-card').remove(); break;
-    case 'res-see': el.closest('.res-card').remove(); state.playerId = id; state.page = 'parties'; render(); $('#page').scrollTop = 0; break;
+    case 'res-see': {
+      el.closest('.res-card').remove();
+      state.playerId = id; state.page = 'parties';
+      // partie jouée à un autre rôle : la page s'ouvre sur ce rôle pour qu'elle soit visible
+      const pl = D().players.find(x => x.id === id), role = el.dataset.role;
+      if (pl && role && state.gameRoles[id] !== 'all') state.gameRoles[id] = role === pl.role ? '' : role;
+      render(); $('#page').scrollTop = 0; break;
+    }
     case 'player-settings': state.playerId = id; state.page = 'parametres'; state.settingsTab = 'joueur'; render(); break;
     case 'period': state.period = el.dataset.v; render(); break;
     case 'metric': state.metric = el.dataset.metric; render(); break;
@@ -2150,6 +2178,7 @@ document.addEventListener('click', async e => {
     }
     case 'bilan-del': { e.preventDefault(); if (!confirm('Supprimer ce bilan (aussi chez le joueur) ?')) break; apply(await window.api.deleteBilan(player().id, id)); break; }
     case 'gfilter': state.gameFilter = el.dataset.v; render(); break;
+    case 'grole': if (state.playerId) state.gameRoles[state.playerId] = el.dataset.v; render(); break;
     case 'game': openGame(id); break;
     case 'close-drawer': closeDrawer(); break;
     case 'gset': {
@@ -2636,6 +2665,7 @@ document.addEventListener('focusout', () => { if (state.pending) setTimeout(() =
 window.api.onAlert(a => toast(a.title + ' — ' + a.body, 'ok', 9000));
 // Fin de partie (coach) : pop-up qui reste jusqu'à ce qu'on la ferme ; 3 au plus, la plus récente en haut
 function resultCard(r) {
+  const offRole = p => { const pl = ((D() && D().players) || []).find(x => x.id === p.playerId); return !!(p.role && pl && pl.role && p.role !== pl.role); };
   const verdict = p => (r.remake ? 'Partie annulée' : p.win ? 'Victoire' : 'Défaite');
   const kind = r.remake ? 'remake' : r.players.every(p => p.win) ? 'win' : r.players.every(p => !p.win) ? 'loss' : 'mixed';
   const mins = Math.round(r.duration / 60);
@@ -2644,9 +2674,9 @@ function resultCard(r) {
       <div class="res-main">
         <div class="res-who"><b class="res-verdict ${r.remake ? '' : p.win ? 'ok' : 'ko'}">${verdict(p)}</b> · ${esc(p.name)}${p.smurf ? ` <span class="faint">(smurf ${esc(p.smurf)})</span>` : ''}</div>
         <div class="res-kda"><b>${p.k}</b> / <b class="res-d">${p.d}</b> / <b>${p.a}</b><span class="muted">${champ(p.champion)}</span></div>
-        <div class="faint tiny">KDA ${p.kda === null ? 'parfait' : String(p.kda).replace('.', ',')} · ${p.cs} CS · ${mins} min</div>
+        <div class="faint tiny">KDA ${p.kda === null ? 'parfait' : String(p.kda).replace('.', ',')} · ${p.cs} CS · ${mins} min${offRole(p) ? ` · ${esc(p.role)} (hors rôle)` : ''}</div>
       </div>
-      <button class="btn sm" data-action="res-see" data-id="${esc(p.playerId)}">Voir ses parties</button>
+      <button class="btn sm" data-action="res-see" data-id="${esc(p.playerId)}" data-role="${esc(p.role || '')}">Voir ses parties</button>
     </div>`).join('');
   return `<div class="res-head">${icon(kind === 'loss' ? 'flat' : 'trophy', 16)}<b>Partie terminée</b><span class="spacer"></span><button class="icon-btn" data-action="res-close" aria-label="Fermer">${icon('close', 15)}</button></div>${rows}`;
 }

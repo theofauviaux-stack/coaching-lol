@@ -58,8 +58,12 @@ function mockFetch(rankWins) {
   const start = n => 1763000000000 + n * 3600000;
   const T1 = start(106) - 10 * 60000, T3 = start(106) + 31 * 60000;
   const r1 = await syncPlayer(data, client, p, { maxGames: 30, now: () => T1 });
-  assert.strictEqual(r1.added, 4, 'parties au rôle ajoutées');
-  assert.strictEqual(r1.ignored, 1, 'partie hors rôle ignorée');
+  assert.strictEqual(r1.added, 5, 'toutes les parties ajoutées');
+  assert.strictEqual(r1.offRole, 1, 'dont une à un autre rôle');
+  assert.strictEqual(r1.ignored, 0);
+  const hors = data.games.find(x => x.matchId === 'EUW1_103');
+  assert.strictEqual(hors.role, 'Top', 'partie hors rôle gardée avec son rôle');
+  assert.ok(calls.some(u => u.includes('EUW1_103/timeline')), 'avec sa timeline (détail complet)');
   assert.strictEqual(p.puuid, 'PUUID-1');
   const g = data.games.find(x => x.matchId === 'EUW1_101');
   assert.strictEqual(g.role, 'Jungle');
@@ -77,7 +81,7 @@ function mockFetch(rankWins) {
   calls = [];
   const r2 = await syncPlayer(data, client, p, { maxGames: 30, now: () => T1 });
   assert.strictEqual(r2.added, 0);
-  assert.strictEqual(data.games.length, 4);
+  assert.strictEqual(data.games.length, 5);
   assert.ok(!calls.some(u => /matches\/EUW1_\d+$/.test(u)), 'pas de re-téléchargement');
 
   // LP : une seule nouvelle partie classée depuis le dernier relevé
@@ -98,7 +102,7 @@ function mockFetch(rankWins) {
   assert.strictEqual(by['KP'].obj.value, 0.65);
   assert.strictEqual(by['LP net'].value, 20);
   const pool = Stats.groupBy(Stats.playerGames(data, p), 'champion');
-  assert.strictEqual(pool.reduce((s, c) => s + c.games, 0), 5);
+  assert.strictEqual(pool.reduce((s, c) => s + c.games, 0), 5, 'la partie hors rôle ne compte pas dans les statistiques');
 
   // sessions
   const ses = { playerId: 'p1', date: new Date(1763000000000 + 103.5 * 3600000).toISOString().slice(0, 10), kpi: 'Morts avant 15 min', target: 2 };
@@ -119,6 +123,16 @@ function mockFetch(rankWins) {
   const st3 = new Store(dir);
   assert.strictEqual(st3.data.players.length, 0);
   assert.ok(fs.readdirSync(dir).some(f => f.includes('illisible')), 'fichier corrompu mis de côté');
+  // données d'avant la 1.6.26 : les parties écartées pour leur rôle sont redemandées, pas les autres
+  const old = emptyData(); old.version = 1;
+  old.ignored = [{ playerId: 'p1', matchId: 'A', role: 'Top' }, { playerId: 'p1', matchId: 'B', role: 'supprimée' }, { playerId: 'p1', matchId: 'C', role: '?' }, { playerId: 'p1', matchId: 'D', role: 'Support' }];
+  fs.writeFileSync(path.join(dir, 'coaching-data.json'), JSON.stringify(old));
+  const st4 = new Store(dir);
+  assert.deepStrictEqual(st4.data.ignored.map(g => g.matchId), ['B', 'C']);
+  assert.strictEqual(st4.data.version, 2);
+  st4.data.ignored.push({ playerId: 'p1', matchId: 'E', role: 'Mid' }); // version 2 : plus touché
+  st4.save();
+  assert.deepStrictEqual(new Store(dir).data.ignored.map(g => g.matchId), ['B', 'C', 'E']);
 
   console.log('✅ Tous les tests passent');
 })().catch(e => { console.error('❌', e); process.exit(1); });

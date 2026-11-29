@@ -100,6 +100,13 @@ module.exports = async function ({ app, win, fs, path }) {
     await js(`document.querySelector('#results .res-card [data-action="res-see"]').click(); 0`);
     await wait(400);
     out.voirSesParties = await js(`state.page`);
+    // partie jouée à un autre rôle : la pop-up le dit et « Voir ses parties » ouvre ce rôle
+    await js(`showResult({ gameId: 2, duration: 1500, remake: false, players: [{ playerId: 'p1', name: 'UCE Uawawa', champion: 'Ahri', role: 'Mid', win: true, k: 6, d: 1, a: 7, kda: 13, cs: 210 }] }); 0`);
+    out.popupHorsRole = await js(`document.querySelector('#results .res-card').innerText.replace(/\\s+/g, ' ').trim()`);
+    await js(`document.querySelector('#results .res-card [data-action="res-see"]').click(); 0`);
+    await wait(400);
+    out.voirHorsRole = await js(`({ page: state.page, role: state.gameRoles.p1, lignes: [...document.querySelectorAll('tr[data-action="game"] td:nth-child(2)')].map(td => td.innerText.split(' contre ')[0].trim()) })`);
+    await js(`document.querySelector('.role-seg [data-v=""]').click(); 0`);
     await js(`showResult({ gameId: 1, duration: 600, remake: false, players: [{ playerId: 'p1', name: 'Test', champion: 'Ahri', win: false, k: 1, d: 5, a: 2, kda: 0.6, cs: 80 }] }); 0`);
     await js(`document.querySelector('#results .res-card [data-action="res-close"]').click(); 0`);
     await wait(200);
@@ -121,6 +128,23 @@ module.exports = async function ({ app, win, fs, path }) {
     await js(`state.playerId = 'p1'; state.page = 'parties'; render(); 0`);
     await wait(600);
     await shot('l8a-parties');
+    // choix du rôle en haut : son rôle par défaut, puis Mid, tous les rôles, et retour
+    const lignes = `[...document.querySelectorAll('tr[data-action="game"] td:nth-child(2)')].map(td => td.innerText.split(' contre ')[0].trim())`;
+    out.pageParties = {};
+    out.pageParties.defaut = await js(`({ lignes: ${lignes}, boutons: [...document.querySelectorAll('.role-seg button')].map(b => b.innerText.replace(/\\s+/g, '')), actif: document.querySelector('.role-seg button.on').innerText.replace(/\\s+/g, '') })`);
+    out.pageParties.defaut.boutons = out.pageParties.defaut.boutons.map(x => x.replace('Touslesrôles', 'Tous les rôles'));
+    out.pageParties.texte = await js(`document.querySelector('.sub').innerText.replace(/\\s+/g, ' ')`);
+    await js(`document.querySelector('.role-seg [data-v="Mid"]').click(); 0`);
+    await wait(300);
+    out.pageParties.mid = await js(lignes);
+    await js(`document.querySelector('.role-seg [data-v="all"]').click(); 0`);
+    await wait(300);
+    out.pageParties.tous = await js(`({ lignes: ${lignes}, etiquettes: [...document.querySelectorAll('tr[data-action="game"] td:last-child')].map(td => td.innerText.trim()) })`);
+    out.pageParties.texteTous = await js(`document.querySelector('.sub').innerText.replace(/\\s+/g, ' ')`);
+    await shot('l8a2-parties-tous-les-roles');
+    await js(`document.querySelector('.role-seg [data-v=""]').click(); 0`);
+    await wait(300);
+    out.pageParties.retour = await js(lignes);
     await js(`document.querySelector('[data-action="game"]').click(); 0`);
     await wait(600);
     await shot('l8b-panneau-partie');

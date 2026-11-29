@@ -108,14 +108,16 @@ assert.deepStrictEqual(cr.data['1'], [0.75, 0.25, 0, 0, 0]);
 // ---------------- fin de partie : résultat des joueurs suivis
 {
   const m = { metadata: { matchId: 'EUW1_42' }, info: { gameId: 42, gameDuration: 1712, participants: [
-    { puuid: 'P1', championName: 'LeeSin', win: true, kills: 7, deaths: 2, assists: 9, totalMinionsKilled: 150, neutralMinionsKilled: 40 },
-    { puuid: 'P2', championName: 'Thresh', win: true, kills: 1, deaths: 0, assists: 14, totalMinionsKilled: 30, neutralMinionsKilled: 0 },
+    { puuid: 'P1', championName: 'LeeSin', teamPosition: 'JUNGLE', win: true, kills: 7, deaths: 2, assists: 9, totalMinionsKilled: 150, neutralMinionsKilled: 40 },
+    { puuid: 'P2', championName: 'Thresh', teamPosition: '', individualPosition: 'UTILITY', win: true, kills: 1, deaths: 0, assists: 14, totalMinionsKilled: 30, neutralMinionsKilled: 0 },
     { puuid: 'X', championName: 'Jinx', win: false, kills: 3, deaths: 8, assists: 2 }] } };
   const r = live.gameResult(m, [{ playerId: 'a', puuid: 'P1' }, { playerId: 'b', puuid: 'P2', smurf: 'Smurf#EUW' }, { playerId: 'c', puuid: 'ABSENT' }]);
   assert.strictEqual(r.duration, 1712);
   assert.strictEqual(r.remake, false);
   assert.deepStrictEqual(r.players.map(p => [p.playerId, p.champion, p.win, p.k, p.d, p.a, p.kda, p.cs, p.smurf]),
     [['a', 'LeeSin', true, 7, 2, 9, 8, 190, null], ['b', 'Thresh', true, 1, 0, 14, null, 30, 'Smurf#EUW']], 'KDA parfait (0 mort) : null');
+  assert.deepStrictEqual(r.players.map(p => p.role), ['Jungle', 'Support'], 'rôle joué (pour ouvrir ses parties au bon rôle)');
+  assert.strictEqual(live.gameResult(m, [{ playerId: 'x', puuid: 'X' }]).players[0].role, '', 'poste inconnu');
   assert.strictEqual(live.gameResult(m, [{ playerId: 'c', puuid: 'ABSENT' }]), null, 'aucun joueur suivi : rien');
   assert.strictEqual(live.gameResult({}, []), null);
   const remake = JSON.parse(JSON.stringify(m)); remake.info.gameDuration = 205; remake.info.participants[0].gameEndedInEarlySurrender = true;

@@ -35,9 +35,20 @@ const DEFAULT_AXES = [
   'Diagnostic initial', 'Bilan de cycle'
 ];
 
+// Données d'une version précédente : mises à niveau au chargement.
+function upgrade(d) {
+  if ((d.version || 1) < 2) {
+    // 1.6.26 : les parties jouées à un autre rôle ne sont plus écartées ; celles écartées avant sont redemandées
+    // (restent écartées : les parties retirées à la main et celles au poste inconnu)
+    d.ignored = d.ignored.filter(g => g.role === 'supprimée' || g.role === '?' || !g.role);
+    d.version = 2;
+  }
+  return d;
+}
+
 function emptyData() {
   return {
-    version: 1,
+    version: 2,
     settings: {
       apiKey: '',
       autoSyncMinutes: 30,
@@ -74,7 +85,7 @@ class Store {
       d.settings = Object.assign(base.settings, d.settings || {});
       for (const k of ['players', 'games', 'ignored', 'ranks', 'sessions', 'reports']) if (!Array.isArray(d[k])) d[k] = [];
       for (const [k, v] of Object.entries(DEFAULT_OBJECTIVES)) if (!d.settings.objectives[k]) d.settings.objectives[k] = v;
-      return d;
+      return upgrade(d);
     } catch (e) {
       if (fs.existsSync(this.file)) {
         // fichier illisible : on le met de côté au lieu de l'écraser
@@ -95,9 +106,9 @@ class Store {
     const base = emptyData();
     d.settings = Object.assign(base.settings, d.settings || {});
     for (const k of ['players', 'games', 'ignored', 'ranks', 'sessions', 'reports']) if (!Array.isArray(d[k])) d[k] = [];
-    this.data = d;
+    this.data = upgrade(d);
     this.save();
   }
 }
 
-module.exports = { Store, emptyData, DEFAULT_OBJECTIVES, DEFAULT_AXES };
+module.exports = { Store, emptyData, upgrade, DEFAULT_OBJECTIVES, DEFAULT_AXES };

@@ -3,7 +3,8 @@
 Application privée (Mac et Windows) de suivi de coaching League of Legends.
 
 - **Écran de code à 4 chiffres** au démarrage : le code coach ouvre tous les joueurs ; le code d'un joueur n'ouvre que son espace, en lecture seule.
-- Le coach ajoute un joueur avec son pseudo Riot (Nom#TAG), sa région et son rôle. L'app récupère toute seule, en arrière-plan, ses parties **SoloQ jouées à ce rôle** (CS à 10 min, écarts d'or et d'XP à 10 et 15 min, morts avant 15 min…) et son rang, grâce à la clé API Riot personnelle du coach.
+- Le coach ajoute un joueur avec son pseudo Riot (Nom#TAG), sa région et son rôle. L'app récupère toute seule, en arrière-plan, ses parties **SoloQ** (CS à 10 min, écarts d'or et d'XP à 10 et 15 min, morts avant 15 min…) et son rang, grâce à la clé API Riot personnelle du coach.
+- Statistiques, objectifs, erreurs récurrentes, bilans et cours conseillés ne comptent que les parties jouées **à son rôle**. Depuis la 1.6.26, les parties jouées à un autre rôle sont gardées aussi (avant : écartées) : la page Parties montre par défaut seulement celles à son rôle, et un choix en haut à droite affiche les autres (un bouton par rôle joué, avec le nombre de parties, et « Tous les rôles », où chaque partie hors rôle porte son rôle). Les parties écartées avant la 1.6.26 sont redemandées à Riot à la première synchro (les plus récentes d'abord) ; restent écartées celles retirées à la main et celles au poste inconnu. Dans la pop-up de fin de partie, une partie hors rôle est signalée et « Voir ses parties » ouvre ce rôle.
 - **Paramètres par joueur** : objectifs, cartes du tableau de bord, axes de travail des séances, code d'accès.
 - Tableau de bord interactif (survol des points = détail de la partie, clic = panneau de détail), forme récente, objectifs, champions, adversaires.
 - Séances de coaching avec indicateur suivi : moyenne avant et depuis la séance, cible, courbe partie par partie.

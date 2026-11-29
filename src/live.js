@@ -11,6 +11,7 @@ const BUNDLED_RATES = require('./role-rates.json');
 // jour chaque jour), Châtiment = jungle, petits indices tirés des sorts, rôle coaché de nos joueurs.
 const POSITIONS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
 const ROLE_POS = { Top: 'TOP', Jungle: 'JUNGLE', Mid: 'MIDDLE', ADC: 'BOTTOM', Support: 'UTILITY' };
+const POS_ROLE = Object.fromEntries(Object.entries(ROLE_POS).map(([r, p]) => [p, r]));
 const SMITE = 11;
 const SPELL_HINTS = { 7: { BOTTOM: 0.8 }, 3: { UTILITY: 0.8 }, 12: { TOP: 0.6, MIDDLE: 0.2 }, 21: { MIDDLE: 0.3, BOTTOM: 0.2 } };
 const PERMS = (function perms(a) { return a.length <= 1 ? [a] : a.flatMap((x, i) => perms(a.slice(0, i).concat(a.slice(i + 1))).map(p => [x].concat(p))); })([0, 1, 2, 3, 4]);
@@ -188,7 +189,7 @@ function gameResult(match, tracked) {
     const p = info.participants.find(x => x.puuid === t.puuid);
     if (!p || players.some(x => x.playerId === t.playerId)) continue;
     const k = p.kills || 0, d = p.deaths || 0, a = p.assists || 0;
-    players.push({ playerId: t.playerId, smurf: t.smurf || null, champion: p.championName || '', win: !!p.win, k, d, a,
+    players.push({ playerId: t.playerId, smurf: t.smurf || null, champion: p.championName || '', role: POS_ROLE[p.teamPosition] || POS_ROLE[p.individualPosition] || '', win: !!p.win, k, d, a,
       kda: d ? Math.round((k + a) / d * 10) / 10 : null, cs: (p.totalMinionsKilled || 0) + (p.neutralMinionsKilled || 0) });
   }
   if (!players.length) return null;

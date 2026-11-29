@@ -14,8 +14,9 @@ function updatePlayer(data, target, patch) {
     target.puuid = '';
     target.lastSync = null;
   } else if (roleChanged) {
-    // nouveau rôle : les parties écartées « hors rôle » sont réexaminées (celles retirées à la main restent retirées)
-    data.ignored = data.ignored.filter(g => !(g.playerId === id && g.role !== 'supprimée'));
+    // nouveau rôle : toutes ses parties sont déjà gardées (les statistiques suivent le nouveau rôle) ;
+    // les éventuelles parties encore écartées pour leur rôle sont redemandées (retirées à la main ou poste inconnu : non)
+    data.ignored = data.ignored.filter(g => !(g.playerId === id && g.role !== 'supprimée' && g.role !== '?'));
   }
   Object.assign(target, patch);
   return { resync: accountChanged || roleChanged, accountChanged, roleChanged };

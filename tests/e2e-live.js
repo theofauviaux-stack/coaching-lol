@@ -142,6 +142,9 @@ function startRiot() {
   d.settings.items = { 1055: ['Lame de Doran', 450], 2003: ['Potion de soin', 50], 3133: ['Marteau de guerre de Caulfield', 1100], 3071: ['Couperet noir', 3000] };
   d.games.push({ matchId: 'EUW1_7300000099', playerId: 'p1', date: NOW - 3600000, role: 'Top', champion: 'Darius', opponent: 'Garen', win: false, duration: 20, kills: 1, deaths: 2, assists: 0, teamKills: 3,
     cs: 140, gold: 7400, damage: 9000, vision: 12, wardsPlaced: 4, wardsKilled: 1, pinks: 1, level: 13, side: 'Bleu', cs10: 70, goldDiff10: -200, xpDiff10: 0, goldDiff15: -300, deaths15: 1, lpDelta: null, mental: null, objectiveMet: null, comment: '' });
+  // partie jouée à un autre rôle (Mid pour un Top) : cachée par défaut dans Parties
+  d.games.push({ matchId: 'EUW1_7300000098', playerId: 'p1', date: NOW - 2 * 3600000, role: 'Mid', champion: 'Ahri', opponent: 'Syndra', win: true, duration: 25, kills: 6, deaths: 1, assists: 7, teamKills: 18,
+    cs: 210, gold: 11000, damage: 21000, vision: 18, wardsPlaced: 8, wardsKilled: 2, pinks: 2, level: 15, side: 'Rouge', cs10: 82, goldDiff10: 400, xpDiff10: 250, goldDiff15: 800, deaths15: 0, lpDelta: 21, mental: null, objectiveMet: null, comment: '' });
   d.settings.apiKey = 'RGAPI-test-en-direct';
   d.settings.lolPath = path.join(DIR, 'Jeux');
   fs.writeFileSync(path.join(DIR, 'coach', 'coaching-data.json'), JSON.stringify(d));
@@ -201,6 +204,16 @@ function startRiot() {
   assert.ok(/7 \/ 2 \/ 9/.test(r.popup.texte) && /KDA 8 · 190 CS · 29 min/.test(r.popup.texte), r.popup.texte);
   assert.ok(/1 \/ 0 \/ 14/.test(r.popup.texte) && /KDA parfait/.test(r.popup.texte), r.popup.texte);
   assert.strictEqual(r.popupApresFermeture, 0, 'pop-up fermée');
+  // pop-up d'une partie jouée à un autre rôle : « Voir ses parties » ouvre ce rôle
+  assert.ok(/Mid \(hors rôle\)/.test(r.popupHorsRole), r.popupHorsRole);
+  assert.deepStrictEqual(r.voirHorsRole, { page: 'parties', role: 'Mid', lignes: ['Ahri'] });
+  // page Parties : seulement son rôle par défaut, les autres au choix en haut
+  assert.deepStrictEqual(r.pageParties.defaut, { lignes: ['Darius'], boutons: ['Top1', 'Mid1', 'Tous les rôles2'], actif: 'Top1' }, JSON.stringify(r.pageParties.defaut));
+  assert.ok(/1 partie classée en solo au rôle Top\./.test(r.pageParties.texte) && /autre rôle se choisissent en haut/.test(r.pageParties.texte), r.pageParties.texte);
+  assert.deepStrictEqual(r.pageParties.mid, ['Ahri']);
+  assert.deepStrictEqual(r.pageParties.tous, { lignes: ['Darius', 'Ahri'], etiquettes: ['', 'Mid'] });
+  assert.ok(/Seules les parties au rôle Top comptent dans les statistiques/.test(r.pageParties.texteTous), r.pageParties.texteTous);
+  assert.deepStrictEqual(r.pageParties.retour, ['Darius'], 'retour à son rôle');
   assert.strictEqual(r.voirSesParties, 'parties', '« Voir ses parties » ouvre les parties du joueur');
   assert.ok(/Partie classée en cours/.test(r.notification) && /UCE Uawawa/.test(r.notification), r.notification);
   assert.ok(/UCE Questinou sur son smurf Quest Smurf#EUW \(Jhin\)/.test(r.notificationSmurf), r.notificationSmurf);

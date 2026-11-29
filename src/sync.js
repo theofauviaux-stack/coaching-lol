@@ -89,7 +89,7 @@ async function syncPlayer(data, client, player, opts = {}) {
   const batch = todo.slice(Math.max(0, todo.length - maxGames)); // les plus récentes en priorité
 
   const added = [];
-  let ignored = 0;
+  let ignored = 0, offRole = 0;
   for (let i = 0; i < batch.length; i++) {
     const id = batch[i];
     onProgress(`Partie ${i + 1}/${batch.length}…`);
@@ -98,11 +98,14 @@ async function syncPlayer(data, client, player, opts = {}) {
     const p = match.info.participants.find(x => x.puuid === player.puuid);
     if (!p) continue;
     const role = POSTES[p.teamPosition] || POSTES[p.individualPosition] || '';
-    if (role !== player.role) {
-      data.ignored.push({ matchId: id, playerId: player.id, role: role || '?', date: match.info.gameStartTimestamp || match.info.gameCreation });
+    if (!role) {
+      // poste inconnu : partie écartée
+      data.ignored.push({ matchId: id, playerId: player.id, role: '?', date: match.info.gameStartTimestamp || match.info.gameCreation });
       ignored++;
       continue;
     }
+    // parties jouées à un autre rôle : gardées (page Parties, « autres rôles »), mais hors statistiques
+    if (role !== player.role) offRole++;
     let tl = null;
     try { tl = await client.timeline(id, player.region); } catch (e) { if (e.code === 'KEY') throw e; }
     const g = gameFromMatch(match, tl, p, player.id);
@@ -120,7 +123,7 @@ async function syncPlayer(data, client, player, opts = {}) {
   player.status = 'ok';
   const remaining = Math.max(0, todo.length - batch.length);
   player.statusText = remaining ? 'Récupération de l\'historique : encore ' + remaining + ' partie(s) à vérifier' : 'À jour';
-  return { added: added.length, ignored, remaining };
+  return { added: added.length, offRole, ignored, remaining };
 }
 
 module.exports = { syncPlayer, gameFromMatch, rankScore, rankLabel, POSTES, TIERS_FR };

@@ -894,3 +894,7 @@ a.an-time { color: var(--accent); font-weight: 700; cursor: pointer; text-decora
 .res-kda .res-d { color: var(--red); }
 .res-kda .muted { font-size: 12.5px; font-weight: 500; margin-left: 8px; }
 @keyframes resIn { from { opacity: 0; transform: translateX(28px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ------------------------------------------------------------------ Parties : choix du rôle */
+.seg button .seg-n { margin-left: 7px; font-weight: 500; font-size: 11.5px; color: var(--faint); }
+.seg button.on .seg-n { color: var(--muted); }

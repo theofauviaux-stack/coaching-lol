@@ -25,9 +25,11 @@ const { syncPlayer } = require('../src/sync');
   let r, lots = 0;
   do { r = await syncPlayer(data, client, p, { maxGames: 30 }); lots++; } while (r.remaining > 0 && lots < 20);
   assert.deepStrictEqual(pages.slice(0, 3), [0, 100, 200], 'trois pages de 100');
-  assert.strictEqual(data.games.length + data.ignored.length, TOTAL, 'toutes les parties vérifiées');
+  assert.strictEqual(data.games.length, TOTAL, 'toutes les parties gardées, quel que soit le rôle');
+  assert.strictEqual(data.ignored.length, 0);
   assert.strictEqual(lots, Math.ceil(TOTAL / 30));
-  assert.ok(data.games.length > 140 && data.ignored.length > 70);
+  const hors = data.games.filter(g => g.role !== p.role).length;
+  assert.ok(hors > 70 && hors < 80, 'un tiers à un autre rôle');
   assert.strictEqual(p.statusText, 'À jour');
   // au lot suivant : rien de nouveau, aucun doublon
   const before = data.games.length;

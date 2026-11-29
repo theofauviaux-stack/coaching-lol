@@ -4,7 +4,7 @@ const { updatePlayer, deletePlayer } = require('../src/players');
 const base = () => ({
   players: [{ id: 'a', riotId: 'Secret#EUW', region: 'euw', role: 'Jungle', puuid: 'P' }, { id: 'b', riotId: 'B#EUW', region: 'euw', role: 'ADC' }],
   games: [{ playerId: 'a', matchId: 1 }, { playerId: 'b', matchId: 2 }],
-  ignored: [{ playerId: 'a', matchId: 3, role: 'Top' }, { playerId: 'a', matchId: 4, role: 'supprimée' }],
+  ignored: [{ playerId: 'a', matchId: 3, role: 'Top' }, { playerId: 'a', matchId: 4, role: 'supprimée' }, { playerId: 'a', matchId: 5, role: '?' }],
   ranks: [{ playerId: 'a', date: 1 }], sessions: [{ id: 's', playerId: 'a' }]
 });
 // simple modification (objectif) : rien n'est effacé
@@ -31,7 +31,7 @@ assert.strictEqual(d.players[0].puuid, '');
 d = base();
 r = updatePlayer(d, d.players[0], { role: 'Top' });
 assert.ok(r.roleChanged && r.resync);
-assert.deepStrictEqual(d.ignored.map(g => g.matchId), [4]);
+assert.deepStrictEqual(d.ignored.map(g => g.matchId), [4, 5], 'retirée à la main et poste inconnu : restent écartées');
 assert.strictEqual(d.games.length, 2);
 // suppression : tout ce qui concerne le joueur disparaît, l'autre joueur reste intact
 d = base();

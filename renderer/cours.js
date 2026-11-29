@@ -47,7 +47,7 @@ const Cours = (() => {
   function advice(p) {
     const out = {};
     if (!p) return out;
-    const gs = D().games.filter(g => g.playerId === p.id && !g.custom).sort((a, b) => b.date - a.date).slice(0, 20);
+    const gs = D().games.filter(g => g.playerId === p.id && g.role === p.role && !g.custom).sort((a, b) => b.date - a.date).slice(0, 20);
     if (gs.length < 3) return out;
     const avg = f => { const v = gs.map(f).filter(x => typeof x === 'number' && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
     const d15 = avg(g => g.deaths15), cs10 = avg(g => g.cs10), vis = avg(g => (g.duration ? g.vision / g.duration : null));
