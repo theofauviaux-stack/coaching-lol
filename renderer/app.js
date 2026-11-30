@@ -1553,13 +1553,16 @@ function ficheChip(s, p) {
 }
 
 // moyenne mesurée automatiquement sur les parties classées jouées depuis la séance
-function autoMeasure(ex, p, since) {
+function autoMeasure(ex, p, since, target) {
   if (!ex.kpi || !p || !Stats.METRICS[ex.kpi]) return '';
   const t = new Date(since).getTime();
   const vals = roleGames(p).filter(g => g.date >= t).map(Stats.METRICS[ex.kpi]).filter(v => v !== null && v !== undefined && !isNaN(v));
   if (!vals.length) return `<div class="exauto">${icon('sync', 14)} ${esc(ex.kpi)} : mesuré automatiquement sur les parties classées jouées après la séance.</div>`;
   const f = Stats.METRIC_FMT[ex.kpi] || 'dec2';
-  return `<div class="exauto">${icon('sync', 14)} Depuis la séance : <b>${esc(ex.kpi)} ${Stats.fmt(Stats.mean(vals), f)}</b> en moyenne sur ${vals.length} partie${vals.length > 1 ? 's' : ''} classée${vals.length > 1 ? 's' : ''}.</div>`;
+  const m = Stats.mean(vals);
+  // cible sans case dans la fiche (ex. score de vision) : comparée à la mesure automatique
+  const ok = ex.target && !ex.fields.some(fd => fd.target) ? Exercises.meets(ex, m, target) : null;
+  return `<div class="exauto">${icon('sync', 14)} Depuis la séance : <b>${esc(ex.kpi)} ${Stats.fmt(m, f)}</b> en moyenne sur ${vals.length} partie${vals.length > 1 ? 's' : ''} classée${vals.length > 1 ? 's' : ''}${ok === null ? '' : ` · cible ${esc(ex.target.sens)} ${esc(String(target).replace('.', ','))} ${icon(ok ? 'check' : 'alert', 13, ok ? 'ok' : 'warn')}`}.</div>`;
 }
 
 // un exercice détaillé : consigne du coach, étapes, lien, schéma
@@ -1578,7 +1581,7 @@ function exerciseCard(ex, o = {}) {
       <ol class="exsteps">${ex.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
       ${ex.link ? `<button class="btn" data-action="ext" data-url="${esc(ex.link.url)}">${icon('external', 15)} ${esc(ex.link.label)}</button>` : ''}
       ${Schemas.render(ex.schema, { target })}
-      ${o.since ? autoMeasure(ex, o.player, o.since) : ''}
+      ${o.since ? autoMeasure(ex, o.player, o.since, target) : ''}
     </div></div>`;
 }
 

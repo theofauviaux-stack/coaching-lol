@@ -168,7 +168,7 @@ const Courses = (() => {
             { label: "Melee minion", chips: [{ t: "Tower", k: 'stop' }, { t: "Tower", k: 'stop' }, { t: "Ton auto : last hit", k: 'ok' }] },
             { label: "Caster minion", chips: [{ t: "Ton auto", k: 'info' }, { t: "Tower", k: 'stop' }, { t: "Ton auto : last hit", k: 'ok' }] }
           ] } },
-          { w: 'order', id: 'farm-ordre', q: "Remets dans l'ordre le last hit d'un caster qui arrive full HP sous ta tower.", items: ["Tu le frappes une fois", "La tower le frappe", "Ton auto le finit"], fb: "Un caster full HP mourrait directement sous un coup de tower : ton auto d'abord le met à la bonne vie." },
+          { w: 'order', id: 'farm-ordre', q: "Remets dans l'ordre le last hit d'un caster qui arrive full HP sous ta tower.", items: ["Tu le frappes une fois", "La tower le frappe", "Ton auto le finit"], fb: "Un coup de tower enlève environ 70 % des HP d'un caster : sans ton auto avant, il lui en resterait trop pour ton auto, et le coup suivant de la tower le tuerait. Ton auto d'abord le met à la bonne vie." },
           { key: "Ton objectif de partie : « aucun minion perdu sous la tower ». Compte-les en review." }
         ] },
         { id: 'pool', t: "Champion pool, combos et settings", blocks: [
@@ -484,7 +484,7 @@ const Courses = (() => {
           { p: "En 2026, Riot a voulu rendre le split push et le siege plus rentables : les **plates restent sur les towers** toute la partie (aussi sur les inner et inhibitor towers), les champions melee font **20 % de dégâts en plus** aux towers, et les waves arrivent plus vite après la laning phase (toutes les 25 s, puis 20 s)." },
           { schema: { type: 'flow', caption: "Une grille rapide pour décider.", nodes: [{ t: "Je gagne mon 1v1 ?", k: 'q', no: { t: "Group avec l'équipe" } }, { t: "Je sais où sont les adversaires ?", k: 'q', no: { t: "Recule ou ward d'abord" } }, { t: "Split push : force-les à répondre", k: 'ok' }] } },
           { w: 'scenario', id: 'mc-side', steps: [
-            { s: "22 min. Tu joues un champion fort en 1v1, avec un item d'avance. Ton équipe tient le mid à 4. Le Baron spawn dans 1 minute.", opts: [
+            { s: "19 min. Tu joues un champion fort en 1v1, avec un item d'avance. Ton équipe tient le mid à 4. Le Baron spawn dans 1 minute.", opts: [
               { t: "Je push la side lane bot, puis je rejoins pour le Baron", ok: true, fb: "Oui : tu forces un adversaire à venir te répondre, puis tu rejoins à temps pour l'objectif." },
               { t: "Je reste en side jusqu'à prendre l'inhibitor", ok: false, fb: "Trop tard pour le Baron : ton équipe fight en 4v5." }
             ] },

@@ -382,7 +382,7 @@ const Cours = (() => {
   ];
   const WC = {
     fort: ["en early game", "à partir du level 6", "avec 2 items", "en late game"],
-    gagne: ["en gagnant sa lane, puis en roam", "en split push une side lane", "en teamfight", "en peel notre carry", "en prenant les objectifs avec le jungler"],
+    gagne: ["en gagnant sa lane, puis en roamant", "en split push sur une side lane", "en teamfight", "en peelant notre carry", "en prenant les objectifs avec le jungler"],
     evite: ["de mourir avant mon power spike", "les teamfights 5v5 avant 2 items", "de perdre mes waves", "de me faire catch sans vision"]
   };
   const winconText = v => `Mon champion est fort ${WC.fort[v.fort]}. Il gagne la partie ${WC.gagne[v.gagne]}. Je dois éviter ${WC.evite[v.evite]}.`;
