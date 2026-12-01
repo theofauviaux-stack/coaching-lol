@@ -122,6 +122,7 @@ const fakeFetch = async url => {
   col3.queues.kr = [{ puuid: 'kr-1' }]; col3.state.kr = { refilled: now };
   assert.strictEqual(await col3.step('kr', col3.client('kr', 1300)), 1, 'une seule partie : quota atteint');
   assert.strictEqual(await col3.step('kr', col3.client('kr', 1300)), 'quota');
+  { const sm = col3.summary(); assert.strictEqual(sm.full, col3.data.today.day, 'limite du jour signalée'); assert.strictEqual(sm.quota, col3.quota); }
 
   // 31 jours plus tard : tout est sorti de la fenêtre, les filtres sont effacés
   now = NOW + 31 * DAY;

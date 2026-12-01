@@ -699,7 +699,7 @@ function adcMemo() {
   }).join('');
   const muInfo = !mu
     ? `<div class="dr-info">${icon('clock', 16)}<span>Les matchups se calculent sur l'ordinateur du coach avec l'API Riot : parties classées de joueurs Diamant+ des 30 derniers jours. Ils s'affichent ici dès que les premières parties sont analysées.</span></div>`
-    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(mu.games)} duels d'ADC</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}. Fiches définitives : ${finals} ADC sur ${AdcMemo.LIST.length}${finals < AdcMemo.LIST.length ? ' ; les autres sont provisoires et se complètent au fil des parties' : ''}.</span></div>`;
+    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(mu.games)} duels d'ADC</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}. Fiches définitives : ${finals} ADC sur ${AdcMemo.LIST.length}${finals < AdcMemo.LIST.length ? ' ; les autres sont provisoires et se complètent au fil des parties' : ''}.</span></div>`;
   return `<div class="mo-head"><h2>${icon('book', 17)} Fiche mémoire ADC</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>
     <div class="am-tools"><div class="seg">${[['range', 'Par range'], ['nom', 'Par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
       <span class="muted small">${ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins. Clique encore sur ${esc(nameOf(ref))} pour enlever.` : 'Clique sur ton ADC : l\'écart de range s\'affiche sur les autres lignes.'}</span></div>
@@ -1992,6 +1992,13 @@ function settingsJoueur(p) {
 }
 
 // Matchups ADC : collecte en fond avec la clé Riot (fiche mémoire ADC)
+// Limite de parties lues par jour atteinte : la collecte reprend à minuit UTC (heure locale affichée).
+function quotaNote(mu) {
+  if (!mu || !mu.full || mu.full !== new Date().toISOString().slice(0, 10)) return '';
+  const t = new Date(mu.full + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1);
+  return ` (limite du jour atteinte : ${Number(mu.quota || 0).toLocaleString('fr-FR')} parties lues ; reprise à ${t.getHours()} h)`;
+}
+
 function matchupsSection() {
   const v = D().matchupsView;
   if (!v) return '';
@@ -2001,7 +2008,7 @@ function matchupsSection() {
   const errs = st ? st.regions.filter(r => r.error) : [];
   const line = !v.key ? '<span class="dot err"></span>Il faut une clé API Riot (ci-dessus) pour calculer les matchups.'
     : v.off ? '<span class="dot"></span>En pause : la fiche mémoire garde les derniers matchups calculés.'
-      : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues sur ${nb(st.quota)}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.games)} duels d'ADC sur ${nb(mu.matches)} parties, mis à jour ${esc(ago(mu.at))}` : ''}.`;
+      : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues sur ${nb(st.quota)}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.games)} duels d'ADC sur ${nb(mu.matches)} parties, mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}` : ''}.`;
   return `<div class="section"><h3>${icon('book', 17)} Matchups ADC (fiche mémoire)</h3>
     <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel d'ADC bot. Les joueurs reçoivent le résultat par le serveur. L'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
     <div class="status-line" style="margin-top:10px">${line}</div>

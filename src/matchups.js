@@ -18,7 +18,7 @@ const REGION_LABEL = { euw: 'EUW', kr: 'Corée', na: 'Amérique du Nord' };
 const WINDOW_DAYS = 30;
 const DAY_MS = 86400000;
 const PER_PLAYER = 20;
-const QUOTA = 30000; // parties lues par jour, toutes régions
+const QUOTA = 60000; // parties lues par jour (jour UTC), toutes régions
 const DELAYS = { euw: 2600, kr: 1300, na: 1300 };
 const DIAMOND_PAGES = 5; // pages tirées au hasard par division Diamant (environ 205 joueurs par page)
 
@@ -183,7 +183,9 @@ class Collector {
       matches += x.n; games += x.c;
       for (const [k, [w, g]] of Object.entries(x.p)) { const t = pairs[k] || (pairs[k] = [0, 0]); t[0] += w; t[1] += g; }
     }
-    return { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), pairs };
+    // full : jour UTC où la limite du jour a été atteinte (la collecte reprend à minuit UTC)
+    const full = this.countToday() >= this.quota ? this.data.today.day : '';
+    return { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), quota: this.quota, full, pairs };
   }
 
   status() {

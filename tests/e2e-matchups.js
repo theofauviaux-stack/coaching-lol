@@ -101,7 +101,7 @@ function launch(dataDir, cloudUrl, riotUrl) {
   assert.ok(cg > 10 && cw / cg > 0.25 && cw / cg < 0.55, 'Caitlyn (équipe 200) gagne environ 2 fois sur 5 : ' + cw + '/' + cg);
 
   // Paramètres : état, pause, reprise
-  assert.ok(/Matchups ADC \(fiche mémoire\)/.test(r.parametres) && /En cours · aujourd'hui \d+ parties lues sur 30 000/.test(r.parametres), r.parametres);
+  assert.ok(/Matchups ADC \(fiche mémoire\)/.test(r.parametres) && /En cours · aujourd'hui \d+ parties lues sur 60 000/.test(r.parametres), r.parametres);
   assert.ok(/duels d'ADC sur \d+ parties, mis à jour/.test(r.parametres), r.parametres);
   assert.ok(/En pause : la fiche mémoire garde les derniers matchups calculés/.test(r.pause) && /Reprendre/.test(r.pause), r.pause);
   assert.strictEqual(r.arreteeVraiment, true, 'la pause arrête vraiment la collecte');
