@@ -24,13 +24,15 @@ module.exports = async function ({ app, win, fs, path }) {
       // fiche mémoire ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
       await until(`!!(state.data.settings.ranges && state.data.settings.ranges.caitlyn)`, 40000);
       await click('#page [data-action="adc-memo"]');
-      const rowsMemo = () => js(`[...document.querySelectorAll('#modal-box .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', lien: !!r.querySelector('.am-link') }; })`);
+      const rowsMemo = () => js(`[...document.querySelectorAll('#modal-box .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', reste: ((r.querySelector('.am-none') || {}).innerText || '').replace(/\\s+/g, ' ') }; })`);
       out.memo = { lignes: await rowsMemo(), infos: await js(`[...document.querySelectorAll('#modal-box .dr-info, #modal-box .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
       await shot('e0-fiche-memoire');
       await click('#modal-box .am-row[data-id="Jinx"]');
       out.memo.jinx = await rowsMemo();
       out.memo.aide = await js(`document.querySelector('#modal-box .am-tools').innerText.replace(/\\s+/g, ' ')`);
       await shot('e0-fiche-memoire-jinx');
+      await js(`document.querySelector('#modal-box .am-row[data-id="Jinx"]').scrollIntoView({ block: 'center' }); 0`);
+      await shot('e0-fiche-memoire-ligne-jinx');
       await click('#modal-box [data-action="memo-sort"][data-v="nom"]');
       out.memo.parNom = (await rowsMemo()).map(r => r.nom);
       await click('#modal-box [data-action="close-modal"]');

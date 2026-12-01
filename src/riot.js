@@ -22,7 +22,8 @@ class RiotClient {
     this.last = 0;
   }
 
-  url(host, p) { return (this.base || `https://${host}.api.riotgames.com`) + p; }
+  // base (tests) : une adresse pour tous les serveurs, ou une fonction serveur → adresse
+  url(host, p) { const b = typeof this.base === 'function' ? this.base(host) : this.base; return (b || `https://${host}.api.riotgames.com`) + p; }
 
   async get(url) {
     if (!this.apiKey) throw new RiotError('Clé API Riot absente : va dans Paramètres pour la renseigner.', 'NO_KEY');

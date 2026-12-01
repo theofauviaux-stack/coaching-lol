@@ -7,6 +7,8 @@ const { RiotClient } = require('./src/riot');
 const { syncPlayer, gameFromMatch } = require('./src/sync');
 const customMod = require('./src/custom');
 const drillMod = require('./src/drill');
+const matchupsMod = require('./src/matchups');
+const AdcMemo = require('./renderer/adcs');
 const mu = require('./src/macupdate');
 const cloudMod = require('./src/cloud');
 const access = require('./src/access');
@@ -103,6 +105,7 @@ function viewData() {
   d.claude = claudeView();
   d.bilanDrafts = bilansView();
   d.drill = drillView();
+  if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
   if (session.role === 'joueur' && session.source === 'cloud') mergeMyCourses(d);
   if (session.source === 'cloud') d.reports = session.role === 'joueur' ? reports.mine.map(r => Object.assign({ playerId: session.playerId }, r)) : [];
@@ -2334,6 +2337,39 @@ async function refreshDDragon() {
   } catch (e) { /* hors ligne : on garde la version connue */ }
 }
 
+// ---------------------------------------------------------------- matchups ADC (API Riot, ordinateur du coach)
+// La fiche mémoire ADC : l'app du coach lit en fond des parties classées de joueurs Diamant+ (EUW, Corée,
+// Amérique du Nord, 30 derniers jours) et compte victoire ou défaite de chaque duel d'ADC bot (src/matchups.js).
+// Le résumé va dans settings.matchups, envoyé aux joueurs avec le reste (au plus une fois par heure).
+let matchups = null;
+let matchupsPushAt = 0;
+const matchupsDir = () => path.join(process.env.COACHING_LOL_DATA || app.getPath('userData'), 'matchups');
+function matchupsView() {
+  if (!isCoachMachine()) return null;
+  return { off: !!store.data.settings.matchupsOff, key: !!getSecret('apiKey'), status: matchups ? matchups.status() : null };
+}
+function startMatchups() {
+  if (!isCoachMachine() || store.data.settings.matchupsOff || !getSecret('apiKey')) return;
+  if (process.env.COACHING_LOL_TEST && !process.env.COACHING_LOL_MATCHUPS) return; // tests : seulement quand on le demande
+  if (!matchups) {
+    matchups = new matchupsMod.Collector({
+      dir: matchupsDir(),
+      client: (region, delayMs) => new RiotClient(getSecret('apiKey'), { delayMs: FAST ? 20 : delayMs, base: RIOT_BASE }),
+      adcOf: matchupsMod.makeAdcOf(AdcMemo.LIST.map(a => a.id), () => store.data.settings.champKeys),
+      summaryEvery: FAST ? 1500 : 10 * 60e3,
+      busy: region => region === 'euw' && (syncing || polling), // l'EUW laisse la place aux synchros des joueurs
+      onSummary: sm => {
+        store.data.settings.matchups = sm;
+        store.save();
+        if (Date.now() - matchupsPushAt > (FAST ? 2000 : 3600e3)) { matchupsPushAt = Date.now(); schedulePush(FAST ? 300 : 30000); }
+        if (session && canEdit()) refreshView();
+      }
+    });
+  }
+  matchups.start();
+}
+function stopMatchups() { if (matchups) matchups.stop(); }
+
 // ---------------------------------------------------------------- mises à jour (silencieuses)
 // Windows : electron-updater télécharge en arrière-plan et installe à la fermeture.
 // Mac : module maison (src/macupdate.js), car electron-updater exige un certificat Apple payant.
@@ -2583,6 +2619,7 @@ function registerIpc() {
     await new RiotClient(key, { delayMs: 0 }).status('euw');
     setSecret('apiKey', key);
     setTimeout(() => runSync(), 500);
+    setTimeout(startMatchups, 2000);
     return { ok: true, message: 'Clé valide et enregistrée.', data: viewData() };
   });
 
@@ -2643,6 +2680,13 @@ function registerIpc() {
   handle('analysis:delete', q => deleteAnalysis(q || {}));
   handle('drill:start', q => drillStart(q || {}));
   handle('drill:stop', () => drillStop());
+  handle('matchups:toggle', on => {
+    requireEdit();
+    store.data.settings.matchupsOff = !on;
+    store.save();
+    if (on) startMatchups(); else stopMatchups();
+    return { ok: true, message: on ? 'Collecte des matchups relancée.' : 'Collecte des matchups en pause.', data: viewData() };
+  });
   handle('custom:list', () => listCustomGames());
   handle('custom:add', q => addCustomGame(q || {}));
   handle('analysis:export', q => exportAnalysis(q || {}));
@@ -2792,6 +2836,7 @@ app.whenReady().then(async () => {
   });
   createWindow();
   refreshDDragon();
+  setTimeout(startMatchups, FAST ? 1500 : 60e3);
   scheduleAutoSync();
   win.webContents.once('did-finish-load', () => {
     if (process.env.COACHING_LOL_TEST) {
@@ -2849,3 +2894,4 @@ app.on('will-quit', () => { if (process.platform === 'darwin' && macUpdate.state
 // Fermer la fenêtre quitte l'app, sur Mac aussi : c'est ce qui déclenche l'installation des mises à jour
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => { if (videoJob && videoJob.launched) { videoJob.cancelled = true; killGame().catch(() => {}); } });
+app.on('before-quit', () => { try { stopMatchups(); } catch (e) { /* rien */ } });

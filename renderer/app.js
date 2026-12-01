@@ -658,8 +658,10 @@ function openMemo() { openModal(adcMemo()); $('#modal-box').style.width = 'min(1
 function adcMemo() {
   const s = D().settings || {};
   const ranges = s.ranges || {};
+  const mu = s.matchups && s.matchups.pairs ? s.matchups : null;
   const rangeOf = id => ranges[AdcMemo.key(id)] || null;
   const nameOf = id => { const ci = champInfo(id); return ci ? ci[1] : (AdcMemo.byId(id) || { name: id }).name; };
+  const nb = n => Number(n || 0).toLocaleString('fr-FR');
   const sort = state.memoSort === 'nom' ? 'nom' : 'range';
   const ref = AdcMemo.byId(state.memoRef) ? state.memoRef : null;
   const refR = ref ? rangeOf(ref) : null;
@@ -667,32 +669,39 @@ function adcMemo() {
     .sort((x, y) => (sort === 'range' ? (y.r || 0) - (x.r || 0) : 0) || x.n.localeCompare(y.n, 'fr'));
   const known = list.filter(x => x.r).map(x => x.r);
   const hi = Math.max(650, ...known), lo = 200;
-  const pick = (a, p, good) => `<span class="am-pick" data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(a.id) + ' (' + p.games.toLocaleString('fr-FR') + ' parties)')}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span>${esc(nameOf(p.id))}</span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em></span>`;
+  const pick = (a, p, good) => `<span class="am-pick" data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(a.id) + ' (' + nb(p.games) + ' parties)')}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span>${esc(nameOf(p.id))}</span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em><small>${nb(p.games)}</small></span>`;
+  let withPicks = 0;
   const rows = list.map(({ a, r, n }) => {
-    const pk = AdcMemo.picks(a.id);
+    const pk = AdcMemo.picks(a.id, mu && mu.pairs);
+    if (pk && pk.good.length) withPicks++;
     const w = r ? Math.max(4, Math.round((r - lo) / (hi - lo) * 100)) : 0;
     const diff = ref && ref !== a.id && r && refR ? r - refR : null;
     const delta = ref === a.id ? '<span class="am-diff am-me">réf.</span>'
       : diff === null ? '' : `<span class="am-diff ${diff > 0 ? 'red' : diff < 0 ? 'ok' : ''}">${diff > 0 ? '+' + diff : diff < 0 ? '−' + (-diff) : '='}</span>`;
-    const mu = pk
+    const cells = pk && pk.good.length
       ? `<div class="am-picks">${pk.good.map(p => pick(a, p, true)).join('')}</div><div class="am-picks">${pk.bad.map(p => pick(a, p, false)).join('')}</div>`
-      : `<div class="am-none">Pas encore dans la fiche · <button class="am-link" data-action="ext" data-url="${esc(AdcMemo.url(a.id))}">voir sur LoLalytics ${icon('external', 12)}</button></div>`;
+      : `<div class="am-none">${!mu ? 'Matchups en cours de calcul.'
+        : !pk.top ? 'Aucun duel contre un autre ADC analysé pour l\'instant.'
+          : pk.top < AdcMemo.MIN_GAMES ? `Pas encore assez de parties : son matchup le plus joué en a ${nb(pk.top)} sur ${nb(AdcMemo.MIN_GAMES)}.`
+          : `Pas encore assez de matchups à ${nb(AdcMemo.MIN_GAMES)} parties (${pk.eligible} pour l'instant).`}</div>`;
     return `<div class="am-row${ref === a.id ? ' sel' : ''}" data-action="memo-ref" data-id="${esc(a.id)}">
-      <div class="am-champ">${img(a.id, 'am-face') || '<i class="am-face"></i>'}<div><b>${esc(n)}</b>${a.note ? `<span>${esc(a.note)}</span>` : ''}${pk ? `<span class="am-src">Matchups : ${esc(pk.src)}</span>` : ''}</div></div>
+      <div class="am-champ">${img(a.id, 'am-face') || '<i class="am-face"></i>'}<div><b>${esc(n)}</b>${a.note ? `<span>${esc(a.note)}</span>` : ''}</div></div>
       <div class="am-range"><div class="am-bar"><i style="width:${w}%"></i></div><b>${r || '—'}</b>${delta}</div>
-      ${mu}</div>`;
+      ${cells}</div>`;
   }).join('');
-  const withData = AdcMemo.LIST.filter(a => AdcMemo.MATCHUPS[a.id]).map(a => nameOf(a.id));
+  const muInfo = !mu
+    ? `<div class="dr-info">${icon('clock', 16)}<span>Les matchups se calculent sur l'ordinateur du coach avec l'API Riot : parties classées de joueurs Diamant+ des 30 derniers jours. Ils s'affichent ici dès que les premières parties sont analysées.</span></div>`
+    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(mu.games)} duels d'ADC</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}. ${withPicks < AdcMemo.LIST.length ? `Matchups prêts pour ${withPicks} ADC sur ${AdcMemo.LIST.length} : les autres n'ont pas encore ${nb(AdcMemo.MIN_GAMES)} parties par matchup.` : ''}</span></div>`;
   return `<div class="mo-head"><h2>${icon('book', 17)} Fiche mémoire ADC</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>
     <div class="am-tools"><div class="seg">${[['range', 'Par range'], ['nom', 'Par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
       <span class="muted small">${ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins. Clique encore sur ${esc(nameOf(ref))} pour enlever.` : 'Clique sur ton ADC : l\'écart de range s\'affiche sur les autres lignes.'}</span></div>
     ${known.length ? '' : `<div class="dr-info">${icon('cloud', 16)}<span>Les ranges arrivent de Riot (Data Dragon) au prochain lancement de l'app avec internet.</span></div>`}
-    ${withData.length < AdcMemo.LIST.length ? `<div class="dr-info">${icon('info', 16)}<span>Matchups disponibles pour ${withData.length} ADC sur ${AdcMemo.LIST.length} pour l'instant (${esc(withData.join(', '))}). Les autres arrivent dans une prochaine mise à jour ; en attendant, le lien ouvre leur page LoLalytics.</span></div>` : ''}
+    ${muInfo}
     <div class="am-table">
       <div class="am-row am-headrow"><div>ADC</div><div>Range d'auto</div><div>Bons picks contre lui</div><div>Mauvais picks contre lui</div></div>
       ${rows}
     </div>
-    <div class="am-foot">Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. Matchups : ${AdcMemo.SOURCE.name}, bot contre bot, relevés le ${AdcMemo.SOURCE.date}, parmi les ADC avec au moins ${AdcMemo.MIN_GAMES.toLocaleString('fr-FR')} parties. Le % est le taux de victoire du pick contre l'ADC de la ligne. Les écarts sont faibles (souvent 1 à 3 %) : c'est une tendance, pas une règle.</div>`;
+    <div class="am-foot">Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel d'ADC bot. Un matchup compte à partir de ${nb(AdcMemo.MIN_GAMES)} parties. Le % est le taux de victoire du pick contre l'ADC de la ligne, le petit chiffre son nombre de parties.</div>`;
 }
 
 // ======================================================================== TABLEAU DE BORD
@@ -1973,6 +1982,24 @@ function settingsJoueur(p) {
       <div class="actions" style="justify-content:flex-start"><button class="btn danger" data-action="delete-player" data-id="${p.id}">${icon('trash', 15)} Supprimer ${esc(p.riotId)}</button></div></div>`;
 }
 
+// Matchups ADC : collecte en fond avec la clé Riot (fiche mémoire ADC)
+function matchupsSection() {
+  const v = D().matchupsView;
+  if (!v) return '';
+  const st = v.status;
+  const mu = D().settings.matchups;
+  const nb = n => Number(n || 0).toLocaleString('fr-FR');
+  const errs = st ? st.regions.filter(r => r.error) : [];
+  const line = !v.key ? '<span class="dot err"></span>Il faut une clé API Riot (ci-dessus) pour calculer les matchups.'
+    : v.off ? '<span class="dot"></span>En pause : la fiche mémoire garde les derniers matchups calculés.'
+      : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues sur ${nb(st.quota)}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.games)} duels d'ADC sur ${nb(mu.matches)} parties, mis à jour ${esc(ago(mu.at))}` : ''}.`;
+  return `<div class="section"><h3>${icon('book', 17)} Matchups ADC (fiche mémoire)</h3>
+    <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel d'ADC bot. Les joueurs reçoivent le résultat par le serveur. L'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
+    <div class="status-line" style="margin-top:10px">${line}</div>
+    ${errs.length && !v.off ? `<div class="muted small" style="margin-top:6px">${errs.map(r => esc(r.label + ' : ' + r.error)).join('<br>')}</div>` : ''}
+    <div class="actions" style="justify-content:flex-start">${v.off ? `<button class="btn" data-action="matchups-toggle" data-on="1">${icon('play', 15)} Reprendre</button>` : `<button class="btn" data-action="matchups-toggle" data-on="0">Mettre en pause</button>`}</div></div>`;
+}
+
 function settingsGeneral() {
   const d = D(), s = d.settings, c = d.coach || {};
   const cl = c.cloud || {};
@@ -1984,6 +2011,7 @@ function settingsGeneral() {
     <div class="section"><h3>${icon('key', 17)} Clé API Riot</h3>
       <div class="status-line"><span class="dot ${c.hasKey ? 'on' : 'err'}"></span>${c.hasKey ? 'Clé enregistrée (' + esc(c.keyPreview) + '). Les parties arrivent automatiquement.' : 'Aucune clé : les parties ne peuvent pas être récupérées.'}</div>
       <div class="row" style="margin-top:12px"><input id="key" style="width:420px" placeholder="Remplacer la clé : RGAPI-…"><button class="btn" data-action="save-key">Tester et enregistrer</button></div></div>
+    ${matchupsSection()}
     <div class="section" id="spectateur"><h3>${icon('folder', 17)} Emplacement de League of Legends</h3>
       <div class="status-line"><span class="dot ${(c.lol || {}).found ? 'on' : 'err'}"></span>${(c.lol || {}).found ? 'League of Legends trouvé : ' + esc(c.lol.path) : 'League of Legends introuvable sur cet ordinateur.'}</div>
       <div class="muted small" style="margin-top:8px">Sert à filmer les moments des parties. Laisse vide pour le chercher tout seul (dossier Applications sur Mac, C:\\Riot Games sur Windows). S'il est ailleurs, colle ici le dossier où il est installé.</div>
@@ -2267,6 +2295,7 @@ document.addEventListener('click', async e => {
     case 'logout': logout(); break;
     case 'upd-open': state.updMsg = ''; openModal(updModal()); $('#modal-box').style.width = 'min(560px, 94vw)'; pollUpd(); break;
     case 'adc-memo': openMemo(); break;
+    case 'matchups-toggle': apply(await window.api.toggleMatchups(el.dataset.on === '1')); break;
     case 'memo-sort': state.memoSort = el.dataset.v; openMemo(); break;
     case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; openMemo(); break;
     case 'upd-check': updCheck(); break;

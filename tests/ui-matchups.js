@@ -1,0 +1,50 @@
+// Scénario « matchups ADC par l'API Riot » vu de l'app du coach (lancé par tests/e2e-matchups.js).
+module.exports = async function ({ app, win, fs, path }) {
+  const dir = process.env.SYNC_DIR;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const js = code => win.webContents.executeJavaScript(code);
+  const shot = async name => { await wait(400); fs.writeFileSync(path.join(dir, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
+  const until = async (code, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(code)) return true; await wait(200); } throw new Error('délai dépassé : ' + code); };
+  const type = async code => { await js(`(() => { const e = document.querySelector('.wl-eye'); if (e) e.click(); return 1; })()`); await wait(450); for (const k of code) { await js(`document.querySelector('[data-key="${k}"]').click()`); await wait(80); } await wait(900); };
+  const out = {};
+  try {
+    await wait(1200);
+    await type('4821');
+    await until(`state.data.session && state.data.session.role === 'coach'`);
+    // la collecte tourne en fond : les totaux arrivent dans les réglages
+    await until(`!!(state.data.settings.matchups && state.data.settings.matchups.games >= 40)`, 90000);
+    out.matchups = await js(`state.data.settings.matchups`);
+    // Paramètres › Général : état de la collecte, pause, reprise
+    await js(`state.page = 'parametres'; state.settingsTab = 'general'; render(); 0`);
+    await until(`!!document.querySelector('[data-action="matchups-toggle"]')`);
+    const section = `[...document.querySelectorAll('#page .section')].find(x => /Matchups ADC/.test(x.innerText))`;
+    out.parametres = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
+    await js(`${section}.scrollIntoView(); 0`);
+    await shot('m1-parametres');
+    await js(`document.querySelector('[data-action="matchups-toggle"]').click(); 0`);
+    await until(`state.data.matchupsView && state.data.matchupsView.off`);
+    await wait(300);
+    out.pause = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
+    const n1 = await js(`state.data.matchupsView.status.today`);
+    await wait(1500);
+    out.arreteeVraiment = (await js(`(async () => { const r = await window.api.toggleMatchups(false); return r.data.matchupsView.status.today; })()`)) <= n1 + 25;
+    await js(`document.querySelector('[data-action="matchups-toggle"]').click(); 0`);
+    await until(`state.data.matchupsView && !state.data.matchupsView.off`);
+    out.reprise = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
+    // fiche mémoire sur l'accueil
+    await js(`state.page = 'accueil'; render(); 0`);
+    await until(`!!document.querySelector('#page [data-action="adc-memo"]')`);
+    await js(`document.querySelector('#page [data-action="adc-memo"]').click(); 0`);
+    await until(`!!document.querySelector('#modal-box .am-row')`);
+    out.fiche = await js(`[...document.querySelectorAll('#modal-box .dr-info')].map(x => x.innerText.replace(/\\s+/g, ' '))`);
+    out.jinx = await js(`document.querySelector('#modal-box .am-row[data-id="Jinx"] .am-none, #modal-box .am-row[data-id="Jinx"] .am-picks').innerText.replace(/\\s+/g, ' ')`);
+    await shot('m2-fiche');
+    await js(`document.querySelector('[data-action="close-modal"]').click(); 0`);
+    await wait(2500); // le temps d'un envoi au serveur
+  } catch (e) {
+    out.exception = e.stack || String(e);
+    try { await shot('erreur-matchups'); } catch (x) { /* rien */ }
+  }
+  fs.writeFileSync(path.join(dir, 'resultat-matchups.json'), JSON.stringify(out, null, 1));
+  app.quit();
+};

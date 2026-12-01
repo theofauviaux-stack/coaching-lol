@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('api', {
   exportBackup: () => call('backup:export'),
   importBackup: () => call('backup:import'),
   openExternal: url => call('open:external', url),
+  toggleMatchups: on => call('matchups:toggle', on),
   uiState: ui => ipcRenderer.send('ui:state', ui),
   booking: (action, id, start) => call('booking:action', { action, id, start }),
   saveReport: (sessionId, data) => call('report:save', { sessionId, data }),

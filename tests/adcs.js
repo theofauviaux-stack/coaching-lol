@@ -1,4 +1,5 @@
-// Fiche mémoire ADC : liste, tableaux de matchups, choix des 3 meilleurs et des 3 pires picks.
+// Fiche mémoire ADC : liste des 25 ADC, notes de range, arrondis, clés des matchups.
+// (Le choix des picks d'après les totaux de l'API Riot est testé dans tests/matchups.js.)
 const assert = require('assert');
 const A = require('../renderer/adcs');
 
@@ -10,49 +11,24 @@ for (const a of A.LIST) {
   assert.ok(a.name && typeof a.note === 'string', a.id);
   assert.ok(!a.note || /[.!]$/.test(a.note), 'note terminée par un point : ' + a.id);
 }
-
-// tableaux : adversaires connus, valeurs plausibles, jamais le champion contre lui-même
-for (const [id, t] of Object.entries(A.MATCHUPS)) {
-  assert.ok(A.byId(id), 'tableau pour un ADC de la liste : ' + id);
-  assert.ok(/^(Patch \d+\.\d+|30 derniers jours) · /.test(t.src), 'source datée : ' + t.src);
-  const opp = Object.keys(t.wr);
-  assert.ok(!opp.includes(id), id + ' contre lui-même');
-  assert.strictEqual(opp.length, 24, id + ' : les 24 autres ADC');
-  for (const [o, [wr, n]] of Object.entries(t.wr)) {
-    assert.ok(A.byId(o), id + ' : adversaire inconnu ' + o);
-    assert.ok(wr > 35 && wr < 65, id + ' contre ' + o + ' : ' + wr);
-    assert.ok(Number.isInteger(n) && n > 0, id + ' contre ' + o + ' : ' + n + ' parties');
-  }
-}
+assert.strictEqual(A.MIN_GAMES, 1000);
 
 // arrondi en centièmes, virgule française
 assert.strictEqual(A.pct(5105), '51,1 %');
 assert.strictEqual(A.pct(4320), '43,2 %');
 assert.strictEqual(A.pct(5000), '50,0 %');
 
-// Jinx : Senna (499 parties) est écartée ; meilleurs picks = ceux contre qui Jinx gagne le moins
-const jinx = A.picks('Jinx');
-assert.deepStrictEqual(jinx.good.map(p => p.id), ['Twitch', 'KogMaw', 'Corki']);
-assert.deepStrictEqual(jinx.bad.map(p => p.id), ['Samira', 'Caitlyn', 'Vayne']);
-assert.strictEqual(jinx.good[0].h, 5105, 'Twitch gagne 51,05 % contre Jinx');
-assert.strictEqual(jinx.bad[0].h, 4320, 'Samira gagne 43,2 % contre Jinx');
-assert.ok(!jinx.good.concat(jinx.bad).some(p => p.id === 'Senna'));
-assert.strictEqual(jinx.src, 'Patch 16.23 · Émeraude+');
-
-const cait = A.picks('Caitlyn');
-assert.deepStrictEqual(cait.good.map(p => p.id), ['Smolder', 'Nilah', 'MissFortune']);
-assert.deepStrictEqual(cait.bad.map(p => p.id), ['Ezreal', 'Yunara', 'Draven']);
-assert.deepStrictEqual(A.picks('Jhin').good.map(p => p.id), ['Zeri', 'Smolder', 'KogMaw']);
-assert.deepStrictEqual(A.picks('Jhin').bad.map(p => p.id), ['Ezreal', 'Draven', 'Caitlyn']);
-assert.deepStrictEqual(A.picks('Ashe').good.map(p => p.id), ['KogMaw', 'Twitch', 'Smolder']);
-assert.deepStrictEqual(A.picks('Ashe').bad.map(p => p.id), ['Ezreal', 'Caitlyn', 'Draven'], 'égalité : le plus de parties d\'abord');
-assert.deepStrictEqual(A.picks('Smolder').good.map(p => p.id), ['Twitch', 'KogMaw', 'Zeri']);
-assert.deepStrictEqual(A.picks('Smolder').bad.map(p => p.id), ['Ezreal', 'Vayne', 'Caitlyn']);
-
-// pas encore de tableau : rien d'inventé, lien vers la page LoLalytics
-assert.strictEqual(A.picks('Ezreal'), null);
+// clés : ordre alphabétique des id Data Dragon
+assert.strictEqual(A.pairKey('Jinx', 'Caitlyn'), 'Caitlyn|Jinx');
+assert.strictEqual(A.pairKey('Caitlyn', 'Jinx'), 'Caitlyn|Jinx');
 assert.strictEqual(A.key("Kai'Sa"), 'kaisa');
-assert.strictEqual(A.url('MissFortune'), 'https://lolalytics.com/lol/missfortune/counters/');
-assert.strictEqual(A.url('KogMaw'), 'https://lolalytics.com/lol/kogmaw/counters/');
+assert.strictEqual(A.key('MissFortune'), 'missfortune');
 
-console.log('✅ Fiche mémoire ADC (liste, matchups, 3 meilleurs et 3 pires picks) : OK');
+// totaux « victoires du premier » lus dans les deux sens
+const pairs = { 'Caitlyn|Jinx': [400, 1000], 'Jinx|Samira': [560, 1000], 'Jinx|Twitch': [480, 1000] };
+const j = A.picks('Jinx', pairs);
+assert.deepStrictEqual(j.good.map(p => [p.id, p.h]), [['Twitch', 5200]], 'Twitch gagne 52 % contre Jinx');
+assert.deepStrictEqual(j.bad.map(p => [p.id, p.h]), [['Caitlyn', 4000]], 'Caitlyn ne gagne que 40 % contre Jinx');
+assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
+
+console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');

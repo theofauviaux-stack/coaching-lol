@@ -113,6 +113,17 @@ function launch(phase, dataDir, url, lolUrl) {
   d.reports = [];
   for (const k of ['coachCodeEnc', 'pushTokenEnc', 'apiKey', 'apiKeyEnc', 'lastPush', 'pushError']) delete d.settings[k];
   d.settings.coachCode = '4821';
+  // matchups ADC déjà calculés par l'app du coach (API Riot) : ils partent aux joueurs avec le reste
+  const pairs = {};
+  const duel = (a, b, aWins, g) => { pairs[a < b ? a + '|' + b : b + '|' + a] = a < b ? [aWins, g] : [g - aWins, g]; };
+  duel('Jinx', 'Twitch', 4900, 10000); // Twitch 51 %
+  duel('Jinx', 'KogMaw', 2020, 4000); // Kog'Maw 49,5 %
+  duel('Jinx', 'Xayah', 5200, 10000); // Xayah 48 %
+  duel('Jinx', 'Ezreal', 5500, 10000); // Ezreal 45 %
+  duel('Jinx', 'Caitlyn', 5600, 10000); // Caitlyn 44 %
+  duel('Jinx', 'Samira', 2280, 4000); // Samira 43 %
+  duel('Jinx', 'Nilah', 360, 900); // moins de 1 000 parties : ne compte pas
+  d.settings.matchups = { v: 1, at: Date.now() - 5 * 60000, from: '2026-11-02', to: '2026-12-01', matches: 123456, games: 48900, regions: ['EUW', 'Corée', 'Amérique du Nord'], pairs };
   d.settings.pushToken = TOKEN;
   fs.writeFileSync(path.join(DIR, 'coach', 'coaching-data.json'), JSON.stringify(d));
   await fake.db.query(`insert into push_keys (hash) values ($1)`, [crypto.createHash('sha256').update(TOKEN).digest('hex')]);
@@ -137,10 +148,12 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.deepStrictEqual([memo.lignes[24].nom, memo.lignes[24].range], ['Nilah', '225']);
   const jx = memo.lignes.find(l => l.id === 'Jinx');
   assert.strictEqual(jx.range, '525');
-  assert.strictEqual(jx.bons, "Twitch 51,1 % Kog'Maw 50,1 % Corki 48,7 %");
-  assert.strictEqual(jx.mauvais, 'Samira 43,2 % Caitlyn 45,8 % Vayne 45,8 %');
-  assert.ok(memo.lignes.find(l => l.id === 'Ezreal').lien, 'Ezreal sans tableau : lien LoLalytics');
-  assert.ok(/Matchups disponibles pour 5 ADC sur 25/.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
+  assert.strictEqual(jx.bons, "Twitch 51,0 % 10 000 Kog'Maw 49,5 % 4 000 Xayah 48,0 % 10 000");
+  assert.strictEqual(jx.mauvais, 'Samira 43,0 % 4 000 Caitlyn 44,0 % 10 000 Ezreal 45,0 % 10 000');
+  assert.ok(/Pas encore assez de matchups à 1 000 parties \(1 pour l'instant\)/.test(memo.lignes.find(l => l.id === 'Ezreal').reste), memo.lignes.find(l => l.id === 'Ezreal').reste);
+  assert.ok(/son matchup le plus joué en a 900 sur 1 000/.test(memo.lignes.find(l => l.id === 'Nilah').reste), memo.lignes.find(l => l.id === 'Nilah').reste);
+  assert.ok(/48 900 duels d'ADC analysés sur 123 456 parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\), du 02\/11\/2026 au 01\/12\/2026, mis à jour il y a \d+ min\. Matchups prêts pour 1 ADC sur 25/.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
+  assert.ok(!/LoLalytics/i.test(memo.infos.join(' ')), 'plus de LoLalytics');
   const diff = id => memo.jinx.find(l => l.id === id).diff;
   assert.deepStrictEqual([diff('Jinx'), diff('Caitlyn'), diff('Nilah'), diff('Kaisa')], ['réf.', '+125', '−300', '=']);
   assert.ok(/par rapport à Jinx \(525\)/.test(memo.aide), memo.aide);

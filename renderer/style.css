@@ -955,7 +955,8 @@ a.an-time { color: var(--accent); font-weight: 700; cursor: pointer; text-decora
 .am-diff { font-size: 12px; font-weight: 700; color: var(--muted); }
 .am-diff.red { color: var(--red); } .am-diff.ok, .am-diff.am-me { color: var(--accent); }
 .am-picks { display: flex; flex-direction: column; gap: 4px; }
-.am-pick { display: grid; grid-template-columns: 20px minmax(0, 104px) auto; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.am-pick { display: grid; grid-template-columns: 20px minmax(0, 96px) 46px auto; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.am-pick small { color: var(--faint); font-size: 11px; }
 .am-pick > span { overflow: hidden; text-overflow: ellipsis; }
 .am-pick em { font-style: normal; font-size: 12px; font-weight: 700; }
 .am-ico { width: 20px; height: 20px; border-radius: 99px; }

@@ -48,12 +48,17 @@ Page « Entraînement » (joueur et coach), et bouton « Lancer dans LoL » sur 
 - **Résultats** : envoyés au serveur dans la progression du joueur (ligne `jeu-<exercice>` de `course_progress`, 25 derniers essais), sans nouvelle table. Le coach les voit sur la page Entraînement du joueur et dans la séance ; la fiche de séance se remplit toute seule avec les essais faits depuis la séance. Depuis l'espace coach, « Essayer dans LoL » ne s'enregistre pas.
 - Test de bout en bout : `tests/e2e-entrainement.js` (faux client LoL, fausse partie accélérée).
 
-## Fiche mémoire ADC (1.6.29)
+## Fiche mémoire ADC (1.6.29, matchups par l'API Riot en 1.6.30)
 
 Sur l'accueil (joueur et coach) : « Fiche mémoire ADC » ouvre le tableau des 25 ADC bot (`renderer/adcs.js`).
 - **Range d'auto** : lue dans Data Dragon (`champion.json`, `stats.attackrange`) à chaque nouveau patch, comme les noms des champions ; triée de la plus longue à la plus courte (ou par nom). Une note dit ce qui change la range (Q de Jinx, W de Kog'Maw, R de Twitch, passif de Tristana et de Senna, headshot de Caitlyn, Calibrum d'Aphelios, Q de Zeri et de Nilah). Un clic sur un ADC affiche l'écart de range des autres par rapport à lui.
-- **Matchups** : les 3 meilleurs et les 3 pires picks contre chaque ADC, parmi les ADC, avec le taux de victoire du pick contre lui (LoLalytics, bot contre bot, 1 000 parties minimum ; patch et rang notés pour chaque ADC). Relevés le 1er décembre 2026 pour Ashe, Caitlyn, Jhin, Jinx et Smolder ; pour les autres, un lien ouvre leur page LoLalytics en attendant la mise à jour suivante.
-- Test : `tests/adcs.js` (choix des picks) et la phase joueur de `tests/e2e-entrainement.js` (fiche ouverte, tri, écarts).
+- **Matchups** : les 3 meilleurs et les 3 pires picks contre chaque ADC, parmi les ADC, avec le taux de victoire du pick contre lui et son nombre de parties. Un matchup compte à partir de 1 000 parties.
+- **Calcul (`src/matchups.js`, ordinateur du coach)** : l'app lit en fond, avec la clé Riot, des parties classées solo de joueurs Diamant+ (listes Challenger, Grandmaster, Master et pages Diamant de league-v4) en **EUW, Corée et Amérique du Nord**, sur les 30 derniers jours, au plus 20 parties tirées au hasard par joueur. Pour chaque partie, seulement le duel des deux joueurs `BOTTOM` s'ils sont tous les deux ADC, et le gagnant (pas les remakes, pas les mages bot, pas les miroirs).
+  - Chaque région a son propre compteur chez Riot : Corée et Amérique à pleine vitesse (une requête toutes les 1,3 s), EUW à mi-vitesse et en pause pendant les synchros des joueurs. 30 000 parties lues par jour au plus.
+  - Une partie n'est comptée qu'une fois : filtre de Bloom par jour de partie (`matchups/jours/*.bloom`), totaux par jour dans `matchups/pairs.json` (dossier de données de l'app) ; les jours sortis de la fenêtre sont effacés.
+  - Le résumé des 30 derniers jours va dans `settings.matchups` (`pairs` : `{ "A|B": [victoires de A, parties] }`), recalculé toutes les 10 minutes et envoyé aux joueurs avec le reste (au plus une fois par heure). Aucune table à ajouter : il passe par `meta.settings`.
+  - Paramètres › Général › « Matchups ADC (fiche mémoire) » : état (parties lues aujourd'hui, duels sur 30 jours, erreurs par région), pause et reprise.
+- Tests : `tests/adcs.js`, `tests/matchups.js` (faux serveur Riot : régions, parties vues une fois, fenêtre, quota, picks), `tests/e2e-matchups.js` (collecte dans l'app, pause, fiche, envoi au serveur) et la phase joueur de `tests/e2e-entrainement.js` (fiche reçue par le serveur).
 
 ## En direct (parties classées en cours)
 
