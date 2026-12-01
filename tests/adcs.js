@@ -31,4 +31,15 @@ assert.deepStrictEqual(j.good.map(p => [p.id, p.h]), [['Twitch', 5200]], 'Twitch
 assert.deepStrictEqual(j.bad.map(p => [p.id, p.h]), [['Caitlyn', 4000]], 'Caitlyn ne gagne que 40 % contre Jinx');
 assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
 
+// range modifiée par un sort (en vert sur la fiche)
+{
+  const A = require('../renderer/adcs.js');
+  const j = A.extras('Jinx', 525);
+  assert.deepStrictEqual(j.map(x => [x.add, x.total]), [[200, 725]]);
+  assert.deepStrictEqual(A.extras('Caitlyn', 650).map(x => [x.add, x.total]), [[650, 1300]]);
+  assert.deepStrictEqual(A.extras('Aphelios', 550).map(x => x.total), [650, 1800]);
+  assert.deepStrictEqual(A.extras('Ashe', 600), []);
+  for (const id of Object.keys(A.EXTRA)) assert.ok(A.byId(id), 'ADC connu : ' + id);
+  for (const l of Object.values(A.EXTRA)) for (const x of l) assert.ok(x.t && /\.$/.test(x.d) && (x.add > 0 || x.abs > 0), x.t);
+}
 console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');

@@ -24,19 +24,21 @@ module.exports = async function ({ app, win, fs, path }) {
       await until(`state.data.session && state.data.session.role === 'joueur'`);
       // fiche mémoire ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
       await until(`!!(state.data.settings.ranges && state.data.settings.ranges.caitlyn)`, 40000);
-      await click('#page [data-action="adc-memo"]');
-      const rowsMemo = () => js(`[...document.querySelectorAll('#modal-box .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', reste: ((r.querySelector('.am-none') || {}).innerText || '').replace(/\\s+/g, ' ').trim(), charge: ((r.querySelector('.am-load span') || {}).innerText || '').replace(/\\s+/g, ' ').trim() }; })`);
-      out.memo = { lignes: await rowsMemo(), infos: await js(`[...document.querySelectorAll('#modal-box .dr-info, #modal-box .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
+      // accueil du joueur : stats, réservation, puis la fiche affichée directement (pas de fenêtre)
+      out.accueil = await js(`({ titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), stats: [...document.querySelectorAll('#page .stats-strip .k')].map(k => k.textContent.trim()), liens: [...document.querySelectorAll('#page .row-link[data-action="go"]')].map(r => r.dataset.page), boutonFiche: !!document.querySelector('#page [data-action="adc-memo"]'), ficheSurPage: !!document.querySelector('#page .am-inline .am-table') })`);
+      await until(`!!document.querySelector('#page .am-inline .am-row')`);
+      const rowsMemo = () => js(`[...document.querySelectorAll('#page .am-inline .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', reste: ((r.querySelector('.am-none') || {}).innerText || '').replace(/\\s+/g, ' ').trim(), charge: ((r.querySelector('.am-load span') || {}).innerText || '').replace(/\\s+/g, ' ').trim() }; })`);
+      out.memo = { lignes: await rowsMemo(), infos: await js(`[...document.querySelectorAll('#page .am-inline .dr-info, #page .am-inline .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
       await shot('e0-fiche-memoire');
-      await click('#modal-box .am-row[data-id="Jinx"]');
+      await click('#page .am-inline .am-row[data-id="Jinx"]');
       out.memo.jinx = await rowsMemo();
-      out.memo.aide = await js(`document.querySelector('#modal-box .am-tools').innerText.replace(/\\s+/g, ' ')`);
+      out.memo.aide = await js(`document.querySelector('#page .am-inline .am-tools').innerText.replace(/\\s+/g, ' ')`);
       await shot('e0-fiche-memoire-jinx');
-      await js(`document.querySelector('#modal-box .am-row[data-id="Jinx"]').scrollIntoView({ block: 'center' }); 0`);
+      await js(`document.querySelector('#page .am-inline .am-row[data-id="Jinx"]').scrollIntoView({ block: 'center' }); 0`);
       await shot('e0-fiche-memoire-ligne-jinx');
-      await click('#modal-box [data-action="memo-sort"][data-v="nom"]');
+      await click('#page .am-inline [data-action="memo-sort"][data-v="nom"]');
       out.memo.parNom = (await rowsMemo()).map(r => r.nom);
-      await click('#modal-box [data-action="close-modal"]');
+      out.memo.fenetre = await js(`!$('#modal').classList.contains('hidden')`);
       await click('[data-action="go"][data-page="entrainement"]');
       out.cartes = await js(`[...document.querySelectorAll('.dr-card .dr-head b')].map(b => b.textContent.trim())`);
       out.cibleFarm = await js(`document.querySelector('.dr-card .dr-head .chip').textContent`);

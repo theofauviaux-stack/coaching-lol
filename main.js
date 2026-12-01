@@ -693,6 +693,7 @@ async function checkEnded() {
   if (ended.size) setTimeout(checkEnded, FAST ? 1500 : 60 * 1000);
 }
 function announceResult(r) {
+  if (!canEdit()) return; // pop-up et notification de fin de partie : seulement le coach, sur son ordinateur
   const verdict = p => (r.remake ? 'Partie annulée (remake)' : p.win ? 'Victoire' : 'Défaite');
   const title = r.remake ? 'Partie annulée' : r.players.every(p => p.win) ? 'Victoire' : r.players.every(p => !p.win) ? 'Défaite' : 'Partie terminée';
   const names = r.players.map(p => p.name).join(' et ');

@@ -163,6 +163,12 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.deepStrictEqual([diff('Jinx'), diff('Caitlyn'), diff('Nilah'), diff('Kaisa')], ['réf.', '+125', '−300', '=']);
   assert.ok(/par rapport à Jinx \(525\)/.test(memo.aide), memo.aide);
   assert.deepStrictEqual([memo.parNom[0], memo.parNom[24]], ['Aphelios', 'Zeri']);
+  // accueil du joueur : plus de liens vers les pages ; stats, réservation puis fiche mémoire affichée sur la page
+  assert.deepStrictEqual(rj.accueil.stats, ['Rang actuel', 'Victoires (20 dernières)', 'Forme récente', 'Prochaine séance']);
+  assert.deepStrictEqual(rj.accueil.liens, [], 'plus de liens Tableau de bord, Parties, Séances, Mes objectifs');
+  assert.deepStrictEqual(rj.accueil.titres.filter(t => t !== 'Fiches à remplir'), ['Réserver un coaching', 'Fiche mémoire ADC']);
+  assert.ok(rj.accueil.ficheSurPage && !rj.accueil.boutonFiche && rj.memo.fenetre === false, 'fiche sur la page, pas en fenêtre');
+  assert.strictEqual(rj.memo.lignes.length, 25);
   assert.ok(/Fiche mémoire ADC/.test(rc.memoCoach || ''), 'fiche sur l\'accueil du coach : ' + rc.memoCoach);
   // page Entraînement
   assert.deepStrictEqual(rj.cartes, ['Farm 10 minutes', 'Full clear chronométré', 'Duel de cartes (Twisted Fate)', 'Tennis de Mundo', '1v1 de lane']);
