@@ -128,7 +128,10 @@ function launch(phase, dataDir, url, lolUrl) {
   duel('Jinx', 'Caitlyn', 5600, 10000); // Caitlyn 44 %
   duel('Jinx', 'Samira', 2280, 4000); // Samira 43 %
   duel('Jinx', 'Nilah', 360, 900); // moins de 1 000 parties : ne compte pas
-  d.settings.matchups = { v: 1, at: Date.now() - 5 * 60000, from: '2026-11-02', to: '2026-12-01', matches: 123456, games: 48900, regions: ['EUW', 'Corée', 'Amérique du Nord'], pairs };
+  d.settings.matchups = { v: 1, at: Date.now() - 5 * 60000, from: '2026-11-02', to: '2026-12-01', matches: 123456, games: 48900, regions: ['EUW', 'Corée', 'Amérique du Nord'], pairs,
+    // mid (1.6.37) : Ahri définitive contre 6 mids, Zed et Yasuo plus rares, Teemo trop peu joué pour la fiche
+    roles: { MIDDLE: { games: 20000, champs: { Ahri: 9000, Syndra: 3000, Orianna: 2500, Viktor: 2000, Sylas: 1500, Taliyah: 1200, Zed: 1000, Yasuo: 400, Teemo: 150 },
+      pairs: { 'Ahri|Syndra': [1550, 3000], 'Ahri|Orianna': [1150, 2500], 'Ahri|Viktor': [1040, 2000], 'Ahri|Sylas': [770, 1500], 'Ahri|Taliyah': [560, 1200], 'Ahri|Zed': [550, 1000] } } } };
   d.settings.pushToken = TOKEN;
   fs.writeFileSync(path.join(DIR, 'coach', 'coaching-data.json'), JSON.stringify(d));
   await fake.db.query(`insert into push_keys (hash) values ($1)`, [crypto.createHash('sha256').update(TOKEN).digest('hex')]);
@@ -147,6 +150,20 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(!rj.exception, rj.exception);
   assert.ok(!rc.exception, rc.exception);
   // fiche mémoire ADC : 25 ADC, ranges de Data Dragon triées, matchups de Jinx, écarts de range
+  // fiche mémoire du poste du joueur (Mid) : pas de range ; champions du mid (Teemo sous 1 % des duels : absent)
+  const mid = rj.mid;
+  assert.strictEqual(mid.onglet, 'Mid •');
+  assert.deepStrictEqual(mid.tuiles, ['Ahri:45 %'], 'hors ADC : seulement les fiches complètes');
+  assert.ok(!mid.range && !mid.ahri.range, 'pas de range hors ADC');
+  assert.strictEqual(mid.tri, 'Les plus joués');
+  assert.strictEqual(mid.placeholder, 'Chercher un champion…');
+  assert.strictEqual(mid.ahri.info, '9 000 parties à ce poste, présent dans 45 % des duels.');
+  assert.ok(/Bons picks contre Ahri.*Mauvais picks contre Ahri/.test(mid.ahri.titres), mid.ahri.titres);
+  assert.strictEqual(mid.ahri.bons, 'Orianna 2 500 parties 54,0 % Taliyah 1 200 parties 53,3 % Sylas 1 500 parties 48,7 %');
+  assert.strictEqual(mid.ahri.mauvais, 'Zed 1 000 parties 45,0 % Viktor 2 000 parties 48,0 % Syndra 3 000 parties 48,3 %');
+  assert.strictEqual(mid.ahri.charge, 'Définitif · 11 200 duels');
+  assert.ok(/20 000 duels au mid analysés/.test(mid.info) && /Fiches complètes : 1 champion sur 8 assez joués à ce poste ; les autres s'afficheront une fois complètes \(la plus avancée : Syndra, 16 %\)\./.test(mid.info), mid.info);
+  assert.ok(/Les fiches en jungle s'affichent seulement quand elles sont complètes : 6 matchups à 1 000 parties chacun\. Les duels de ce poste se comptent depuis la version 1\.6\.37 sur l'ordinateur du coach : 0 pour l'instant\./.test(mid.jungle) && /Aucune fiche complète à ce poste/.test(mid.jungle), mid.jungle);
   const memo = rj.memo;
   assert.strictEqual(memo.lignes.length, 25);
   assert.ok(memo.lignes.every(l => l.img), 'une icône par ADC');
@@ -182,10 +199,10 @@ function launch(phase, dataDir, url, lolUrl) {
   // accueil du joueur : plus de liens vers les pages ; stats, réservation puis fiche mémoire affichée sur la page
   assert.deepStrictEqual(rj.accueil.stats, ['Rang actuel', 'Victoires (20 dernières)', 'Forme récente', 'Prochaine séance']);
   assert.deepStrictEqual(rj.accueil.liens, [], 'plus de liens Tableau de bord, Parties, Séances, Mes objectifs');
-  assert.deepStrictEqual(rj.accueil.titres.filter(t => t !== 'Fiches à remplir'), ['Réserver un coaching', 'Fiche mémoire ADC']);
+  assert.deepStrictEqual(rj.accueil.titres.filter(t => t !== 'Fiches à remplir'), ['Réserver un coaching', 'Fiche mémoire']);
   assert.ok(rj.accueil.ficheSurPage && !rj.accueil.boutonFiche && rj.memo.fenetre === false, 'fiche sur la page, pas en fenêtre');
   assert.strictEqual(rj.memo.lignes.length, 25);
-  assert.ok(/Fiche mémoire ADC/.test(rc.memoCoach || ''), 'fiche sur l\'accueil du coach : ' + rc.memoCoach);
+  assert.ok(/Fiche mémoire/.test(rc.memoCoach || ''), 'fiche sur l\'accueil du coach : ' + rc.memoCoach);
   // page Entraînement
   assert.deepStrictEqual(rj.cartes, ['Farm 10 minutes', 'Full clear chronométré', 'Duel de cartes (Twisted Fate)', 'Tennis de Mundo', '1v1 de lane']);
   assert.ok(/CS à 10 min ≥ 80/.test(rj.cibleFarm), 'cible de la séance : ' + rj.cibleFarm);

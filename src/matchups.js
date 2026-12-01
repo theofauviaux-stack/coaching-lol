@@ -1,7 +1,9 @@
 'use strict';
-// Matchups ADC calculés par l'app du coach avec l'API Riot (fiche mémoire ADC).
+// Matchups calculés par l'app du coach avec l'API Riot (fiche mémoire, par poste).
 // Parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord), 30 derniers jours. Pour chaque partie,
-// on ne garde que le duel des deux ADC bot (teamPosition BOTTOM) et le gagnant : « victoire ou défaite ».
+// on ne garde que les duels de chaque poste (les deux joueurs du même teamPosition) et le gagnant.
+// Bot (BOTTOM) : seulement les ADC de la liste, totaux dans p (comme avant la 1.6.37) ; autres postes (TOP, JUNGLE,
+// MIDDLE, UTILITY) : tous les champions, totaux dans r[poste] (depuis la 1.6.37).
 // - Joueurs Diamant+ : listes Challenger, Grandmaster, Master et quelques pages Diamant (league-v4), par région.
 // - Pour chaque joueur, au plus PER_PLAYER parties tirées au hasard dans ses 30 derniers jours (match-v5).
 // - Une partie déjà comptée ne l'est pas deux fois : un filtre de Bloom par jour de partie (fichiers .bloom).
@@ -20,6 +22,7 @@ const DAY_MS = 86400000;
 const PER_PLAYER = 20;
 const QUOTA = 60000; // parties lues par jour (jour UTC), toutes régions
 const DELAYS = { euw: 2600, kr: 1300, na: 1300 };
+const PAIR_MIN = 20; // hors bot : matchups gardés dans le résumé à partir de 20 parties
 const DIAMOND_PAGES = 5; // pages tirées au hasard par division Diamant (environ 205 joueurs par page)
 
 // ---------------------------------------------------------------- filtre de Bloom (parties déjà vues)
@@ -60,6 +63,31 @@ function botDuel(m, adcOf) {
   return { a, b, aWin: !!bots[0].win };
 }
 
+const LANES = ['TOP', 'JUNGLE', 'MIDDLE', 'UTILITY']; // postes hors bot
+// Duels des postes hors bot : [{ role, a, b, aWin }] (ids Data Dragon). champOf(participant) → id ou null.
+function laneDuels(m, champOf) {
+  const info = m && m.info;
+  if (!info || info.queueId !== 420 || !Array.isArray(info.participants)) return [];
+  if ((info.gameDuration || 0) < 300 || info.participants.some(p => p.gameEndedInEarlySurrender)) return [];
+  const out = [];
+  for (const role of LANES) {
+    const ps = info.participants.filter(p => p.teamPosition === role);
+    if (ps.length !== 2 || ps[0].teamId === ps[1].teamId) continue;
+    const a = champOf(ps[0]), b = champOf(ps[1]);
+    if (!a || !b || a === b) continue;
+    out.push({ role, a, b, aWin: !!ps[0].win });
+  }
+  return out;
+}
+// N'importe quel champion : id Data Dragon par la clé du champion, sinon son nom tel que Riot l'écrit.
+function makeChampOf(champKeys) {
+  return p => {
+    const keys = typeof champKeys === 'function' ? champKeys() : champKeys;
+    const id = (keys && keys[String(p.championId)]) || p.championName;
+    return id && /^[A-Za-z0-9]+$/.test(id) ? id : null;
+  };
+}
+
 // Reconnaît un ADC de la liste par l'identifiant du champion (clé Data Dragon), sinon par son nom.
 // champKeys : { clé → id Data Dragon }, ou une fonction qui le donne (lu à chaque partie : il change à chaque patch).
 function makeAdcOf(ids, champKeys) {
@@ -78,6 +106,7 @@ class Collector {
     this.dir = opts.dir;
     this.client = opts.client;
     this.adcOf = opts.adcOf;
+    this.champOf = opts.champOf || null; // sans lui, seulement le bot (anciens tests)
     this.now = opts.now || Date.now;
     this.sleep = opts.sleep || (ms => new Promise(r => setTimeout(r, ms)));
     this.rnd = opts.rnd || Math.random;
@@ -160,6 +189,16 @@ class Collector {
     const x = this.data.days[day] || (this.data.days[day] = { n: 0, c: 0, p: {} });
     x.n++;
     this.data.regions[region] = (this.data.regions[region] || 0) + 1;
+    if (this.champOf) {
+      for (const d of laneDuels(m, this.champOf)) {
+        const r = (x.r = x.r || {})[d.role] || (x.r[d.role] = { c: 0, p: {} });
+        const k = pairKey(d.a, d.b);
+        const t = r.p[k] || (r.p[k] = [0, 0]);
+        if (d.a < d.b ? d.aWin : !d.aWin) t[0]++;
+        t[1]++;
+        r.c++;
+      }
+    }
     const duel = botDuel(m, this.adcOf);
     if (!duel) return false;
     const k = pairKey(duel.a, duel.b);
@@ -177,15 +216,28 @@ class Collector {
     const days = windowDays(now);
     const pairs = {};
     let matches = 0, games = 0;
+    const roles = {};
     for (const d of days) {
       const x = this.data.days[d];
       if (!x) continue;
       matches += x.n; games += x.c;
       for (const [k, [w, g]] of Object.entries(x.p)) { const t = pairs[k] || (pairs[k] = [0, 0]); t[0] += w; t[1] += g; }
+      for (const [role, r] of Object.entries(x.r || {})) {
+        const R = roles[role] || (roles[role] = { games: 0, pairs: {}, champs: {} });
+        R.games += r.c;
+        for (const [k, [w, g]] of Object.entries(r.p)) { const t = R.pairs[k] || (R.pairs[k] = [0, 0]); t[0] += w; t[1] += g; }
+      }
+    }
+    // parties de chaque champion à son poste ; matchups de moins de PAIR_MIN parties retirés (taille envoyée aux joueurs)
+    for (const R of Object.values(roles)) {
+      for (const [k, t] of Object.entries(R.pairs)) {
+        for (const id of k.split('|')) R.champs[id] = (R.champs[id] || 0) + t[1];
+        if (t[1] < PAIR_MIN) delete R.pairs[k];
+      }
     }
     // full : jour UTC où la limite du jour a été atteinte (la collecte reprend à minuit UTC)
     const full = this.countToday() >= this.quota ? this.data.today.day : '';
-    return { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), quota: this.quota, full, pairs };
+    return { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), quota: this.quota, full, pairs, roles };
   }
 
   status() {
@@ -303,4 +355,4 @@ class Collector {
   }
 }
 
-module.exports = { Collector, REGIONS, REGION_LABEL, WINDOW_DAYS, QUOTA, PER_PLAYER, botDuel, makeAdcOf, dayOf, windowDays, bloomIdx, bloomHas, bloomPut };
+module.exports = { Collector, REGIONS, REGION_LABEL, WINDOW_DAYS, QUOTA, PER_PLAYER, LANES, PAIR_MIN, botDuel, laneDuels, makeAdcOf, makeChampOf, dayOf, windowDays, bloomIdx, bloomHas, bloomPut };

@@ -640,12 +640,12 @@ function accueilJoueur() {
     </div>
     ${ficheReminder(p)}
     ${booking}
-    <h2>${icon('book', 18)} Fiche mémoire ADC</h2>
+    <h2>${icon('book', 18)} Fiche mémoire</h2>
     <div class="am-inline">${adcMemoBody()}</div>`;
 }
 
 // ======================================================================== FICHE MÉMOIRE ADC
-const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Fiche mémoire ADC</b><span>La range d'auto de chaque ADC bot, ses 3 meilleurs et ses 3 pires matchups.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
+const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Fiche mémoire</b><span>Pour chaque poste, les 3 meilleurs et les 3 pires picks contre chaque champion ; la range d'auto des ADC.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
 
 // Fiche ouverte en fenêtre (coach) ou affichée sur l'accueil du joueur
 const memoAgain = () => { if (memoIsOpen()) openMemo(); else render(); };
@@ -657,23 +657,35 @@ function openMemo() {
 
 // Fenêtre (accueil du coach) ; chez le joueur, le corps est affiché directement sur l'accueil.
 function adcMemo() {
-  return `<div class="mo-head"><h2>${icon('book', 17)} Fiche mémoire ADC</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>${adcMemoBody()}`;
+  return `<div class="mo-head"><h2>${icon('book', 17)} Fiche mémoire</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>${adcMemoBody()}`;
 }
 
 function adcMemoBody() {
   const s = D().settings || {};
   const ranges = s.ranges || {};
   const mu = s.matchups && s.matchups.pairs ? s.matchups : null;
-  const rangeOf = id => ranges[AdcMemo.key(id)] || null;
+  // poste affiché : celui choisi, sinon le rôle du joueur (ADC pour le coach)
+  const me = isCoach() ? null : player();
+  const role = AdcMemo.ROLES.some(r => r[0] === state.memoRole) ? state.memoRole : (me && AdcMemo.ROLES.some(r => r[0] === me.role) ? me.role : 'ADC');
+  const L = AdcMemo.lane(mu, AdcMemo.posOf(role));
+  const adc = L.pos === 'BOTTOM'; // la range ne sert que pour l'ADC
+  const who = adc ? 'ADC' : 'champion';
+  const duelsOf = { Top: 'au top', Jungle: 'en jungle', Mid: 'au mid', ADC: "d'ADC", Support: 'de supports' }[role];
+  const rangeOf = id => (adc && ranges[AdcMemo.key(id)]) || null;
   const nameOf = id => { const ci = champInfo(id); return ci ? ci[1] : (AdcMemo.byId(id) || { name: id }).name; };
   const nb = n => Number(n || 0).toLocaleString('fr-FR');
   const plain = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
-  const sort = state.memoSort === 'nom' ? 'nom' : 'range';
-  const ref = AdcMemo.byId(state.memoRef) ? state.memoRef : null;
+  const sort = state.memoSort === 'nom' ? 'nom' : adc ? 'range' : 'jeu';
+  const ref = L.ids.includes(state.memoRef) ? state.memoRef : null;
   const refR = ref ? rangeOf(ref) : null;
   const q = plain(state.memoQ);
-  const list = AdcMemo.LIST.map(a => ({ a, r: rangeOf(a.id), n: nameOf(a.id), pk: AdcMemo.picks(a.id, mu && mu.pairs) }))
-    .sort((x, y) => (sort === 'range' ? (y.r || 0) - (x.r || 0) : 0) || x.n.localeCompare(y.n, 'fr'));
+  const champG = id => (L.champs && L.champs[id]) || 0;
+  const all = L.ids.map(id => ({ a: AdcMemo.byId(id) || { id, note: '' }, r: rangeOf(id), n: nameOf(id), g: champG(id), pk: AdcMemo.picks(id, L.pairs, 3, L.ids) }))
+    .sort((x, y) => (sort === 'range' ? (y.r || 0) - (x.r || 0) : sort === 'jeu' ? y.g - x.g : 0) || x.n.localeCompare(y.n, 'fr'));
+  // hors ADC : seulement les fiches complètes (définitives), pas de picks provisoires
+  const list = adc ? all : all.filter(x => x.pk && x.pk.final);
+  const ahead = adc ? null : all.filter(x => x.pk && !x.pk.final).sort((x, y) => y.pk.load - x.pk.load)[0];
+  const share = g => L.duels ? (g / L.duels * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %' : '';
   const known = list.filter(x => x.r).length;
   const finals = list.filter(x => x.pk && x.pk.final).length;
   const lo = 200, hi = 900; // la plus longue range boostée en continu : R de Twitch, 850
@@ -681,21 +693,22 @@ function adcMemoBody() {
   const shown = list.filter(x => !q || plain(x.n).includes(q) || plain(x.a.id).includes(q));
 
   // grille d'icônes : un clic ouvre la fiche de l'ADC ; écart de range par rapport à l'ADC ouvert
-  const tiles = shown.map(({ a, r, n, pk }) => {
+  const tiles = shown.map(({ a, r, n, g, pk }) => {
     const diff = ref && ref !== a.id && r && refR ? r - refR : null;
     const badge = diff === null ? '' : `<span class="am-diff ${diff > 0 ? 'red' : diff < 0 ? 'ok' : ''}" data-tip="${esc(diff > 0 ? n + ' a ' + diff + ' de range de plus que ' + nameOf(ref) : diff < 0 ? n + ' a ' + (-diff) + ' de range de moins que ' + nameOf(ref) : 'Même range que ' + nameOf(ref))}">${diff > 0 ? '+' + diff : diff < 0 ? '−' + (-diff) : '='}</span>`;
     const st = !mu || !pk ? '' : pk.final ? 'ok' : pk.good.length ? 'prov' : 'wait';
-    return `<button class="am-tile${ref === a.id ? ' sel' : ''}" data-action="memo-ref" data-id="${esc(a.id)}" data-tip="${esc(n + (r ? ' · range ' + r : ''))}">
+    const sub = adc ? (r || '—') : share(g);
+    return `<button class="am-tile${ref === a.id ? ' sel' : ''}" data-action="memo-ref" data-id="${esc(a.id)}" data-tip="${esc(n + (adc ? (r ? ' · range ' + r : '') : ' · ' + nb(g) + ' parties ' + duelsOf.replace("d'ADC", 'en ADC').replace('de supports', 'en support') + ', présent dans ' + share(g) + ' des duels'))}">
       ${img(a.id, 'am-tface') || '<i class="am-tface"></i>'}${st ? `<i class="am-dot ${st}"></i>` : ''}
-      <b>${esc(n)}</b><span class="am-tr">${r || '—'}</span>${badge}</button>`;
+      <b>${esc(n)}</b><span class="am-tr">${sub}</span>${badge}</button>`;
   }).join('');
 
   // fiche de l'ADC choisi
-  const pick = (p, good) => `<button class="am-pick" data-action="memo-ref" data-id="${esc(p.id)}" data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(ref) + ' (' + nb(p.games) + ' parties). Clic : ouvrir sa fiche.')}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span><b>${esc(nameOf(p.id))}</b><small>${nb(p.games)} parties</small></span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em></button>`;
-  let detail = `<div class="am-detail am-empty">${icon('search', 22)}<b>Clique sur un ADC</b><span>Sa range (et ce qui la change) et ses bons et mauvais picks s'affichent ici ; les écarts de range apparaissent sur les autres icônes.</span></div>`;
+  const pick = (p, good) => `<button class="am-pick" ${list.some(x => x.a.id === p.id) ? `data-action="memo-ref" data-id="${esc(p.id)}"` : 'disabled'} data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(ref) + ' (' + nb(p.games) + ' parties).' + (list.some(x => x.a.id === p.id) ? ' Clic : ouvrir sa fiche.' : ''))}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span><b>${esc(nameOf(p.id))}</b><small>${nb(p.games)} parties</small></span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em></button>`;
+  let detail = `<div class="am-detail am-empty">${icon('search', 22)}<b>Clique sur un ${who}</b><span>${adc ? "Sa range (et ce qui la change) et ses bons et mauvais picks s'affichent ici ; les écarts de range apparaissent sur les autres icônes." : "Ses bons et mauvais picks (adversaires directs au même poste) s'affichent ici."}</span></div>`;
   if (ref) {
     const it = list.find(x => x.a.id === ref);
-    const { a, r, n, pk } = it;
+    const { a, r, n, g, pk } = it;
     const w = r ? Math.max(4, pos(r)) : 0;
     const ex = AdcMemo.extras(a.id, r);
     const far = ex.filter(x => !x.one).reduce((m, x) => Math.max(m, x.total || 0), 0); // seulement les autos boostées en continu
@@ -715,25 +728,27 @@ function adcMemoBody() {
     const load = !mu ? '' : `<div class="am-load${pk.final ? ' ok' : ''}" data-tip="${esc(tip)}"><div class="am-lbar"><i style="width:${pk.final ? 100 : pk.load}%"></i></div><span>${pk.final ? 'Définitif' : 'Provisoire · chargement ' + pk.load + ' %'} · ${nb(pk.duels)} duel${pk.duels > 1 ? 's' : ''}</span></div>`;
     detail = `<div class="am-detail" data-id="${esc(a.id)}">
       <div class="am-dhead">${img(a.id, 'am-dface') || '<i class="am-dface"></i>'}<div><h3>${esc(n)}</h3>${a.note ? `<span>${esc(a.note)}</span>` : ''}</div><span class="spacer"></span><button class="icon-btn" data-action="memo-ref" data-id="${esc(a.id)}" data-tip="Fermer la fiche">${icon('close', 16)}</button></div>
-      <div class="am-sec"><div class="am-lab">Range d'auto</div>
+      ${!adc ? `<div class="am-sec"><div class="am-lab">${esc(role)}</div><div class="am-rank"><b>${nb(g)}</b> parties à ce poste, présent dans <b>${share(g)}</b> des duels.</div></div>` : `<div class="am-sec"><div class="am-lab">Range d'auto</div>
         <div class="am-range"><div class="am-bar"><i style="width:${w}%"></i>${extBar}</div><b>${r || '—'}</b>${extTxt}</div>${rank}
-        <div class="am-legend"><span><i class="lg-base"></i>Range de base</span><span><i class="lg-ext"></i>Autos boostées par un sort</span><span><i class="lg-one"></i>Une seule auto boostée</span></div></div>
+        <div class="am-legend"><span><i class="lg-base"></i>Range de base</span><span><i class="lg-ext"></i>Autos boostées par un sort</span><span><i class="lg-one"></i>Une seule auto boostée</span></div></div>`}
       <div class="am-sec"><div class="am-lab">Matchups${mu ? ' (Diamant+, 30 jours)' : ''}</div>${load}${picks}</div>
     </div>`;
   }
   const muInfo = !mu
     ? `<div class="dr-info">${icon('clock', 16)}<span>Les matchups se calculent sur l'ordinateur du coach avec l'API Riot : parties classées de joueurs Diamant+ des 30 derniers jours. Ils s'affichent ici dès que les premières parties sont analysées.</span></div>`
-    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(mu.games)} duels d'ADC</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}. Fiches définitives : ${finals} ADC sur ${AdcMemo.LIST.length}${finals < AdcMemo.LIST.length ? ' ; les autres sont provisoires et se complètent au fil des parties' : ''}.</span></div>`;
-  return `<div class="am-tools"><div class="am-search">${icon('search', 15)}<input data-input="memoq" placeholder="Chercher un ADC…" value="${esc(state.memoQ || '')}">${state.memoQ ? `<button class="icon-btn" data-action="memo-q-clear" data-tip="Effacer">${icon('close', 14)}</button>` : ''}</div>
-      <div class="seg">${[['range', 'Par range'], ['nom', 'Par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
-      <span class="muted small am-help">${ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins.` : 'Clique sur un ADC pour ouvrir sa fiche.'}</span></div>
-    ${known ? '' : `<div class="dr-info">${icon('cloud', 16)}<span>Les ranges arrivent de Riot (Data Dragon) au prochain lancement de l'app avec internet.</span></div>`}
+    : !adc && !list.length ? `<div class="dr-info">${icon('clock', 16)}<span>Les fiches ${esc(duelsOf.replace("d'ADC", 'ADC').replace('de supports', 'support'))} s'affichent seulement quand elles sont complètes : ${AdcMemo.FULL} matchups à ${nb(AdcMemo.MIN_GAMES)} parties chacun. Les duels de ce poste se comptent depuis la version 1.6.37 sur l'ordinateur du coach : ${nb(L.duels)} pour l'instant${ahead ? `, fiche la plus avancée : ${esc(ahead.n)} à ${ahead.pk.load} %` : ''}.</span></div>`
+    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(L.duels)} duels ${esc(duelsOf)}</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}. ${adc ? `Fiches définitives : ${finals} ADC sur ${list.length}${finals < list.length ? ' ; les autres sont provisoires et se complètent au fil des parties' : ''}.` : `Fiches complètes : ${finals} champion${finals > 1 ? 's' : ''} sur ${all.length} assez joués à ce poste ; les autres s'afficheront une fois complètes${ahead ? ` (la plus avancée : ${esc(ahead.n)}, ${ahead.pk.load} %)` : ''}.`}</span></div>`;
+  return `<div class="am-tools"><div class="am-search">${icon('search', 15)}<input data-input="memoq" placeholder="Chercher un ${who}…" value="${esc(state.memoQ || '')}">${state.memoQ ? `<button class="icon-btn" data-action="memo-q-clear" data-tip="Effacer">${icon('close', 14)}</button>` : ''}</div>
+      <div class="seg am-roles">${AdcMemo.ROLES.map(([r]) => `<button class="${role === r ? 'on' : ''}" data-action="memo-role" data-v="${r}"${me && me.role === r ? ' data-tip="Ton poste"' : ''}>${r}${me && me.role === r ? ' •' : ''}</button>`).join('')}</div>
+      <div class="seg">${[[adc ? 'range' : 'jeu', adc ? 'Par range' : 'Les plus joués'], ['nom', 'Par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
+      <span class="muted small am-help">${!adc ? `Clique sur un champion pour ouvrir sa fiche. Sous chaque icône : sa part des duels ${esc(duelsOf)}.` : ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins.` : 'Clique sur un ADC pour ouvrir sa fiche.'}</span></div>
+    ${known || !adc ? '' : `<div class="dr-info">${icon('cloud', 16)}<span>Les ranges arrivent de Riot (Data Dragon) au prochain lancement de l'app avec internet.</span></div>`}
     ${muInfo}
     <div class="am-split">
-      <div class="am-grid">${tiles || `<div class="am-none">Aucun ADC ne correspond à « ${esc(state.memoQ)} ».</div>`}</div>
+      <div class="am-grid">${tiles || `<div class="am-none">${q ? `Aucun ${who} ne correspond à « ${esc(state.memoQ)} ».` : 'Aucune fiche complète à ce poste pour l\'instant.'}</div>`}</div>
       ${detail}
     </div>
-    <div class="am-foot">Pastille sur l'icône : <span class="am-dot ok"></span> matchups définitifs, <span class="am-dot prov"></span> provisoires, <span class="am-dot wait"></span> en attente. Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. En vert, la range des autos boostées par un sort pendant plusieurs autos (au rang max du sort ; survol pour le détail). Les sorts qui ne boostent qu'une seule auto (headshot de Caitlyn, cible marquée d'Aphelios) sont signalés à part, en pointillé, sans compter dans la barre. Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel d'ADC bot. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties. En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun. Le % est le taux de victoire du pick contre l'ADC choisi.</div>`;
+    <div class="am-foot">${adc ? `Pastille sur l'icône : <span class="am-dot ok"></span> matchups définitifs, <span class="am-dot prov"></span> provisoires, <span class="am-dot wait"></span> en attente. ` : ''}${adc ? `Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. En vert, la range des autos boostées par un sort pendant plusieurs autos (au rang max du sort ; survol pour le détail). Les sorts qui ne boostent qu'une seule auto (headshot de Caitlyn, cible marquée d'Aphelios) sont signalés à part, en pointillé, sans compter dans la barre. ` : `Champions affichés : au moins ${nb(AdcMemo.CHAMP_MIN)} parties à ce poste et présents dans au moins ${Math.round(AdcMemo.CHAMP_SHARE * 100)} % des duels. `}Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel ${adc ? "d'ADC bot" : 'entre les deux joueurs du même poste'}. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties.${adc ? '' : ` Hors ADC, une fiche ne s'affiche qu'une fois complète : ses ${AdcMemo.FULL} matchups les plus joués à ${nb(AdcMemo.MIN_GAMES)} parties chacun.`} ${adc ? `En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun.` : ''} Le % est le taux de victoire du pick contre le ${who} choisi.</div>`;
 }
 
 // ======================================================================== TABLEAU DE BORD
@@ -2015,7 +2030,7 @@ function settingsJoueur(p) {
       <div class="actions" style="justify-content:flex-start"><button class="btn danger" data-action="delete-player" data-id="${p.id}">${icon('trash', 15)} Supprimer ${esc(p.riotId)}</button></div></div>`;
 }
 
-// Matchups ADC : collecte en fond avec la clé Riot (fiche mémoire ADC)
+// Matchups de chaque poste : collecte en fond avec la clé Riot (fiche mémoire)
 // Limite de parties lues par jour atteinte : la collecte reprend à minuit UTC (heure locale affichée).
 function quotaNote(mu) {
   if (!mu || !mu.full || mu.full !== new Date().toISOString().slice(0, 10)) return '';
@@ -2032,9 +2047,9 @@ function matchupsSection() {
   const errs = st ? st.regions.filter(r => r.error) : [];
   const line = !v.key ? '<span class="dot err"></span>Il faut une clé API Riot (ci-dessus) pour calculer les matchups.'
     : v.off ? '<span class="dot"></span>En pause : la fiche mémoire garde les derniers matchups calculés.'
-      : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues sur ${nb(st.quota)}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.games)} duels d'ADC sur ${nb(mu.matches)} parties, mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}` : ''}.`;
-  return `<div class="section"><h3>${icon('book', 17)} Matchups ADC (fiche mémoire)</h3>
-    <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel d'ADC bot. Les joueurs reçoivent le résultat par le serveur. L'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
+      : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues sur ${nb(st.quota)}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.matches)} parties (${nb(mu.games)} duels d'ADC${['TOP', 'JUNGLE', 'MIDDLE', 'UTILITY'].map(k => mu.roles && mu.roles[k] ? `, ${nb(mu.roles[k].games)} ${{ TOP: 'au top', JUNGLE: 'en jungle', MIDDLE: 'au mid', UTILITY: 'de supports' }[k]}` : '').join('')}), mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}` : ''}.`;
+  return `<div class="section"><h3>${icon('book', 17)} Matchups (fiche mémoire)</h3>
+    <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel de poste (top, jungle, mid, ADC bot, support). Les joueurs reçoivent le résultat par le serveur. L'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
     <div class="status-line" style="margin-top:10px">${line}</div>
     ${errs.length && !v.off ? `<div class="muted small" style="margin-top:6px">${errs.map(r => esc(r.label + ' : ' + r.error)).join('<br>')}</div>` : ''}
     <div class="actions" style="justify-content:flex-start">${v.off ? `<button class="btn" data-action="matchups-toggle" data-on="1">${icon('play', 15)} Reprendre</button>` : `<button class="btn" data-action="matchups-toggle" data-on="0">Mettre en pause</button>`}</div></div>`;
@@ -2338,6 +2353,7 @@ document.addEventListener('click', async e => {
     case 'matchups-toggle': apply(await window.api.toggleMatchups(el.dataset.on === '1')); break;
     case 'drill-undo': apply(await window.api.undoDrillHit()); break;
     case 'memo-sort': state.memoSort = el.dataset.v; memoAgain(); break;
+    case 'memo-role': state.memoRole = el.dataset.v; state.memoRef = null; if (state.memoSort !== 'nom') state.memoSort = null; memoAgain(); break;
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;
     case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; memoAgain(); break;
     case 'upd-check': updCheck(); break;

@@ -70,15 +70,16 @@ const AdcMemo = (() => {
   // - Avant : picks provisoires parmi les matchups d'au moins PROV_MIN parties, qui changent au fil des parties.
   // load : chargement en % (ses FULL matchups les plus joués, chacun compté jusqu'à MIN_GAMES parties) ;
   // tops : leurs nombres de parties ; duels : toutes ses parties contre un ADC ; top : son matchup le plus joué.
-  function picks(id, pairs, n = 3) {
+  // ids : adversaires possibles (par défaut les ADC de la liste ; pour un autre poste, ses champions courants).
+  function picks(id, pairs, n = 3, ids) {
     if (!pairs) return null;
     const all = [];
-    for (const o of LIST) {
-      if (o.id === id) continue;
-      const t = pairs[pairKey(id, o.id)];
+    for (const oid of ids || LIST.map(a => a.id)) {
+      if (oid === id) continue;
+      const t = pairs[pairKey(id, oid)];
       if (!t || !(t[1] > 0)) continue;
-      const idWins = id < o.id ? t[0] : t[1] - t[0];
-      all.push({ id: o.id, h: Math.round((t[1] - idWins) / t[1] * 10000), games: t[1] });
+      const idWins = id < oid ? t[0] : t[1] - t[0];
+      all.push({ id: oid, h: Math.round((t[1] - idWins) / t[1] * 10000), games: t[1] });
     }
     const byGames = all.slice().sort((a, b) => b.games - a.games);
     const tops = byGames.slice(0, FULL).map(x => x.games);
@@ -98,7 +99,23 @@ const AdcMemo = (() => {
     };
   }
 
-  const api = { LIST, EXTRA, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
+  // Postes de la fiche mémoire : rôle du joueur dans l'app → teamPosition de Riot
+  const ROLES = [['Top', 'TOP'], ['Jungle', 'JUNGLE'], ['Mid', 'MIDDLE'], ['ADC', 'BOTTOM'], ['Support', 'UTILITY']];
+  const posOf = role => (ROLES.find(r => r[0] === role) || ROLES[3])[1];
+  const CHAMP_MIN = 50; // hors bot : un champion compte à son poste à partir de 50 parties
+  const CHAMP_SHARE = 0.01; // … et s'il est dans au moins 1 % des duels du poste
+  // Données d'un poste : { pos, ids, pairs, duels, champs } ; ids = champions de la fiche (bot : les 25 ADC ;
+  // autres postes : les champions assez joués à ce poste, du plus joué au moins joué).
+  function lane(mu, pos) {
+    if (pos === 'BOTTOM') return { pos, ids: LIST.map(a => a.id), pairs: mu ? mu.pairs : null, duels: mu ? mu.games : 0, champs: null };
+    const R = mu && mu.roles && mu.roles[pos];
+    if (!R) return { pos, ids: [], pairs: mu ? {} : null, duels: 0, champs: {} };
+    const min = Math.max(CHAMP_MIN, Math.round(R.games * CHAMP_SHARE));
+    const ids = Object.entries(R.champs || {}).filter(([, g]) => g >= min).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+    return { pos, ids, pairs: R.pairs || {}, duels: R.games || 0, champs: R.champs || {} };
+  }
+
+  const api = { LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

@@ -2404,6 +2404,7 @@ function startMatchups() {
       dir: matchupsDir(),
       client: (region, delayMs) => new RiotClient(getSecret('apiKey'), { delayMs: FAST ? 20 : delayMs, base: RIOT_BASE }),
       adcOf: matchupsMod.makeAdcOf(AdcMemo.LIST.map(a => a.id), () => store.data.settings.champKeys),
+      champOf: matchupsMod.makeChampOf(() => store.data.settings.champKeys), // top, jungle, mid, support
       summaryEvery: FAST ? 1500 : 10 * 60e3,
       busy: region => region === 'euw' && (syncing || polling), // l'EUW laisse la place aux synchros des joueurs
       progressEvery: FAST ? 400 : 30000,

@@ -174,5 +174,56 @@ const fakeFetch = async url => {
   assert.deepStrictEqual([peu.good.length, peu.top], [0, 500]);
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log('✅ Matchups ADC par l\'API Riot (duels bot, Diamant+, parties vues une fois, 30 jours, quota, picks) : OK');
+// ------------------------------------------------------------------ autres postes (1.6.37) : top, jungle, mid, support
+{
+  const K2 = Object.assign({ 266: 'Aatrox', 24: 'Jax', 64: 'LeeSin', 103: 'Ahri', 412: 'Thresh', 1: 'Annie', 2: 'Olaf' }, KEYS);
+  const champOf = M.makeChampOf(K2);
+  assert.strictEqual(champOf({ championId: 64 }), 'LeeSin');
+  assert.strictEqual(champOf({ championId: 999, championName: 'NewChamp' }), 'NewChamp', 'nouveau champion : son nom Riot');
+  assert.strictEqual(champOf({ championId: 999, championName: 'A|B' }), null);
+  const g5 = (created, extra = {}) => ({ info: Object.assign({ queueId: 420, gameCreation: created, gameDuration: 1800, participants: [
+    part(266, 100, true, 'TOP'), part(24, 200, false, 'TOP'),
+    part(64, 100, true, 'JUNGLE'), part(64, 200, false, 'JUNGLE'), // même champion des deux côtés : ignoré
+    part(103, 100, true, 'MIDDLE'), part(1, 200, false, 'MIDDLE'),
+    part(222, 100, true), part(51, 200, false),
+    part(412, 100, true, 'UTILITY'), part(2, 200, false, 'UTILITY')] }, extra) });
+  const d = M.laneDuels(g5(NOW), champOf);
+  assert.deepStrictEqual(d.map(x => [x.role, x.a, x.b, x.aWin]), [['TOP', 'Aatrox', 'Jax', true], ['MIDDLE', 'Ahri', 'Annie', true], ['UTILITY', 'Thresh', 'Olaf', true]]);
+  assert.deepStrictEqual(M.laneDuels(g5(NOW, { gameDuration: 200 }), champOf), [], 'remake ignoré');
+  assert.deepStrictEqual(M.laneDuels(g5(NOW, { queueId: 440 }), champOf), [], 'flex ignorée');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-roles-'));
+  const col = new M.Collector({ dir, client: () => null, adcOf, champOf, now: () => NOW });
+  for (let i = 0; i < 30; i++) col.add('R_' + i, g5(NOW - 3600e3), 'euw');
+  const sm = col.summary();
+  assert.strictEqual(sm.games, 30, 'le bot compte toujours comme avant');
+  assert.deepStrictEqual(sm.pairs['Caitlyn|Jinx'], [0, 30]);
+  assert.deepStrictEqual(Object.keys(sm.roles).sort(), ['MIDDLE', 'TOP', 'UTILITY']);
+  assert.deepStrictEqual(sm.roles.TOP, { games: 30, pairs: { 'Aatrox|Jax': [30, 30] }, champs: { Aatrox: 30, Jax: 30 } });
+  // matchups de moins de PAIR_MIN parties : pas envoyés, mais comptés dans les parties du champion
+  col.add('R_x', { info: Object.assign(g5(NOW).info, { participants: [part(266, 100, false, 'TOP'), part(103, 200, true, 'TOP')] }) }, 'euw');
+  const sm2 = col.summary();
+  assert.ok(!sm2.roles.TOP.pairs['Aatrox|Ahri'] && sm2.roles.TOP.champs.Ahri === 1 && sm2.roles.TOP.champs.Aatrox === 31);
+  // sauvegardé puis relu
+  col.dirty = true; col.save();
+  const col2 = new M.Collector({ dir, client: () => null, adcOf, champOf, now: () => NOW });
+  assert.deepStrictEqual(col2.summary().roles, sm2.roles);
+  // un ancien fichier sans postes se relit (avant la 1.6.37)
+  const old = new M.Collector({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'mu-old-')), client: () => null, adcOf, now: () => NOW });
+  old.add('O_1', g5(NOW), 'kr');
+  assert.deepStrictEqual(old.summary().roles, {});
+
+  // fiche d'un poste : champions assez joués (50 parties et 1 % des duels), du plus joué au moins joué
+  const mu = { games: 10, pairs: {}, roles: { TOP: { games: 10000, champs: { Aatrox: 3000, Jax: 2500, Teemo: 99, Gwen: 120, Yorick: 49 }, pairs: { 'Aatrox|Jax': [1200, 2000], 'Aatrox|Gwen': [40, 100] } } } };
+  const L = A.lane(mu, 'TOP');
+  assert.deepStrictEqual(L.ids, ['Aatrox', 'Jax', 'Gwen'], '1 % de 10 000 = 100 parties minimum');
+  assert.strictEqual(L.duels, 10000);
+  const pk = A.picks('Aatrox', L.pairs, 3, L.ids);
+  assert.deepStrictEqual(pk.good.map(x => [x.id, x.h]), [['Gwen', 6000]]);
+  assert.deepStrictEqual(pk.bad.map(x => [x.id, x.h]), [['Jax', 4000]]);
+  assert.deepStrictEqual(A.lane(mu, 'JUNGLE').ids, []);
+  assert.strictEqual(A.lane(mu, 'BOTTOM').ids.length, 25);
+  assert.deepStrictEqual([A.posOf('Mid'), A.posOf('Support'), A.posOf('?')], ['MIDDLE', 'UTILITY', 'BOTTOM']);
+}
+  console.log('✅ Matchups par l\'API Riot (duels bot et autres postes, Diamant+, parties vues une fois, 30 jours, quota, picks) : OK');
 })().catch(e => { console.error(e); process.exit(1); });

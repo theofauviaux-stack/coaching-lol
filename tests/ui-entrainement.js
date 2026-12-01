@@ -27,6 +27,17 @@ module.exports = async function ({ app, win, fs, path }) {
       // accueil du joueur : stats, réservation, puis la fiche affichée directement (pas de fenêtre)
       out.accueil = await js(`({ titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), stats: [...document.querySelectorAll('#page .stats-strip .k')].map(k => k.textContent.trim()), liens: [...document.querySelectorAll('#page .row-link[data-action="go"]')].map(r => r.dataset.page), boutonFiche: !!document.querySelector('#page [data-action="adc-memo"]'), ficheSurPage: !!document.querySelector('#page .am-inline .am-grid') })`);
       await until(`!!document.querySelector('#page .am-inline .am-tile')`);
+      // poste du joueur (Mid) par défaut : pas de range, champions du mid du plus joué au moins joué
+      out.mid = { onglet: await js(`(document.querySelector('#page .am-roles button.on') || {}).textContent`), tuiles: (await js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => t.dataset.id + ':' + t.querySelector('.am-tr').textContent)`)), range: await js(`!!document.querySelector('#page .am-inline .am-range, #page .am-inline .am-diff')`), tri: await js(`document.querySelector('#page .am-inline [data-action="memo-sort"]').textContent`), placeholder: await js(`document.querySelector('#page [data-input="memoq"]').placeholder`) };
+      await click('#page .am-inline .am-tile[data-id="Ahri"]');
+      out.mid.ahri = await js(`(() => { const d = document.querySelector('#page .am-detail'); const col = [...d.querySelectorAll('.am-cols .am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { info: d.querySelector('.am-rank').innerText.replace(/\\s+/g, ' '), bons: col[0], mauvais: col[1], charge: d.querySelector('.am-load span').innerText.replace(/\\s+/g, ' '), range: !!d.querySelector('.am-range'), titres: d.querySelector('.am-cols').innerText.replace(/\\s+/g, ' ') }; })()`);
+      out.mid.info = await js(`document.querySelector('#page .am-inline .dr-info').innerText.replace(/\\s+/g, ' ')`);
+      await js(`document.querySelector('#page .am-inline .am-tools').scrollIntoView({ block: 'start' }); 0`);
+      await shot('e0-fiche-memoire-mid');
+      await click('#page .am-inline [data-action="memo-role"][data-v="Jungle"]');
+      out.mid.jungle = await js(`document.querySelector('#page .am-inline').innerText.replace(/\\s+/g, ' ').slice(0, 600)`);
+      await click('#page .am-inline [data-action="memo-role"][data-v="ADC"]');
+      await until(`document.querySelectorAll('#page .am-inline .am-tile').length === 25`);
       // grille d'icônes, puis la fiche de l'ADC cliqué
       const tiles = () => js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => ({ id: t.dataset.id, nom: t.querySelector('b').textContent, range: t.querySelector('.am-tr').textContent, diff: (t.querySelector('.am-diff') || {}).textContent || '', pastille: ((t.querySelector('.am-dot') || {}).className || '').replace('am-dot', '').trim(), img: !!t.querySelector('img') }))`);
       const fiche = async id => {

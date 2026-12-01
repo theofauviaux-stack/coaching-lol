@@ -984,7 +984,8 @@ a.an-time { color: var(--accent); font-weight: 700; cursor: pointer; text-decora
 @media (max-width: 560px) { .am-cols { grid-template-columns: 1fr; } }
 .am-cols h4 { margin: 0 0 7px; font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
 .am-pick { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 9px; font: inherit; font-size: 13.5px; white-space: nowrap; color: var(--text); background: var(--panel-2); border: 1px solid transparent; border-radius: 9px; padding: 6px 10px; cursor: pointer; text-align: left; width: 100%; }
-.am-pick:hover { border-color: var(--line-2); }
+.am-pick:not([disabled]):hover { border-color: var(--line-2); }
+.am-pick[disabled] { cursor: default; opacity: 1; }
 .am-pick small { display: block; color: var(--faint); font-size: 11px; }
 .am-pick > span b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .am-pick > span { overflow: hidden; text-overflow: ellipsis; }

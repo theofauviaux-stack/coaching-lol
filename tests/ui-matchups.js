@@ -17,7 +17,7 @@ module.exports = async function ({ app, win, fs, path }) {
     // Paramètres › Général : état de la collecte, pause, reprise
     await js(`state.page = 'parametres'; state.settingsTab = 'general'; render(); 0`);
     await until(`!!document.querySelector('[data-action="matchups-toggle"]')`);
-    const section = `[...document.querySelectorAll('#page .section')].find(x => /Matchups ADC/.test(x.innerText))`;
+    const section = `[...document.querySelectorAll('#page .section')].find(x => /Matchups \\(fiche mémoire\\)/.test(x.innerText))`;
     out.parametres = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
     await js(`${section}.scrollIntoView(); 0`);
     await shot('m1-parametres');
