@@ -673,7 +673,7 @@ function adcMemoBody() {
   const list = AdcMemo.LIST.map(a => ({ a, r: rangeOf(a.id), n: nameOf(a.id) }))
     .sort((x, y) => (sort === 'range' ? (y.r || 0) - (x.r || 0) : 0) || x.n.localeCompare(y.n, 'fr'));
   const known = list.filter(x => x.r).map(x => x.r);
-  const lo = 200, hi = 900; // au-delà de 900 (headshot de Caitlyn, Calibrum d'Aphelios), la barre est coupée
+  const lo = 200, hi = 900; // la plus longue range boostée en continu : R de Twitch, 850
   const pos = v => Math.max(0, Math.min(100, Math.round((v - lo) / (hi - lo) * 100)));
   const pick = (a, p, good) => `<span class="am-pick" data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(a.id) + ' (' + nb(p.games) + ' parties)')}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span>${esc(nameOf(p.id))}</span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em><small>${nb(p.games)}</small></span>`;
   let finals = 0;
@@ -683,9 +683,11 @@ function adcMemoBody() {
     const w = r ? Math.max(4, pos(r)) : 0;
     // range modifiée par un sort : en vert, au bout de la barre
     const ex = AdcMemo.extras(a.id, r);
-    const far = ex.reduce((m, x) => Math.max(m, x.total || 0), 0);
-    const extBar = r && far > r ? `<i class="ext${far > hi ? ' cut' : ''}" style="left:${w}%;width:${Math.max(2, pos(far) - w)}%"></i>` : '';
-    const extTxt = ex.length ? `<div class="am-ext">${ex.map(x => `<span data-tip="${esc(x.d)}"><b>${x.add !== null ? '+' + nb(x.add) : ''}</b>${x.total ? ' → ' + nb(x.total) : ''} <em>${esc(x.t)}</em></span>`).join('')}</div>` : '';
+    const far = ex.filter(x => !x.one).reduce((m, x) => Math.max(m, x.total || 0), 0); // seulement les autos boostées en continu
+    const extBar = r && far > r ? `<i class="ext" style="left:${w}%;width:${Math.max(2, pos(far) - w)}%"></i>` : '';
+    const extTxt = ex.length ? `<div class="am-ext">${ex.map(x => x.one
+      ? `<span class="one" data-tip="${esc(x.d + ' Une seule auto : pas comptée dans la barre.')}">1 auto à <b>${nb(x.total)}</b> <em>${esc(x.t)}</em></span>`
+      : `<span data-tip="${esc(x.d)}"><b>${x.add !== null ? '+' + nb(x.add) : ''}</b>${x.total ? ' → ' + nb(x.total) : ''} <em>${esc(x.t)}</em></span>`).join('')}</div>` : '';
     const diff = ref && ref !== a.id && r && refR ? r - refR : null;
     const delta = ref === a.id ? '<span class="am-diff am-me">réf.</span>'
       : diff === null ? '' : `<span class="am-diff ${diff > 0 ? 'red' : diff < 0 ? 'ok' : ''}">${diff > 0 ? '+' + diff : diff < 0 ? '−' + (-diff) : '='}</span>`;
@@ -709,13 +711,14 @@ function adcMemoBody() {
     : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(mu.games)} duels d'ADC</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}. Fiches définitives : ${finals} ADC sur ${AdcMemo.LIST.length}${finals < AdcMemo.LIST.length ? ' ; les autres sont provisoires et se complètent au fil des parties' : ''}.</span></div>`;
   return `<div class="am-tools"><div class="seg">${[['range', 'Par range'], ['nom', 'Par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
       <span class="muted small">${ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins. Clique encore sur ${esc(nameOf(ref))} pour enlever.` : 'Clique sur ton ADC : l\'écart de range s\'affiche sur les autres lignes.'}</span></div>
+    <div class="am-legend"><span><i class="lg-base"></i>Range de base</span><span><i class="lg-ext"></i>Autos boostées par un sort (plusieurs autos)</span><span><i class="lg-one"></i>Une seule auto boostée (pas dans la barre)</span></div>
     ${known.length ? '' : `<div class="dr-info">${icon('cloud', 16)}<span>Les ranges arrivent de Riot (Data Dragon) au prochain lancement de l'app avec internet.</span></div>`}
     ${muInfo}
     <div class="am-table">
       <div class="am-row am-headrow"><div>ADC</div><div>Range d'auto</div><div>Bons picks contre lui</div><div>Mauvais picks contre lui</div></div>
       ${rows}
     </div>
-    <div class="am-foot">Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. En vert, la range modifiée par un sort (au maximum de ses rangs ; survol pour le détail). Au-delà de 900, la barre est coupée. Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel d'ADC bot. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties. En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun. Le % est le taux de victoire du pick contre l'ADC de la ligne, le petit chiffre son nombre de parties.</div>`;
+    <div class="am-foot">Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. En vert, la range des autos boostées par un sort pendant plusieurs autos (au rang max du sort ; survol pour le détail). Les sorts qui ne boostent qu'une seule auto (headshot de Caitlyn, cible marquée d'Aphelios) sont signalés à part, en pointillé, sans compter dans la barre. Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel d'ADC bot. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties. En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun. Le % est le taux de victoire du pick contre l'ADC de la ligne, le petit chiffre son nombre de parties.</div>`;
 }
 
 // ======================================================================== TABLEAU DE BORD

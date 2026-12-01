@@ -41,20 +41,22 @@ const AdcMemo = (() => {
   // Range modifiée par un sort (affichée en vert sur la fiche). Valeurs du patch 26.23 (wiki LoL, notes de patch).
   // add : range ajoutée à sa range de base (valeur max si elle dépend du rang) ; abs : range totale fixe.
   // t : le sort, d : précision affichée au survol.
+  // one : une seule auto boostée (headshot de Caitlyn, cible marquée d'Aphelios) : pas comptée dans la barre,
+  // seulement signalée à part. Sans one : plusieurs autos de suite à cette range (posture ou buff de quelques secondes).
   const EXTRA = {
     Jinx: [{ t: 'Q (roquettes)', add: 200, d: 'Fishbones : +100 / 125 / 150 / 175 / 200 de range selon le rang du Q.' }],
     KogMaw: [{ t: 'W', add: 210, d: 'Bio-Arcane Barrage : +130 / 150 / 170 / 190 / 210 de range pendant 8 s, selon le rang du W.' }],
     Twitch: [{ t: 'R', add: 300, d: 'Spray and Pray : +300 de range pendant 6 s.' }],
     Tristana: [{ t: 'passif, level 18', add: 168, d: 'Draw a Bead : de +0 au level 1 à +168 au level 18.' }],
     Senna: [{ t: 'passif, 100 âmes', add: 100, d: 'Absolution : +20 de range toutes les 20 âmes, sans limite (ici 100 âmes).' }],
-    Caitlyn: [{ t: 'headshot, piège ou filet', abs: 1300, d: 'Sur une cible prise dans son piège (W) ou touchée par son filet (E) : headshot à 1 300 de range.' }],
+    Caitlyn: [{ t: 'headshot, piège (W) ou filet (E)', abs: 1300, one: true, d: 'Sur une cible prise dans son piège (W) ou touchée par son filet (E) : headshot à 1 300 de range.' }],
     Aphelios: [{ t: 'Calibrum', add: 100, d: 'Calibrum (arme verte) en arme principale : +100 de range.' },
-      { t: 'cible marquée', abs: 1800, d: 'Cible marquée par Calibrum : sa prochaine auto sur elle part à 1 800 de range.' }],
+      { t: 'cible marquée', abs: 1800, one: true, d: 'Cible marquée par Calibrum : sa prochaine auto sur elle part à 1 800 de range.' }],
     Zeri: [{ t: 'Q (Rafale)', abs: 750, d: 'Burst Fire : son auto (Q) porte à 750, plus loin que son clic droit.' }],
     Nilah: [{ t: 'Q touché', add: 125, d: 'Formless Blade : +125 de range pendant 4 s quand son Q touche.' }]
   };
   // [{ t, d, add, total }] pour un ADC, d'après sa range de base (Data Dragon)
-  const extras = (id, base) => (EXTRA[id] || []).map(x => ({ t: x.t, d: x.d, total: x.abs || (base ? base + x.add : null), add: x.abs ? (base ? x.abs - base : null) : x.add }));
+  const extras = (id, base) => (EXTRA[id] || []).map(x => ({ t: x.t, d: x.d, total: x.abs || (base ? base + x.add : null), one: !!x.one, add: x.abs ? (base ? x.abs - base : null) : x.add }));
 
   const byId = id => LIST.find(a => a.id === id) || null;
   const key = id => String(id || '').toLowerCase().replace(/[^a-z]/g, '');
