@@ -35,14 +35,16 @@ module.exports = async function ({ app, win, fs, path }) {
     await js(`state.page = 'accueil'; render(); 0`);
     await until(`!!document.querySelector('#page [data-action="adc-memo"]')`);
     await js(`document.querySelector('#page [data-action="adc-memo"]').click(); 0`);
-    await until(`!!document.querySelector('#modal-box .am-row')`);
+    await until(`!!document.querySelector('#modal-box .am-tile')`);
+    await js(`document.querySelector('#modal-box .am-tile[data-id="Jinx"]').click(); 0`);
+    await until(`!!document.querySelector('#modal-box .am-detail[data-id="Jinx"]')`);
     out.fiche = await js(`[...document.querySelectorAll('#modal-box .dr-info')].map(x => x.innerText.replace(/\\s+/g, ' '))`);
-    out.jinx = await js(`document.querySelector('#modal-box .am-row[data-id="Jinx"] .am-none, #modal-box .am-row[data-id="Jinx"] .am-picks').innerText.replace(/\\s+/g, ' ')`);
-    out.chargeJinx = await js(`document.querySelector('#modal-box .am-row[data-id="Jinx"] .am-load span').innerText.replace(/\\s+/g, ' ')`);
+    out.jinx = await js(`document.querySelector('#modal-box .am-detail .am-none, #modal-box .am-detail .am-cols').innerText.replace(/\\s+/g, ' ')`);
+    out.chargeJinx = await js(`document.querySelector('#modal-box .am-detail[data-id="Jinx"] .am-load span').innerText.replace(/\\s+/g, ' ')`);
     // la fiche ouverte suit le chargement : le nombre de duels de Jinx augmente sans rouvrir
-    const d1 = await js(`document.querySelector('#modal-box .am-row[data-id="Jinx"] .am-load span').innerText`);
-    await until(`document.querySelector('#modal-box .am-row[data-id="Jinx"] .am-load span').innerText !== ${JSON.stringify(d1)}`, 20000).catch(() => null);
-    out.chargeJinx2 = await js(`document.querySelector('#modal-box .am-row[data-id="Jinx"] .am-load span').innerText.replace(/\\s+/g, ' ')`);
+    const d1 = await js(`document.querySelector('#modal-box .am-detail[data-id="Jinx"] .am-load span').innerText`);
+    await until(`document.querySelector('#modal-box .am-detail[data-id="Jinx"] .am-load span').innerText !== ${JSON.stringify(d1)}`, 20000).catch(() => null);
+    out.chargeJinx2 = await js(`document.querySelector('#modal-box .am-detail[data-id="Jinx"] .am-load span').innerText.replace(/\\s+/g, ' ')`);
     out.ficheOuverte = await js(`!$('#modal').classList.contains('hidden')`);
     await shot('m2-fiche');
     await js(`document.querySelector('[data-action="close-modal"]').click(); 0`);

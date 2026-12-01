@@ -25,22 +25,37 @@ module.exports = async function ({ app, win, fs, path }) {
       // fiche mémoire ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
       await until(`!!(state.data.settings.ranges && state.data.settings.ranges.caitlyn)`, 40000);
       // accueil du joueur : stats, réservation, puis la fiche affichée directement (pas de fenêtre)
-      out.accueil = await js(`({ titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), stats: [...document.querySelectorAll('#page .stats-strip .k')].map(k => k.textContent.trim()), liens: [...document.querySelectorAll('#page .row-link[data-action="go"]')].map(r => r.dataset.page), boutonFiche: !!document.querySelector('#page [data-action="adc-memo"]'), ficheSurPage: !!document.querySelector('#page .am-inline .am-table') })`);
-      await until(`!!document.querySelector('#page .am-inline .am-row')`);
-      const rowsMemo = () => js(`[...document.querySelectorAll('#page .am-inline .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', reste: ((r.querySelector('.am-none') || {}).innerText || '').replace(/\\s+/g, ' ').trim(), charge: ((r.querySelector('.am-load span') || {}).innerText || '').replace(/\\s+/g, ' ').trim() }; })`);
-      out.memo = { lignes: await rowsMemo(), infos: await js(`[...document.querySelectorAll('#page .am-inline .dr-info, #page .am-inline .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
+      out.accueil = await js(`({ titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), stats: [...document.querySelectorAll('#page .stats-strip .k')].map(k => k.textContent.trim()), liens: [...document.querySelectorAll('#page .row-link[data-action="go"]')].map(r => r.dataset.page), boutonFiche: !!document.querySelector('#page [data-action="adc-memo"]'), ficheSurPage: !!document.querySelector('#page .am-inline .am-grid') })`);
+      await until(`!!document.querySelector('#page .am-inline .am-tile')`);
+      // grille d'icônes, puis la fiche de l'ADC cliqué
+      const tiles = () => js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => ({ id: t.dataset.id, nom: t.querySelector('b').textContent, range: t.querySelector('.am-tr').textContent, diff: (t.querySelector('.am-diff') || {}).textContent || '', pastille: ((t.querySelector('.am-dot') || {}).className || '').replace('am-dot', '').trim(), img: !!t.querySelector('img') }))`);
+      const fiche = async id => {
+        if (!(await js(`!!document.querySelector('#page .am-inline .am-detail[data-id="${id}"]')`))) await click(`#page .am-inline .am-tile[data-id="${id}"]`);
+        return js(`(() => { const d = document.querySelector('#page .am-inline .am-detail'); const t = sel => ((d.querySelector(sel) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); const col = [...d.querySelectorAll('.am-cols .am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: d.dataset.id, nom: t('h3'), range: t('.am-range > b'), ext: t('.am-ext'), rang: t('.am-rank'), bons: col[0] || '', mauvais: col[1] || '', titres: t('.am-cols'), reste: t('.am-none'), charge: t('.am-load span') }; })()`);
+      };
+      out.memo = { lignes: await tiles(), vide: await js(`document.querySelector('#page .am-inline .am-detail').innerText.replace(/\\s+/g, ' ')`), infos: await js(`[...document.querySelectorAll('#page .am-inline .dr-info, #page .am-inline .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
       await shot('e0-fiche-memoire');
-      await js(`document.querySelector('#page .am-legend').scrollIntoView({ block: 'start' }); 0`);
-      await shot('e0-fiche-memoire-haut');
-      out.memo.legende = await js(`document.querySelector('#page .am-legend').innerText.replace(/\\s+/g, ' ')`);
-      await click('#page .am-inline .am-row[data-id="Jinx"]');
-      out.memo.jinx = await rowsMemo();
+      out.memo.fiches = { Ezreal: await fiche('Ezreal'), Nilah: await fiche('Nilah'), Caitlyn: await fiche('Caitlyn'), Jinx: await fiche('Jinx') };
+      out.memo.jinx = await tiles();
       out.memo.aide = await js(`document.querySelector('#page .am-inline .am-tools').innerText.replace(/\\s+/g, ' ')`);
+      out.memo.legende = await js(`document.querySelector('#page .am-detail .am-legend').innerText.replace(/\\s+/g, ' ')`);
+      await js(`document.querySelector('#page .am-inline .am-split').scrollIntoView({ block: 'start' }); 0`);
       await shot('e0-fiche-memoire-jinx');
-      await js(`document.querySelector('#page .am-inline .am-row[data-id="Jinx"]').scrollIntoView({ block: 'center' }); 0`);
-      await shot('e0-fiche-memoire-ligne-jinx');
+      // un clic sur un pick ouvre sa fiche
+      await click('#page .am-detail .am-pick[data-id="Twitch"]');
+      out.memo.viaPick = await js(`document.querySelector('#page .am-detail').dataset.id`);
+      await click('#page .am-inline .am-tile[data-id="Jinx"]');
+      // barre de recherche (sans accents ni majuscules), en gardant le focus
+      const typeQ = async v => { await js(`(() => { const i = document.querySelector('#page [data-input="memoq"]'); i.focus(); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`); await wait(300); };
+      await typeQ('KAI');
+      out.memo.recherche = { kai: (await tiles()).map(t => t.id), focus: await js(`document.activeElement && document.activeElement.dataset.input`) };
+      await shot('e0-fiche-memoire-recherche');
+      await typeQ('zzz');
+      out.memo.recherche.rien = await js(`document.querySelector('#page .am-grid').innerText.replace(/\\s+/g, ' ')`);
+      await click('#page [data-action="memo-q-clear"]');
+      out.memo.recherche.apres = (await tiles()).length;
       await click('#page .am-inline [data-action="memo-sort"][data-v="nom"]');
-      out.memo.parNom = (await rowsMemo()).map(r => r.nom);
+      out.memo.parNom = (await tiles()).map(r => r.nom);
       out.memo.fenetre = await js(`!$('#modal').classList.contains('hidden')`);
       await click('[data-action="go"][data-page="entrainement"]');
       out.cartes = await js(`[...document.querySelectorAll('.dr-card .dr-head b')].map(b => b.textContent.trim())`);
