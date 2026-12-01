@@ -603,7 +603,9 @@ function accueilCoach() {
   const add = canEdit() ? `<div class="row-link" data-action="new-player"><div class="tile">${icon('plus', 20)}</div><div class="t"><b>Ajouter un joueur</b><span>Son pseudo Riot, son rôle : ses parties arrivent toutes seules.</span></div><div class="go">${icon('arrow', 18)}</div></div>` : '';
   return `<h1>Bonjour coach</h1>
     <div class="sub">${n ? n + ' joueur' + (n > 1 ? 's' : '') + ' suivi' + (n > 1 ? 's' : '') + '. Les parties arrivent automatiquement.' : 'Ajoute ton premier joueur pour commencer.'}</div>
-    ${bkNote}<div class="rows">${rows}${add}</div>`;
+    ${bkNote}<div class="rows">${rows}${add}</div>
+    <h2>${icon('book', 18)} Fiches mémoire</h2>
+    <div class="rows">${memoRow()}</div>`;
 }
 
 function accueilJoueur() {
@@ -644,7 +646,53 @@ function accueilJoueur() {
       ${row('objectifs', 'target', 'Mes objectifs', 'Ce que ton coach attend de toi, et où tu en es.')}
     </div>
     ${ficheReminder(p)}
+    <div class="rows" style="margin-top:22px">${memoRow()}</div>
     ${booking}`;
+}
+
+// ======================================================================== FICHE MÉMOIRE ADC
+const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Fiche mémoire ADC</b><span>La range d'auto de chaque ADC bot, ses 3 meilleurs et ses 3 pires matchups.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
+
+function openMemo() { openModal(adcMemo()); $('#modal-box').style.width = 'min(1100px, 95vw)'; }
+
+function adcMemo() {
+  const s = D().settings || {};
+  const ranges = s.ranges || {};
+  const rangeOf = id => ranges[AdcMemo.key(id)] || null;
+  const nameOf = id => { const ci = champInfo(id); return ci ? ci[1] : (AdcMemo.byId(id) || { name: id }).name; };
+  const sort = state.memoSort === 'nom' ? 'nom' : 'range';
+  const ref = AdcMemo.byId(state.memoRef) ? state.memoRef : null;
+  const refR = ref ? rangeOf(ref) : null;
+  const list = AdcMemo.LIST.map(a => ({ a, r: rangeOf(a.id), n: nameOf(a.id) }))
+    .sort((x, y) => (sort === 'range' ? (y.r || 0) - (x.r || 0) : 0) || x.n.localeCompare(y.n, 'fr'));
+  const known = list.filter(x => x.r).map(x => x.r);
+  const hi = Math.max(650, ...known), lo = 200;
+  const pick = (a, p, good) => `<span class="am-pick" data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(a.id) + ' (' + p.games.toLocaleString('fr-FR') + ' parties)')}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span>${esc(nameOf(p.id))}</span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em></span>`;
+  const rows = list.map(({ a, r, n }) => {
+    const pk = AdcMemo.picks(a.id);
+    const w = r ? Math.max(4, Math.round((r - lo) / (hi - lo) * 100)) : 0;
+    const diff = ref && ref !== a.id && r && refR ? r - refR : null;
+    const delta = ref === a.id ? '<span class="am-diff am-me">réf.</span>'
+      : diff === null ? '' : `<span class="am-diff ${diff > 0 ? 'red' : diff < 0 ? 'ok' : ''}">${diff > 0 ? '+' + diff : diff < 0 ? '−' + (-diff) : '='}</span>`;
+    const mu = pk
+      ? `<div class="am-picks">${pk.good.map(p => pick(a, p, true)).join('')}</div><div class="am-picks">${pk.bad.map(p => pick(a, p, false)).join('')}</div>`
+      : `<div class="am-none">Pas encore dans la fiche · <button class="am-link" data-action="ext" data-url="${esc(AdcMemo.url(a.id))}">voir sur LoLalytics ${icon('external', 12)}</button></div>`;
+    return `<div class="am-row${ref === a.id ? ' sel' : ''}" data-action="memo-ref" data-id="${esc(a.id)}">
+      <div class="am-champ">${img(a.id, 'am-face') || '<i class="am-face"></i>'}<div><b>${esc(n)}</b>${a.note ? `<span>${esc(a.note)}</span>` : ''}${pk ? `<span class="am-src">Matchups : ${esc(pk.src)}</span>` : ''}</div></div>
+      <div class="am-range"><div class="am-bar"><i style="width:${w}%"></i></div><b>${r || '—'}</b>${delta}</div>
+      ${mu}</div>`;
+  }).join('');
+  const withData = AdcMemo.LIST.filter(a => AdcMemo.MATCHUPS[a.id]).map(a => nameOf(a.id));
+  return `<div class="mo-head"><h2>${icon('book', 17)} Fiche mémoire ADC</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>
+    <div class="am-tools"><div class="seg">${[['range', 'Par range'], ['nom', 'Par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
+      <span class="muted small">${ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins. Clique encore sur ${esc(nameOf(ref))} pour enlever.` : 'Clique sur ton ADC : l\'écart de range s\'affiche sur les autres lignes.'}</span></div>
+    ${known.length ? '' : `<div class="dr-info">${icon('cloud', 16)}<span>Les ranges arrivent de Riot (Data Dragon) au prochain lancement de l'app avec internet.</span></div>`}
+    ${withData.length < AdcMemo.LIST.length ? `<div class="dr-info">${icon('info', 16)}<span>Matchups disponibles pour ${withData.length} ADC sur ${AdcMemo.LIST.length} pour l'instant (${esc(withData.join(', '))}). Les autres arrivent dans une prochaine mise à jour ; en attendant, le lien ouvre leur page LoLalytics.</span></div>` : ''}
+    <div class="am-table">
+      <div class="am-row am-headrow"><div>ADC</div><div>Range d'auto</div><div>Bons picks contre lui</div><div>Mauvais picks contre lui</div></div>
+      ${rows}
+    </div>
+    <div class="am-foot">Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. Matchups : ${AdcMemo.SOURCE.name}, bot contre bot, relevés le ${AdcMemo.SOURCE.date}, parmi les ADC avec au moins ${AdcMemo.MIN_GAMES.toLocaleString('fr-FR')} parties. Le % est le taux de victoire du pick contre l'ADC de la ligne. Les écarts sont faibles (souvent 1 à 3 %) : c'est une tendance, pas une règle.</div>`;
 }
 
 // ======================================================================== TABLEAU DE BORD
@@ -1554,7 +1602,19 @@ function ficheChip(s, p) {
 }
 
 // moyenne mesurée automatiquement sur les parties classées jouées depuis la séance
+// règle de stop : parties classées jouées après 2 défaites d'affilée le même jour, depuis une date
+function stopSince(p, since) {
+  const t = new Date(since).getTime();
+  const r = Stats.stopRule(D().games.filter(g => g.playerId === p.id));
+  return { after: r.after.filter(g => g.date >= t).length, games: D().games.filter(g => g.playerId === p.id && !g.custom && g.date >= t).length };
+}
 function autoMeasure(ex, p, since, target) {
+  if (ex.kpi === 'Parties après 2 défaites' && p) {
+    const s = stopSince(p, since);
+    if (!s.games) return `<div class="exauto">${icon('sync', 14)} Règle de stop : mesurée automatiquement sur les parties classées jouées après la séance.</div>`;
+    const ok = Exercises.meets(ex, s.after, target);
+    return `<div class="exauto">${icon('sync', 14)} Depuis la séance : <b>${s.after} partie${s.after > 1 ? 's' : ''} jouée${s.after > 1 ? 's' : ''} après 2 défaites d'affilée</b>, sur ${s.games} partie${s.games > 1 ? 's' : ''} classée${s.games > 1 ? 's' : ''}${ok === null ? '' : ` · cible ${esc(ex.target.sens)} ${esc(String(target))} ${icon(ok ? 'check' : 'alert', 13, ok ? 'ok' : 'warn')}`}.</div>`;
+  }
   if (!ex.kpi || !p || !Stats.METRICS[ex.kpi]) return '';
   const t = new Date(since).getTime();
   const vals = roleGames(p).filter(g => g.date >= t).map(Stats.METRICS[ex.kpi]).filter(v => v !== null && v !== undefined && !isNaN(v));
@@ -1635,11 +1695,12 @@ function reportForm(s) {
   const d = (reportOf(s, p) || {}).data || {};
   const exs = sessionExs(s).map(({ e, ex }) => {
     const saved = (d.ex || {})[ex.id];
-    const auto = ex.game && !saved ? Drills.ficheValues(ex.game, drillRunsSince(p, ex.game, s.date)) : {};
+    let auto = ex.game && !saved ? Drills.ficheValues(ex.game, drillRunsSince(p, ex.game, s.date)) : {};
+    if (ex.kpi === 'Parties après 2 défaites' && !saved && p) { const st = stopSince(p, s.date); if (st.games) auto = { apres: st.after, respectee: st.after ? 'non' : 'oui' }; }
     const vals = saved || auto;
     const target = e.target !== '' && e.target !== undefined ? e.target : '';
     return `<div class="rfex"><div class="rvt">${esc(ex.title)}${target !== '' ? ` <span class="chip accent">${esc(targetText(ex, target))}</span>` : ''}</div>
-      ${Object.keys(auto).length ? `<div class="exauto">${icon('play', 14)} Rempli avec tes essais en jeu depuis la séance : vérifie et complète si besoin.</div>` : ''}
+      ${Object.keys(auto).length ? `<div class="exauto">${icon(ex.game ? 'play' : 'sync', 14)} ${ex.game ? 'Rempli avec tes essais en jeu depuis la séance' : 'Rempli avec tes parties classées depuis la séance'} : vérifie et complète si besoin.</div>` : ''}
       ${ex.fields.map(fd => `<div class="field"><label>${esc(fd.label)}${fd.target && target !== '' ? ` <span class="sens">(cible ${esc(ex.target.sens)} ${esc(String(target).replace('.', ','))})</span>` : ''}</label>${ficheInput(`f|${ex.id}|${fd.k}`, fd, vals[fd.k])}</div>`).join('')}</div>`;
   }).join('');
   return `<h1>Ma fiche de séance</h1><div class="muted">Séance du ${esc(dateLong(s.date))}${s.axis ? ' · ' + esc(s.axis) : ''}. Remplis-la une fois les exercices faits : ton coach la verra.</div>
@@ -1714,7 +1775,8 @@ function drillButtons(dr, target) {
 }
 function drillRunRow(dr, x) {
   const ok = drillOk(x.r);
-  return `<div class="dr-run ${ok === true ? 'ok' : ok === false ? 'ko' : ''}"><span class="muted">${esc(dateTimeFr(x.at))}</span>${x.r && x.r.c ? `<span class="dr-champ">${img(x.r.c)}${champ(x.r.c)}</span>` : '<span></span>'}<b>${esc(Drills.runText(dr.id, x.r))}</b>${ok === null ? '<span></span>' : icon(ok ? 'check' : 'alert', 14, ok ? 'ok' : 'warn')}</div>`;
+  const duo = x.r && x.r.j ? ` data-tip="${esc(x.r.j[0] + ' contre ' + x.r.j[1] + ' · gagnant : ' + (x.r.g || 'égalité'))}"` : '';
+  return `<div class="dr-run ${ok === true ? 'ok' : ok === false ? 'ko' : ''}"${duo}><span class="muted">${esc(dateTimeFr(x.at))}</span>${x.r && x.r.c ? `<span class="dr-champ">${img(x.r.c)}${champ(x.r.c)}</span>` : '<span></span>'}<b>${esc(Drills.runText(dr.id, x.r))}</b>${ok === null ? '<span></span>' : icon(ok ? 'check' : 'alert', 14, ok ? 'ok' : 'warn')}</div>`;
 }
 // essais mesurés en jeu depuis une séance (carte d'exercice de la séance)
 function drillMeasure(ex, p, since) {
@@ -2204,6 +2266,9 @@ document.addEventListener('click', async e => {
     case 'collapse': state.collapsed = !state.collapsed; try { localStorage.setItem('collapsed', state.collapsed ? '1' : '0'); } catch (err) { /* rien */ } render(); break;
     case 'logout': logout(); break;
     case 'upd-open': state.updMsg = ''; openModal(updModal()); $('#modal-box').style.width = 'min(560px, 94vw)'; pollUpd(); break;
+    case 'adc-memo': openMemo(); break;
+    case 'memo-sort': state.memoSort = el.dataset.v; openMemo(); break;
+    case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; openMemo(); break;
     case 'upd-check': updCheck(); break;
     case 'upd-install': updInstall(); break;
     case 'open-player': state.playerId = id; state.page = 'dashboard'; state.metric = null; render(); $('#page').scrollTop = 0; break;

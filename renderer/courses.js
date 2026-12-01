@@ -81,7 +81,7 @@ const Courses = (() => {
   };
   const ADCS = [
     ['Aphelios', 'scale', 3, "Joue pour son farm. Il fight bien avec son arme bleue ou rouge/blanche ; la violette sert à setup un gank."],
-    ['Ashe', 'fort', 3, "Fight tôt pour la prio. Très facile à laisser seule si elle build Poignard de Statikk."],
+    ['Ashe', 'fort', 3, "Fight tôt pour la prio."],
     ['Caitlyn', 'fort', 4, "Jouez les plates et la tower ; une fois la tower bot tombée, rotate vers la suivante. Roam seulement si elle est behind. Prends Démolition si tu peux."],
     ['Cassiopeia', 'mage', 2, "Elle a besoin de mana : survis jusqu'à son premier back. All-in possible level 2 avec un support à CC, en surveillant son mana."],
     ['Corki', 'fort', 1, "Prends le bush control et joue autour de ses Q et W. Roam facile après son level 6 ; avant, roam après une cannon wave."],
@@ -102,7 +102,7 @@ const Courses = (() => {
     ['Samira', 'n3', 3, "Évite les trades en early ; all-in quand la wave vient vers vous. Long trade si elle peut taper."],
     ['Senna', 'scale', 3, "Short trades pour qu'elle stack ses âmes. Prends les dégâts à sa place pour qu'elle farm sans être low."],
     ['Seraphine', 'mage', 1, "Jamais de long trade, attends que ses spells soient up. Roam quand tu veux."],
-    ['Sivir', 'scale', 1, "Weak en early : laisse la prio à une lane plus forte. Crash et bouge. Dès son premier item AD (BF Glaive), elle clear les waves seule."],
+    ['Sivir', 'scale', 1, "Weak en early : laisse la prio à une lane plus forte. Crash et bouge. Premier back : BF Glaive, puis elle clear les waves seule."],
     ['Smolder', 'scale', 1, "Short trades pour qu'il stack. Roam plus tard, une fois ses stacks et son ult up."],
     ['Swain', 'mage', 2, "All-in si son E touche. Au level 6, il tient le dive et clear bien : roam s'il y a mieux à faire."],
     ['Syndra', 'mage', 1, "Weak jusqu'au level 3, jamais de long trade (attends son E). Roam libre dès son Chapitre perdu."],
@@ -146,7 +146,7 @@ const Courses = (() => {
           { p: "Chaque minion raté, c'est du gold en moins. Une wave compte 6 minions : 3 melee à **20 gold** et 3 casters à **14 gold**, soit 102 gold. Une wave sur trois a en plus un **cannon** à **50 gold** (sa valeur monte un peu après 11 min). Rater 12 CS à 10 minutes, c'est presque 2 waves entières : 2 waves complètes dont une cannon wave valent **254 gold** (204 sans le cannon). Ce n'est pas un item d'écart, mais c'est déjà un vrai retard au premier back, et il grandit à chaque wave ratée." },
           { schema: { type: 'curve', target: 70, caption: "Repères pour 70 CS à 10 min. Si tu es en dessous à 4 min, tu as raté trop de minions en early." } },
           { w: 'cs', id: 'farm-calc' },
-          { key: "Les repères de ton programme : **7 CS/min ou plus**, puis **8 ou plus** selon le rang, et **70 CS à 10 min**. En practice tool, sans adversaire : 80 CS à 10 min." }
+          { key: "Les repères de ton programme : **7 CS/min ou plus**, puis **8 ou plus** selon le rang, et **70 CS à 10 min**. En practice tool, sans adversaire : **100 CS à 10 min**." }
         ] },
         { id: 'lasthit', t: "Le last hit en lane", blocks: [
           { p: "Le last hit, c'est donner le dernier coup au minion pour prendre le gold. Les casters (les minions ranged, derrière) ont moins de HP que les melee minions : ils tombent plus vite." },
@@ -188,7 +188,7 @@ const Courses = (() => {
         ] }
       ],
       quiz: [
-        { q: "Quel repère de CS à 10 min vise ton programme en ranked ?", opts: ["50", "70", "100", "Peu importe"], a: 1, why: "70 CS à 10 min en ranked, 80 en practice tool sans adversaire." },
+        { q: "Quel repère de CS à 10 min vise ton programme en ranked ?", opts: ["50", "70", "100", "Peu importe"], a: 1, why: "70 CS à 10 min en ranked, 100 en practice tool sans adversaire." },
         { q: "Rater 12 CS à 10 min, c'est environ…", opts: ["Un minion", "2 waves", "5 waves", "Rien de grave"], a: 1, why: "Une wave compte 6 minions (7 avec le cannon) : 12 CS, c'est presque 2 waves, environ 250 gold." },
         { q: "Sous ta tower, un melee minion full HP arrive. Que fais-tu ?", opts: ["Je le frappe tout de suite", "J'attends 2 coups de tower, puis mon auto le finit", "Je le laisse à la tower", "J'utilise mon ult"], a: 1, why: "Melee : tower, tower, puis ton auto." },
         { q: "Combien de champions jouer pendant la phase de fondamentaux ?", opts: ["1", "2 ou 3 dans un rôle", "5 ou 6", "Le plus possible"], a: 1, why: "2 ou 3 champions dans un rôle principal, plus un rôle secondaire." },
@@ -505,7 +505,7 @@ const Courses = (() => {
         ] },
         { id: 'premier', t: "Move first", blocks: [
           { p: "Quand ta lane a la **prio** (ta wave push, l'adversaire doit la clear), tu peux **bouger le premier** vers un objectif. Celui qui arrive en premier choisit le fight." },
-          { schema: { type: 'timeline', from: -60, to: 0, unit: 's', ticks: 15, caption: "Le setup d'objectif de ton programme d'équipe, vu depuis ta lane : push ta wave, puis va à la river.", segs: [{ a: -60, b: -45, t: "Back, achats" }, { a: -45, b: -30, t: "Push ta wave", k: 'info' }, { a: -30, b: -15, t: "Vision", k: 'ok' }, { a: -15, b: 0, t: "Placement", k: 'ok' }], marks: [{ at: 0, t: "Objectif", k: 'stop' }] } },
+          { schema: { type: 'timeline', from: -90, to: 0, unit: 's', ticks: 15, caption: "Le setup d'objectif de ton programme : prio, vision et recall, puis retour mid pour reprendre la prio et contester.", segs: [{ a: -90, b: -60, t: "Prio mid ou bot", k: 'info' }, { a: -60, b: -45, t: "Vision côté objectif, recall" }, { a: -45, b: 0, t: "Retour mid, prio, contester", k: 'ok' }], marks: [{ at: 0, t: "Objectif", k: 'stop' }] } },
           { list: [
             "**La participation utile** : être présent aux fights décisifs sans abandonner tes waves.",
             "**La review « 5 décisions »** : en revoyant le mid game, note 5 décisions importantes et juge-les, pas le résultat."
@@ -547,7 +547,8 @@ const Courses = (() => {
             { t: "J'arrête pour ce soir", ok: true, fb: "Oui. Le sentiment « je vais forcément gagner la suivante » est justement un signe de tilt." },
             { t: "Une dernière, pour finir sur une win", ok: false, fb: "C'est exactement la partie que la règle de stop évite : fatigue + frustration = mauvaises décisions." },
             { t: "Je lance une normal game pour me détendre", ok: false, fb: "Mieux qu'une ranked, mais l'heure est passée : le sommeil compte aussi dans ta progression." }
-          ] }
+          ] },
+          { w: 'stop', id: 'mt-stopcount' }
         ] },
         { id: 'discours', t: "Le chat et le discours intérieur", blocks: [
           { p: "On cherche **ce qu'on peut contrôler**, pas la faute des mates. Si le chat te fait tilt, coupe-le dès le loading screen : /mute all." },
@@ -567,7 +568,7 @@ const Courses = (() => {
             "4 : bon état : garde le même rythme.",
             "5 : excellent. Note ce qui t'a mis dans cet état, pour le refaire."
           ] },
-          { key: "L'app suit aussi le nombre de parties jouées en série après 2 lose : c'est ton indicateur pour la règle de stop." }
+          { key: "L'app compte aussi les parties ranked jouées après 2 lose d'affilée le même jour (leçon « La règle de stop ») : c'est ton indicateur pour la règle de stop." }
         ] }
       ],
       quiz: [
@@ -609,7 +610,7 @@ const Courses = (() => {
             "**Support melee** : crash la wave, puis freeze sur le bounce, ou prépare un gank ou un roam pendant que la wave crash.",
             "**Support ranged** : fais grossir la wave et poke les adversaires quand ils sont sous leur tower.",
             "**Joue autour du spell clé de ton ADC** : W de Kog'Maw, Q de Yunara, reload de Jhin, E de Tristana.",
-            "**Contre un mage botlane** : jamais de long trade, all-in court puis on recule."
+            "**Avec un mage botlane** : jamais de long trade, all-in court puis on recule."
           ] },
           { w: 'scenario', id: 'sp-scen', steps: [
             { s: "Level 1, tu joues un engage support avec Draven. En face : un ADC qui scale et un enchanter.", opts: [

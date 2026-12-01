@@ -13,7 +13,7 @@ const R = f => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8'
 // ------------------------------------------------------------------ contenu
 const Exercises = new Function('Schemas', R('exercises.js') + ';return Exercises;')({ render: () => '' });
 const ids = new Set();
-const WIDGETS = ['wave', 'map', 'choice', 'scenario', 'match', 'quick', 'order', 'check', 'cs', 'wincon', 'deaths', 'adc', 'roam', 'scale'];
+const WIDGETS = ['wave', 'map', 'choice', 'scenario', 'match', 'quick', 'order', 'check', 'cs', 'wincon', 'deaths', 'adc', 'roam', 'scale', 'stop'];
 assert.ok(Courses.LIST.length >= 8, 'au moins 8 cours');
 assert.deepStrictEqual(Courses.forParcours('indiv').map(c => c.n), Courses.LIST.map((_, i) => i + 1), 'cours numérotés dans l\'ordre');
 for (const c of Courses.LIST) {

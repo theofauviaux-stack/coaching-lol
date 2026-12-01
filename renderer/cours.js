@@ -364,6 +364,20 @@ const Cours = (() => {
       return `${wHead('arrow', 'Roam ou pas ?')}<div class="cs-q">Coche ce qui est vrai maintenant :</div>${rows}${v}`;
     },
 
+    // ---------------------------------------------------------------- règle de stop : parties du joueur sur 7 jours
+    stop() {
+      const p = player();
+      if (!p) return '';
+      const since = Date.now() - 7 * 86400000;
+      const mine = D().games.filter(g => g.playerId === p.id);
+      const after = Stats.stopRule(mine).after.filter(g => g.date >= since);
+      const n = mine.filter(g => !g.custom && g.date >= since).length;
+      const when = t => new Date(t).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return `${wHead('clock', 'Ta règle de stop · 7 derniers jours')}
+        <div class="cs-stop"><div class="cs-big"><b class="${after.length ? 'red' : 'ok'}">${after.length}</b><span>partie${after.length > 1 ? 's' : ''} ranked jouée${after.length > 1 ? 's' : ''} après 2 lose d'affilée, sur ${n} partie${n > 1 ? 's' : ''}</span></div>
+        ${after.length ? `<ul class="cs-list">${after.slice(-5).reverse().map(g => `<li>${esc(when(g.date))} : ${g.win ? 'victoire' : 'défaite'} avec ${esc(g.champion || '?')}</li>`).join('')}</ul>` : `<div class="cs-fb ok">${icon('check', 14)}<span>${n ? 'Règle respectée cette semaine.' : 'Aucune partie ranked cette semaine.'}</span></div>`}</div>`;
+    },
+
     // ---------------------------------------------------------------- note de 1 à N (enregistrée)
     scale(b, c) {
       const sv = wSaved(c.id, b.id);
@@ -393,7 +407,7 @@ const Cours = (() => {
     const waves = Math.max(0, miss) / 6;
     return miss > 0
       ? `<div class="cs-fb ko">${icon('alert', 14)}<span>Il te manque <b>${miss} CS</b> pour l'objectif de 70, soit environ <b>${String(waves.toFixed(1)).replace('.', ',')} wave${waves >= 2 ? 's' : ''}</b> perdue${waves >= 2 ? 's' : ''} à 10 minutes, environ <b>${csGold(miss)} gold</b>.</span></div>`
-      : `<div class="cs-fb ok">${icon('check', 14)}<span>Objectif de 70 atteint${v >= 80 ? ', et même le repère de practice tool (80)' : ''}. Vise maintenant <b>8 CS/min</b> sur toute la partie.</span></div>`;
+      : `<div class="cs-fb ok">${icon('check', 14)}<span>Objectif de 70 atteint${v >= 100 ? ', et même le repère de practice tool (100)' : ''}. Vise maintenant <b>8 CS/min</b> sur toute la partie.</span></div>`;
   }
 
   // ------------------------------------------------------------------ dessins

@@ -15,6 +15,7 @@ function mine(snap) {
 }
 const nameKeys = p => (p ? [p.riotId, p.summonerName, p.riotIdGameName, String(p.riotId || '').split('#')[0]].filter(Boolean) : []);
 const isName = (p, n) => !!n && nameKeys(p).includes(n);
+const pseudo = p => (p ? (p.riotIdGameName && p.riotIdTagLine ? p.riotIdGameName + '#' + p.riotIdTagLine : p.riotId || p.summonerName || p.riotIdGameName || '') : '');
 const cs10 = p => Math.floor(Number((p && p.scores && p.scores.creepScore) || 0) / 10) * 10;
 const gameTime = snap => Number((snap && snap.gameData && snap.gameData.gameTime) || 0);
 
@@ -26,7 +27,7 @@ function tracker(id, opts = {}) {
   const d = byId(id);
   if (!d) throw new Error('Exercice inconnu.');
   let st = null;
-  const reset = () => { st = { ms: [], last: 0, lastT: 0, hits: 0, deaths: null, hp: null, hitAt: -9, champ: '', done: false, result: null }; };
+  const reset = () => { st = { ms: [], last: 0, lastT: 0, hits: 0, deaths: null, hp: null, hitAt: -9, champ: '', names: null, done: false, result: null }; };
   reset();
   const target = opts.target;
   function update(snap) {
@@ -35,11 +36,37 @@ function tracker(id, opts = {}) {
     st.lastT = t;
     const { ap, me, all } = mine(snap);
     if (me && me.championName) st.champ = me.championName;
-    const out = d.id === 'farm' ? farm(t, ap, me) : d.id === 'clear' ? clear(t, ap) : d.id === 'esquive' ? esquive(t, ap, me) : duel(t, snap, me, all);
+    const opp = me ? all.find(p => p.team && p.team !== me.team) : null;
+    if (me && opp) st.names = [pseudo(me), pseudo(opp)];
+    const out = d.id === 'farm' ? farm(t, ap, me) : d.id === 'clear' ? clear(t, ap) : d.id === 'esquive' ? cartes(t, ap, me, opp) : d.id === 'mundo' ? mundo(t, snap, ap, me, opp) : duel(t, snap, me, opp);
     return Object.assign({ done: st.done, result: st.result, champion: st.champ }, out);
+  }
+  // fin de la partie avant le résultat : au duel de cartes, celui qui n'a pas été touché 3 fois a gagné
+  function end() {
+    if (st.done) return null;
+    if (d.id === 'esquive' && st.names && st.lastT >= (d.start || 0) + 15 && st.hits < 3) {
+      finish({ w: true, h: st.hits, j: st.names, g: st.names[0], s: Math.round(st.lastT) });
+      return st.result;
+    }
+    return null;
   }
 
   function finish(result) { st.done = true; st.result = Object.assign({ c: st.champ }, result); }
+  // touche reçue : baisse de HP d'au moins 3 % (ou une mort), au plus une toutes les 0,4 s
+  function hitCheck(t, ap, me) {
+    const s = ap.championStats || {};
+    const hp = Number(s.currentHealth), max = Number(s.maxHealth) || 1;
+    const deaths = Number((me && me.scores && me.scores.deaths) || 0);
+    if (st.deaths === null) st.deaths = deaths;
+    let hit = false;
+    if (st.hp !== null && st.hp - hp >= 0.03 * max && t - st.hitAt >= 0.4) hit = true;
+    if (deaths > st.deaths) hit = true;
+    if (hit) { st.hits++; st.hitAt = t; }
+    st.hp = hp;
+    st.deaths = Math.max(st.deaths, deaths);
+    return hit;
+  }
+  const champOk = name => !d.champ || String(st.champ || '').replace(/[^a-z]/gi, '').toLowerCase().includes(d.champ.replace(/[^a-z]/gi, '').toLowerCase());
 
   // ----- farm : heure de chaque dizaine de CS, score à 10:00
   function farm(t, ap, me) {
@@ -81,54 +108,69 @@ function tracker(id, opts = {}) {
     };
   }
 
-  // ----- esquive à deux : touches reçues pendant sa manche
-  function esquive(t, ap, me) {
-    const goal = Number(target);
-    const role = r => (r.host === 'esquive') === !!opts.host ? 'esquive' : 'lance';
-    const cur = d.rounds.find(r => t >= r.from && t < r.to);
-    const mineR = d.rounds.find(r => role(r) === 'esquive');
-    const s = ap.championStats || {};
-    const hp = Number(s.currentHealth), max = Number(s.maxHealth) || 1;
-    const deaths = Number((me && me.scores && me.scores.deaths) || 0);
-    if (st.deaths === null) st.deaths = deaths;
-    if (!st.done && cur === mineR) {
-      if (st.hp !== null && st.hp - hp >= 0.03 * max && t - st.hitAt >= 0.4) { st.hits++; st.hitAt = t; }
-      if (deaths > st.deaths) { st.hits++; st.deaths = deaths; }
-    }
-    if (!st.done && t >= mineR.to) finish({ h: st.hits, t: Number.isFinite(goal) ? goal : null, ok: Number.isFinite(goal) ? st.hits <= goal : null });
-    st.hp = hp;
-    st.deaths = Math.max(st.deaths, deaths);
+  // ----- duel de cartes (Twisted Fate) : le premier touché 3 fois a perdu
+  function cartes(t, ap, me, opp) {
+    const go = d.start || 60;
+    if (!st.done && t >= go) {
+      hitCheck(t, ap, me);
+      if (st.hits >= 3 && st.names) finish({ w: false, h: st.hits, j: st.names, g: st.names[1], s: Math.round(t) });
+    } else if (!st.done) { st.hp = Number((ap.championStats || {}).currentHealth); st.deaths = Number((me && me.scores && me.scores.deaths) || 0); }
+    if (!st.done && t >= d.minutes * 60 && st.names) finish({ w: null, h: st.hits, j: st.names, g: null, s: Math.round(t) });
     const r = st.result;
-    const next = d.rounds.find(x => t < x.from);
     let status;
-    if (r) status = `Tu as reçu ${r.h} touche${r.h > 1 ? 's' : ''} en 90 s.` + (r.ok === null ? '' : r.ok ? ' Objectif atteint.' : ` Objectif : ${goal} au plus.`) + (t < d.rounds[d.rounds.length - 1].to ? ' Maintenant, lance tes spells sur ton partenaire.' : '');
-    else if (cur) status = role(cur) === 'esquive' ? `Tu esquives : encore ${Math.ceil(cur.to - t)} s.` : `Tu lances tes spells sur ton partenaire : encore ${Math.ceil(cur.to - t)} s.`;
-    else status = next ? `${role(next) === 'esquive' ? 'Tu esquives' : 'Tu lances tes spells'} à ${mmss(next.from)} : placez-vous dans la river.` : '';
+    if (r) status = r.w === false ? 'Perdu : touché 3 fois. Quittez la partie, l\'app de ton adversaire enregistre sa victoire.' : r.w ? `Gagné : touché ${r.h} fois.` : 'Égalité : 10 minutes sans vainqueur.';
+    else if (!opp) status = 'Ton partenaire doit être dans l\'autre équipe.';
+    else if (!champOk()) status = 'Ce duel se joue avec Twisted Fate, Q seulement.';
+    else status = t < go ? `Mettez-vous chacun dans un bush mid : c'est parti à ${mmss(go)}.` : 'Duel en cours : le premier touché 3 fois a perdu. Quand c\'est fini, quittez la partie.';
     return {
-      rows: [{ l: 'Chrono', v: mmss(t) }, { l: 'Ta manche', v: mmss(mineR.from) + ' à ' + mmss(mineR.to) }, { l: 'Touches reçues', v: String(r ? r.h : st.hits), k: Number.isFinite(goal) ? ((r ? r.h : st.hits) <= goal ? 'ok' : 'ko') : '' }],
-      progress: Math.min(1, Math.max(0, (t - d.rounds[0].from) / (d.rounds[d.rounds.length - 1].to - d.rounds[0].from))),
-      status, k: r ? (r.ok === false ? 'ko' : 'ok') : cur && role(cur) === 'esquive' ? 'warn' : ''
+      rows: [{ l: 'Chrono', v: mmss(t) }, { l: 'Touches reçues', v: (r ? r.h : st.hits) + ' / 3', k: (r ? r.h : st.hits) >= 2 ? 'ko' : '' }, { l: 'Adversaire', v: opp ? pseudo(opp).split('#')[0] : 'pas encore là' }],
+      progress: Math.min(1, (r ? r.h : st.hits) / 3),
+      status, k: r ? (r.w ? 'ok' : r.w === false ? 'ko' : '') : t >= go ? 'warn' : ''
+    };
+  }
+
+  // ----- tennis de Mundo : le premier qui tue l'autre a gagné
+  function mundo(t, snap, ap, me, opp) {
+    if (!st.done) hitCheck(t, ap, me);
+    if (!st.done && me && opp) {
+      const evs = ((snap.events || {}).Events || []).slice().sort((a, b) => (a.EventTime || 0) - (b.EventTime || 0));
+      for (const e of evs) {
+        if (e.EventName !== 'ChampionKill') continue;
+        if (isName(opp, e.VictimName)) { finish({ w: true, h: st.hits, j: st.names, g: st.names[0], s: Math.round(e.EventTime || t) }); break; }
+        if (isName(me, e.VictimName)) { finish({ w: false, h: st.hits, j: st.names, g: st.names[1], s: Math.round(e.EventTime || t) }); break; }
+      }
+      if (!st.done && t >= d.minutes * 60) finish({ w: null, h: st.hits, j: st.names, g: null, s: Math.round(t) });
+    }
+    const r = st.result;
+    let status;
+    if (r) status = r.w === null ? 'Égalité : 15 minutes sans kill.' : r.w ? 'Gagné : tu as tué ton adversaire.' : 'Perdu : ton adversaire t\'a tué.';
+    else if (!opp) status = 'Ton partenaire doit être dans l\'autre équipe.';
+    else if (!champOk()) status = 'Ce tennis se joue avec Dr. Mundo, Q seulement.';
+    else status = 'Chacun à un bout de la fosse du Nashor. Le premier qui tue l\'autre a gagné.';
+    return {
+      rows: [{ l: 'Chrono', v: mmss(t) }, { l: 'Touches reçues', v: String(r ? r.h : st.hits) }, { l: 'Adversaire', v: opp ? pseudo(opp).split('#')[0] : 'pas encore là' }],
+      progress: 0,
+      status, k: r ? (r.w ? 'ok' : r.w === false ? 'ko' : '') : ''
     };
   }
 
   // ----- 1v1 : first blood, 100 CS ou première tower
-  function duel(t, snap, me, all) {
+  function duel(t, snap, me, opp) {
     const end = d.minutes * 60;
-    const opp = me ? all.find(p => p.team && p.team !== me.team) : null;
     if (!st.done && me && opp) {
       const evs = ((snap.events || {}).Events || []).slice().sort((a, b) => (a.EventTime || 0) - (b.EventTime || 0));
       for (const e of evs) {
         if (e.EventName === 'ChampionKill') {
-          if (isName(opp, e.VictimName)) { finish({ w: true, how: 'kill', s: Math.round(e.EventTime || t), adv: opp.championName }); break; }
-          if (isName(me, e.VictimName)) { finish({ w: false, how: 'kill', s: Math.round(e.EventTime || t), adv: opp.championName }); break; }
+          if (isName(opp, e.VictimName)) { finish(won(true, 'kill', e.EventTime || t, opp)); break; }
+          if (isName(me, e.VictimName)) { finish(won(false, 'kill', e.EventTime || t, opp)); break; }
         }
         if (e.EventName === 'TurretKilled') {
           const turretTeam = /_T1_/.test(e.TurretKilled || '') ? 'ORDER' : /_T2_/.test(e.TurretKilled || '') ? 'CHAOS' : null;
-          if (turretTeam) { finish({ w: turretTeam !== me.team, how: 'tour', s: Math.round(e.EventTime || t), adv: opp.championName }); break; }
+          if (turretTeam) { finish(won(turretTeam !== me.team, 'tour', e.EventTime || t, opp)); break; }
         }
       }
-      if (!st.done && (cs10(me) >= 100 || cs10(opp) >= 100)) finish({ w: cs10(me) >= 100 && cs10(me) >= cs10(opp), how: 'cs', s: Math.round(t), adv: opp.championName });
-      if (!st.done && t >= end) finish({ w: null, how: 'temps', s: Math.round(t), adv: opp.championName });
+      if (!st.done && (cs10(me) >= 100 || cs10(opp) >= 100)) finish(won(cs10(me) >= 100 && cs10(me) >= cs10(opp), 'cs', t, opp));
+      if (!st.done && t >= end) finish(won(null, 'temps', t, opp));
     }
     const r = st.result;
     const HOW = { kill: 'first blood', cs: '100 CS', tour: 'première tower', temps: '20 minutes sans vainqueur' };
@@ -140,7 +182,10 @@ function tracker(id, opts = {}) {
     };
   }
 
-  return { update, drill: d };
+  // résultat d'un duel : pseudos des deux joueurs (toi d'abord) et gagnant
+  function won(w, how, s, opp) { return { w, how, s: Math.round(s), adv: opp.championName, j: st.names, g: w === null ? null : w ? st.names[0] : st.names[1] }; }
+
+  return { update, end, drill: d };
 }
 
 // liste gardée sur le serveur (ligne de course_progress « jeu-<exercice> ») : les 25 derniers essais

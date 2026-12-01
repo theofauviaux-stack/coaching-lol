@@ -32,7 +32,7 @@ const Exercises = (() => {
         'La note à côté du jeu te donne le chrono et ton repère à chaque instant (schéma). À 10:00, ton score s\'enregistre tout seul.',
         'Fais 3 essais : ta fiche garde le meilleur.'
       ],
-      target: { label: 'CS à 10 min', sens: '≥', byRole: { Mid: 110, Top: 100, ADC: 100 }, def: 100 },
+      target: { label: 'CS à 10 min', sens: '≥', def: 100 },
       fields: [
         { k: 'cs', label: 'Meilleur score : CS à 10 min', type: 'number', target: true },
         { k: 'essais', label: 'Nombre d\'essais', type: 'number' }
@@ -67,10 +67,10 @@ const Exercises = (() => {
       steps: [
         'Clique « Lancer dans LoL » : l\'app ouvre le practice tool, tu choisis ton jungler principal.',
         'Fais ton chemin complet (6 camps, spawn à 0:55) en partant de ton buff habituel. Exemple côté bleu : Red buff, Krugs, Raptors, Loups, Blue buff, Gromp.',
-        'Le chrono s\'arrête quand tu passes level 4, la fin d\'un full clear : ton temps et tes HP restants s\'enregistrent tout seuls.',
+        'Le chrono s\'arrête quand tu passes level 4, la fin d\'un full clear : ton temps et tes HP restants s\'enregistrent tout seuls. Objectif : finir avant le spawn du Carapateur (2:55).',
         '3 essais : ta fiche garde le meilleur temps.'
       ],
-      target: { label: 'Temps du full clear', sens: '≤', type: 'time', def: '3:30' },
+      target: { label: 'Temps du full clear', sens: '≤', type: 'time', def: '2:55' },
       fields: [
         { k: 'temps', label: 'Meilleur temps (m:ss)', type: 'time', target: true },
         { k: 'pv', label: 'PV restants à la fin (%)', type: 'number' }
@@ -138,20 +138,34 @@ const Exercises = (() => {
       schema: { type: 'rows', caption: 'Le pas se fait pendant le temps de recharge de l\'attaque.', rows: [{ label: 'Le rythme', chips: [{ t: 'Auto', k: 'ok' }, { t: 'Pas', k: 'info' }, { t: 'Auto', k: 'ok' }, { t: 'Pas', k: 'info' }, { t: 'Auto', k: 'ok' }] }] }
     },
     {
-      id: 'esquive-duo', theme: 'meca', title: 'Esquive à deux (practice tool)', where: 'Practice tool à deux (lancé par l\'app)', duration: '5 min', game: 'esquive',
-      why: 'Esquiver un skillshot, c\'est gagner un trade sans perdre de HP. À deux, les sorts viennent d\'un vrai joueur.',
+      id: 'esquive-duo', theme: 'meca', title: 'Duel de cartes (Twisted Fate)', where: 'Practice tool à deux (lancé par l\'app)', duration: '3 duels', game: 'esquive',
+      why: 'Esquiver un skillshot, c\'est gagner un trade sans perdre de HP. À deux, les cartes viennent d\'un vrai joueur qui vise.',
       steps: [
-        'Celui qui crée le salon clique « Créer le salon », puis invite son partenaire avec le bouton Inviter du client. Le partenaire clique « Rejoindre mon partenaire » et accepte l\'invitation.',
-        'Chacun dans une équipe. Celui qui lance prend un champion à skillshots (Ezreal, Lux, Morgana…) ; spells seulement, pas d\'auto-attaque.',
-        'À 1:00, le créateur du salon esquive pendant 90 secondes ; à 3:00, vous échangez. Esquive de côté, sans Flash.',
-        'La note à côté du jeu compte les touches reçues : elles s\'enregistrent toutes seules.'
+        'Celui qui crée le salon clique « Créer le salon », puis invite son partenaire avec le bouton Inviter du client. Le partenaire clique « Rejoindre mon partenaire » et accepte l\'invitation. Chacun dans une équipe.',
+        'Twisted Fate tous les deux, avec seulement le Q (les 3 cartes en éventail).',
+        'Chacun dans un bush mid, face à face. Tu as le droit de sortir un peu de chaque côté du bush pour esquiver. C\'est parti à 1:00.',
+        'Le premier touché 3 fois a perdu : quittez la partie. L\'app enregistre les deux pseudos et le gagnant.'
       ],
-      target: { label: 'Touches reçues en 90 s', sens: '≤', def: 5 },
       fields: [
-        { k: 'touches', label: 'Touches reçues (meilleur essai)', type: 'number', target: true },
-        { k: 'essais', label: 'Essais', type: 'number' }
+        { k: 'duels', label: 'Duels joués', type: 'number' },
+        { k: 'victoires', label: 'Victoires', type: 'number' }
       ],
       schema: { type: 'arena', mode: 'dodge', caption: 'Sortir de la trajectoire par le côté est plus rapide que reculer.' }
+    },
+    {
+      id: 'mundo-tennis', theme: 'meca', title: 'Tennis de Mundo', where: 'Practice tool à deux (lancé par l\'app)', duration: '3 duels', game: 'mundo',
+      why: 'Viser et esquiver un skillshot lent, à distance, sous pression : chaque Q raté ou encaissé compte.',
+      steps: [
+        'Celui qui crée le salon clique « Créer le salon », puis invite son partenaire avec le bouton Inviter du client. Le partenaire clique « Rejoindre mon partenaire » et accepte l\'invitation. Chacun dans une équipe.',
+        'Dr. Mundo tous les deux, avec seulement le Q. Achète un Cristal de rubis au départ.',
+        'Chacun à un bout de la fosse du Nashor, comme au tennis.',
+        'Le premier qui tue l\'autre a gagné : l\'app enregistre les deux pseudos et le gagnant.'
+      ],
+      fields: [
+        { k: 'duels', label: 'Duels joués', type: 'number' },
+        { k: 'victoires', label: 'Victoires', type: 'number' }
+      ],
+      schema: { type: 'rows', caption: 'Les règles du tennis de Mundo.', rows: [{ label: 'Règles', chips: [{ t: 'Dr. Mundo contre Dr. Mundo', k: 'info' }, { t: 'Q seulement', k: '' }, { t: '1 Cristal de rubis', k: '' }, { t: 'Premier kill : gagné', k: 'ok' }] }] }
     },
     {
       id: 'combo', theme: 'meca', title: 'Combos du champion', where: 'Practice tool', duration: '10 min',
@@ -391,8 +405,9 @@ const Exercises = (() => {
       why: 'L\'équipe qui arrive en premier pose la vision et choisit le combat.',
       steps: [
         'Repère l\'heure d\'apparition du prochain drake, héraut ou nashor.',
-        '1 minute avant : pousse ta vague.',
-        '30 secondes avant : va vers l\'objectif avec ton équipe et pose de la vision.',
+        '1:30 avant : prends la prio mid ou bot (ta wave push).',
+        '1:00 avant : pose la vision du côté de l\'objectif, puis recall.',
+        'Vers 0:45 avant : reviens mid, reprends la prio pour contester l\'objectif, et refais la vision si besoin.',
         'Objectif : arriver en premier 2 fois par partie.'
       ],
       fields: [
@@ -400,7 +415,7 @@ const Exercises = (() => {
         { k: 'fois', label: 'Fois où tu es arrivé en premier', type: 'number' }
       ],
       kpi: 'KP',
-      schema: { type: 'timeline', from: -90, to: 0, unit: 's', ticks: 30, segs: [{ a: -60, b: -30, t: 'Pousse ta vague', k: 'info' }, { a: -30, b: 0, t: 'Va vers l\'objectif + vision', k: 'ok' }], marks: [{ at: 0, t: 'Apparition', k: 'ok' }], caption: 'Les 90 secondes avant l\'apparition d\'un objectif.' }
+      schema: { type: 'timeline', from: -90, to: 0, unit: 's', ticks: 15, segs: [{ a: -90, b: -60, t: 'Prio mid ou bot', k: 'info' }, { a: -60, b: -45, t: 'Vision, recall', k: '' }, { a: -45, b: 0, t: 'Retour mid, prio, contester', k: 'ok' }], marks: [{ at: 0, t: 'Apparition', k: 'ok' }], caption: 'Les 90 secondes avant l\'apparition d\'un objectif, d\'après ton programme.' }
     },
 
     // ------------------------------------------------------------------ mental
@@ -413,6 +428,7 @@ const Exercises = (() => {
         'Pas de classée après l\'heure fixée avec ton coach.'
       ],
       target: { label: 'Parties jouées après 2 défaites', sens: '≤', def: 0 },
+      kpi: 'Parties après 2 défaites',
       fields: [
         { k: 'respectee', label: 'Règle respectée toute la semaine', type: 'yesno' },
         { k: 'apres', label: 'Parties jouées après 2 défaites d\'affilée', type: 'number', target: true }

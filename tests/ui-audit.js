@@ -41,9 +41,11 @@ module.exports = async function ({ app, win, fs, path }) {
         if (ex.schema && !rendu.svg) pb('banque/' + ex.id, 'schéma absent');
         // cible par rôle
         const cibles = await js(`(() => { const x = Exercises.byId(${JSON.stringify(ex.id)}); return ['Top', 'Jungle', 'Mid', 'ADC', 'Support'].map(r => r + ' ' + Exercises.targetFor(x, r)); })()`);
-        if (ex.target && ex.fields.every(f => !/:cible$/.test(f))) pb('banque/' + ex.id, 'cible sans champ de fiche marqué « cible »');
+        // une cible se vérifie soit par un champ de fiche marqué « cible », soit par la mesure automatique (kpi)
+        if (ex.target && !ex.kpi && ex.fields.every(f => !/:cible$/.test(f))) pb('banque/' + ex.id, 'cible sans champ de fiche marqué « cible » ni mesure automatique');
         if (!ex.target && ex.fields.some(f => /:cible$/.test(f))) pb('banque/' + ex.id, 'champ « cible » sans cible');
-        if (ex.kpi && !(await js(`!!Stats.METRICS[${JSON.stringify(ex.kpi)}]`))) pb('banque/' + ex.id, 'indicateur inconnu : ' + ex.kpi);
+        // « Parties après 2 défaites » : compté à part (Stats.stopRule), pas dans Stats.METRICS
+        if (ex.kpi && ex.kpi !== 'Parties après 2 défaites' && !(await js(`!!Stats.METRICS[${JSON.stringify(ex.kpi)}]`))) pb('banque/' + ex.id, 'indicateur inconnu : ' + ex.kpi);
         out.banque.push(Object.assign({}, ex, { cibles, texte: rendu.texte, schemaTexte: rendu.svgTexte }));
         await shotEl(sel, 'banque-' + ex.id);
       }

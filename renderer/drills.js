@@ -21,11 +21,14 @@ const Drills = (() => {
       note: ["Les camps spawn à 0:55 (Krugs et Gromp à 1:07).", "Commence par ton buff habituel et fais tes 6 camps sans back.", "Le chrono s'arrête au level 4."]
     },
     {
-      id: 'esquive', bank: 'esquive-duo', t: "Esquive à deux", duo: true, icon: 'target',
-      resume: "À deux dans le practice tool, chacun dans une équipe. L'un lance ses skillshots, l'autre esquive pendant 90 secondes, puis vous échangez. L'app compte les touches reçues.",
-      // manches en temps de jeu : celui qui crée le salon esquive d'abord
-      rounds: [{ from: 60, to: 150, host: 'esquive' }, { from: 180, to: 270, host: 'lance' }],
-      note: ["Placez-vous dans la river, loin des minions.", "Spells seulement, pas d'auto-attaque.", "Esquive de côté, jamais en reculant dans l'axe. Pas de Flash."]
+      id: 'esquive', bank: 'esquive-duo', t: "Duel de cartes (Twisted Fate)", duo: true, icon: 'target', champ: 'Twisted Fate', start: 60, minutes: 10,
+      resume: "À deux dans le practice tool, chacun dans une équipe, tous les deux sur Twisted Fate avec seulement le Q. Chacun dans un bush mid : on esquive en sortant un peu de chaque côté du bush. Le premier touché 3 fois a perdu.",
+      note: ["Twisted Fate tous les deux, Q seulement (les 3 cartes).", "Chacun dans un bush mid, face à face : sors un peu de chaque côté pour esquiver.", "Le premier touché 3 fois a perdu. C'est parti à 1:00."]
+    },
+    {
+      id: 'mundo', bank: 'mundo-tennis', t: "Tennis de Mundo", duo: true, icon: 'flame', champ: 'Mundo', minutes: 15,
+      resume: "À deux dans le practice tool, chacun dans une équipe, tous les deux sur Dr. Mundo avec seulement le Q et un Cristal de rubis. Chacun à un bout de la fosse du Nashor, comme au tennis : le premier qui tue l'autre a gagné.",
+      note: ["Dr. Mundo tous les deux, Q seulement, 1 Cristal de rubis.", "Chacun à un bout de la fosse du Nashor, comme au tennis.", "Le premier qui tue l'autre a gagné."]
     },
     {
       id: 'duel', bank: 'duel-1v1', t: "1v1 de lane", duo: true, icon: 'sword', minutes: 20,
@@ -45,8 +48,12 @@ const Drills = (() => {
     if (r.inc) return 'Interrompu';
     if (id === 'farm') return r.ok === null || r.ok === undefined ? `${r.cs} CS ou plus à 10:00` : r.ok ? `${r.t} CS atteints à ${mmss(r.at)}` : `${r.cs} CS à 10:00 (objectif ${r.t})`;
     if (id === 'clear') return r.s === null ? 'Pas de level 4 avant 5:00' : `Full clear en ${mmss(r.s)}, ${r.pv} % de HP`;
-    if (id === 'esquive') return `${r.h} touche${r.h > 1 ? 's' : ''} reçue${r.h > 1 ? 's' : ''} en 90 s`;
-    if (id === 'duel') return r.w === null ? 'Égalité' : (r.w ? 'Victoire' : 'Défaite') + ({ kill: ' au first blood', cs: ' aux 100 CS', tour: ' à la première tower', temps: '' })[r.how] + (r.adv ? ' contre ' + r.adv : '');
+    const vs = r.j && r.j[1] ? ' contre ' + r.j[1].split('#')[0] : r.adv ? ' contre ' + r.adv : '';
+    if (r.w === null) return 'Égalité' + vs;
+    const res = r.w ? 'Victoire' : 'Défaite';
+    if (id === 'esquive') return `${res}${vs} (touché ${r.h} fois)`;
+    if (id === 'mundo') return res + vs;
+    if (id === 'duel') return res + ({ kill: ' au first blood', cs: ' aux 100 CS', tour: ' à la première tower', temps: '' })[r.how] + vs + (r.j && r.adv ? ' (' + r.adv + ')' : '');
     return '';
   }
 
@@ -61,8 +68,7 @@ const Drills = (() => {
       const best = done.reduce((a, b) => (b.r.s < a.r.s ? b : a));
       return { temps: mmss(best.r.s), pv: best.r.pv };
     }
-    if (id === 'esquive') return { touches: Math.min(...ok.map(x => x.r.h)), essais: ok.length };
-    if (id === 'duel') return { duels: ok.length, victoires: ok.filter(x => x.r.w).length };
+    if (id === 'esquive' || id === 'mundo' || id === 'duel') return { duels: ok.length, victoires: ok.filter(x => x.r.w).length };
     return {};
   }
 

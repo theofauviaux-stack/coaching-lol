@@ -25,15 +25,14 @@ function snapshot() {
   let cs = 0, hp = 1000;
   if (g.kind === 'farm') cs = Math.max(0, Math.floor(Math.floor(9.4 * (t / 60 - 1)) / 10) * 10);
   if (g.kind === 'esquive') {
-    // 3 touches pendant la manche du créateur du salon (1:00 à 2:30), une pendant celle du partenaire ;
-    // chaque touche enlève 150 HP, qui ne reviennent pas
-    hp = 1000 - 150 * [75, 100, 130, 200].filter(x => t >= x).length;
+    // duel de cartes : touché à 0:40 (avant le départ, pas compté), puis à 1:15, 1:40 et 2:10 : perdu à la 3e
+    hp = 1000 - 150 * [40, 75, 100, 130].filter(x => t >= x).length;
   }
   return {
     gameData: { gameMode: 'PRACTICETOOL', gameTime: t, mapNumber: 11 },
     activePlayer: { riotId: 'secretalmasty#EUW', riotIdGameName: 'secretalmasty', level: 3, currentGold: 500, championStats: { currentHealth: hp, maxHealth: 1000 } },
-    allPlayers: [{ riotId: 'secretalmasty#EUW', riotIdGameName: 'secretalmasty', championName: 'Ahri', team: 'ORDER', scores: { creepScore: cs, kills: 0, deaths: 0, assists: 0 } }]
-      .concat(g.kind === 'esquive' ? [{ riotId: 'Partenaire#EUW', riotIdGameName: 'Partenaire', championName: 'Ezreal', team: 'CHAOS', scores: { creepScore: 0, kills: 0, deaths: 0, assists: 0 } }] : []),
+    allPlayers: [{ riotId: 'secretalmasty#EUW', riotIdGameName: 'secretalmasty', championName: g.kind === 'esquive' ? 'Twisted Fate' : 'Ahri', team: 'ORDER', scores: { creepScore: cs, kills: 0, deaths: 0, assists: 0 } }]
+      .concat(g.kind === 'esquive' ? [{ riotId: 'Partenaire#EUW', riotIdGameName: 'Partenaire', championName: 'Twisted Fate', team: 'CHAOS', scores: { creepScore: 0, kills: 0, deaths: 0, assists: 0 } }] : []),
     events: { Events: [] }
   };
 }
@@ -75,7 +74,7 @@ function startLol() {
         if (url === '/lol-lobby/v1/lobby/custom/start-champ-select' && req.method === 'POST') {
           if (!lol.lobby) return send(404, {});
           lol.phase = 'ChampSelect';
-          const kind = /Esquive/.test(lol.lobbyBody.customGameLobby.lobbyName) ? 'esquive' : 'farm';
+          const kind = /Duel de cartes/.test(lol.lobbyBody.customGameLobby.lobbyName) ? 'esquive' : 'farm';
           setTimeout(() => { lol.phase = 'InProgress'; setTimeout(() => startGame(kind), 600); }, 900);
           return send(204);
         }
@@ -131,8 +130,24 @@ function launch(phase, dataDir, url, lolUrl) {
   const rc = JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-coach2.json'), 'utf8'));
   assert.ok(!rj.exception, rj.exception);
   assert.ok(!rc.exception, rc.exception);
+  // fiche mémoire ADC : 25 ADC, ranges de Data Dragon triées, matchups de Jinx, écarts de range
+  const memo = rj.memo;
+  assert.strictEqual(memo.lignes.length, 25);
+  assert.deepStrictEqual([memo.lignes[0].nom, memo.lignes[0].range], ['Caitlyn', '650']);
+  assert.deepStrictEqual([memo.lignes[24].nom, memo.lignes[24].range], ['Nilah', '225']);
+  const jx = memo.lignes.find(l => l.id === 'Jinx');
+  assert.strictEqual(jx.range, '525');
+  assert.strictEqual(jx.bons, "Twitch 51,1 % Kog'Maw 50,1 % Corki 48,7 %");
+  assert.strictEqual(jx.mauvais, 'Samira 43,2 % Caitlyn 45,8 % Vayne 45,8 %');
+  assert.ok(memo.lignes.find(l => l.id === 'Ezreal').lien, 'Ezreal sans tableau : lien LoLalytics');
+  assert.ok(/Matchups disponibles pour 5 ADC sur 25/.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
+  const diff = id => memo.jinx.find(l => l.id === id).diff;
+  assert.deepStrictEqual([diff('Jinx'), diff('Caitlyn'), diff('Nilah'), diff('Kaisa')], ['réf.', '+125', '−300', '=']);
+  assert.ok(/par rapport à Jinx \(525\)/.test(memo.aide), memo.aide);
+  assert.deepStrictEqual([memo.parNom[0], memo.parNom[24]], ['Aphelios', 'Zeri']);
+  assert.ok(/Fiche mémoire ADC/.test(rc.memoCoach || ''), 'fiche sur l\'accueil du coach : ' + rc.memoCoach);
   // page Entraînement
-  assert.deepStrictEqual(rj.cartes, ['Farm 10 minutes', 'Full clear chronométré', 'Esquive à deux', '1v1 de lane']);
+  assert.deepStrictEqual(rj.cartes, ['Farm 10 minutes', 'Full clear chronométré', 'Duel de cartes (Twisted Fate)', 'Tennis de Mundo', '1v1 de lane']);
   assert.ok(/CS à 10 min ≥ 80/.test(rj.cibleFarm), 'cible de la séance : ' + rj.cibleFarm);
   // erreurs : client fermé, déjà en partie
   assert.ok(/ne répond pas encore/.test(rj.clientFerme), rj.clientFerme);
@@ -155,10 +170,10 @@ function launch(phase, dataDir, url, lolUrl) {
   // esquive à deux : attente du partenaire, puis touches comptées pendant sa manche
   assert.ok(/Invite ton partenaire/.test(rj.attentePartenaire), rj.attentePartenaire);
   assert.ok(/chacun dans une équipe/.test(rj.memeEquipe), 'même équipe : ' + rj.memeEquipe);
-  assert.strictEqual(rj.resultatEsquive.h, 3);
-  assert.strictEqual(rj.resultatEsquive.ok, true);
+  assert.deepStrictEqual(rj.resultatEsquive, { c: 'Twisted Fate', w: false, h: 3, j: ['secretalmasty#EUW', 'Partenaire#EUW'], g: 'Partenaire#EUW', s: rj.resultatEsquive.s });
+  assert.ok(rj.resultatEsquive.s >= 130 && rj.resultatEsquive.s < 140, 'perdu à la 3e touche (2:10)');
   // côté coach : les résultats du joueur
-  assert.ok(/80 CS atteints à/.test(rc.page) && /3 touches reçues en 90 s/.test(rc.page), rc.page);
+  assert.ok(/80 CS atteints à/.test(rc.page) && /Défaite contre Partenaire \(touché 3 fois\)/.test(rc.page), rc.page);
   assert.ok(/Essayer dans LoL/.test(rc.page), 'le coach peut essayer sans enregistrer');
   fake.close();
   console.log(JSON.stringify({ joueur: rj, coach: { page: rc.page.slice(0, 300) } }, null, 1).slice(0, 3000));

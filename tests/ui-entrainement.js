@@ -21,6 +21,19 @@ module.exports = async function ({ app, win, fs, path }) {
     } else if (process.env.PHASE === 'joueur') {
       await type('7391');
       await until(`state.data.session && state.data.session.role === 'joueur'`);
+      // fiche mémoire ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
+      await until(`!!(state.data.settings.ranges && state.data.settings.ranges.caitlyn)`, 40000);
+      await click('#page [data-action="adc-memo"]');
+      const rowsMemo = () => js(`[...document.querySelectorAll('#modal-box .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', lien: !!r.querySelector('.am-link') }; })`);
+      out.memo = { lignes: await rowsMemo(), infos: await js(`[...document.querySelectorAll('#modal-box .dr-info, #modal-box .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
+      await shot('e0-fiche-memoire');
+      await click('#modal-box .am-row[data-id="Jinx"]');
+      out.memo.jinx = await rowsMemo();
+      out.memo.aide = await js(`document.querySelector('#modal-box .am-tools').innerText.replace(/\\s+/g, ' ')`);
+      await shot('e0-fiche-memoire-jinx');
+      await click('#modal-box [data-action="memo-sort"][data-v="nom"]');
+      out.memo.parNom = (await rowsMemo()).map(r => r.nom);
+      await click('#modal-box [data-action="close-modal"]');
       await click('[data-action="go"][data-page="entrainement"]');
       out.cartes = await js(`[...document.querySelectorAll('.dr-card .dr-head b')].map(b => b.textContent.trim())`);
       out.cibleFarm = await js(`document.querySelector('.dr-card .dr-head .chip').textContent`);
@@ -105,6 +118,7 @@ module.exports = async function ({ app, win, fs, path }) {
     } else {
       await type('4821');
       await until(`state.data.coach && state.data.coach.cloud.linked`);
+      out.memoCoach = await js(`(() => { const r = document.querySelector('#page [data-action="adc-memo"]'); return r ? r.innerText.replace(/\\s+/g, ' ') : null; })()`);
       await js(`state.playerId = state.data.players[0].id; state.page = 'entrainement'; render(); 0`);
       await until(`!!((player().courses || {})['jeu-farm']) && !!((player().courses || {})['jeu-esquive'])`, 30000);
       await js(`render(); 0`);

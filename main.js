@@ -92,6 +92,7 @@ function viewData() {
     d = JSON.parse(JSON.stringify(remoteData));
     d.settings.ddVersion = store.data.settings.ddVersion;
     d.settings.champs = store.data.settings.champs;
+    d.settings.ranges = store.data.settings.ranges;
   } else {
     d = access.filterForSession(store.data, session);
   }
@@ -1185,7 +1186,7 @@ async function drillRun(me, d, lcu) {
   overlayOpen(d.t);
   stepTo('jeu', 'En partie : la note est affichée à droite de l\'écran.');
   let lastOk = Date.now(), doneAt = 0, lastV = null, lastT = 0;
-  const endT = d.rounds ? d.rounds[d.rounds.length - 1].to : 0; // à deux : jusqu'à la fin de la manche du partenaire
+  const endT = 0;
   const every = d.id === 'esquive' ? Math.max(100, Math.round(DRILL_TIMES.poll / 4)) : Math.round(DRILL_TIMES.poll / 2);
   for (;;) {
     if (!alive()) return;
@@ -1195,7 +1196,7 @@ async function drillRun(me, d, lcu) {
       lastT = Number(s.gameData.gameTime) || 0;
       const v = tr.update(s);
       lastV = v;
-      overlaySend({ title: d.t, note: d.note, rows: v.rows, status: v.status, k: v.k, progress: v.progress, done: v.done, target: me.target, role: d.duo ? (me.host ? 'host' : 'guest') : null });
+      overlaySend({ title: d.t, note: d.note, rows: v.rows, status: v.status, k: v.k, progress: v.progress, done: v.done, target: me.target });
       if (v.done && !doneAt) {
         doneAt = Date.now();
         const saved = await drillSave(d.id, v.result).catch(e => 'erreur : ' + e.message);
@@ -1205,9 +1206,15 @@ async function drillRun(me, d, lcu) {
     } else if (Date.now() - lastOk > DRILL_TIMES.gone) {
       // partie quittée
       if (!doneAt) {
-        const partial = lastV && (lastV.champion || '') ? { c: lastV.champion, inc: true } : null;
-        if (partial) await drillSave(d.id, partial).catch(() => null);
-        drillSet({ step: 'fini', result: partial, msg: 'Partie quittée avant la fin : cet essai ne compte pas.' });
+        const fin = tr.end(); // duel de cartes : celui qui n'a pas été touché 3 fois a gagné
+        if (fin) {
+          const saved = await drillSave(d.id, fin).catch(e => 'erreur : ' + e.message);
+          drillSet({ step: 'fini', result: fin, saved, msg: drillMod.runText(d.id, fin) });
+        } else {
+          const partial = lastV && (lastV.champion || '') ? { c: lastV.champion, inc: true } : null;
+          if (partial) await drillSave(d.id, partial).catch(() => null);
+          drillSet({ step: 'fini', result: partial, msg: 'Partie quittée avant la fin : cet essai ne compte pas.' });
+        }
       }
       break;
     }
@@ -2286,14 +2293,21 @@ async function refreshDDragon() {
     const res = await fetch('https://ddragon.leagueoflegends.com/api/versions.json');
     const v = (await res.json())[0];
     const s = store.data.settings;
-    if (v && (v !== s.ddVersion || !s.champs || !s.champKeys || !s.spellKeys || !s.perkIcons || !s.items)) {
+    if (v && (v !== s.ddVersion || !s.champs || !s.champKeys || !s.spellKeys || !s.perkIcons || !s.items || !s.ranges)) {
       // noms français des champions (l'API Riot donne « MonkeyKing », « JarvanIV »… : on affiche « Wukong », « Jarvan IV »)
+      // et range d'auto de chaque champion (fiche mémoire ADC)
       try {
         const cj = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/champion.json`)).json();
         const champs = {};
         const keys = {};
-        for (const c of Object.values(cj.data || {})) { champs[c.id.toLowerCase()] = [c.id, c.name]; keys[c.key] = c.id; }
+        const ranges = {};
+        for (const c of Object.values(cj.data || {})) {
+          champs[c.id.toLowerCase()] = [c.id, c.name]; keys[c.key] = c.id;
+          const r = c.stats && Number(c.stats.attackrange);
+          if (r > 0) ranges[c.id.toLowerCase()] = r;
+        }
         if (Object.keys(champs).length) { s.champs = champs; s.champKeys = keys; }
+        if (Object.keys(ranges).length) s.ranges = ranges;
       } catch (e) { /* on garde les noms bruts */ }
       // moments clés : nom et prix des objets (retours à la base)
       try {

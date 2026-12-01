@@ -191,6 +191,22 @@
       series: after.slice(-15).map(g => ({ v: metric(g), ok: out.target === null ? null : hit(metric(g)), id: g.matchId, date: g.date })) });
   }
 
-  const api = { METRICS, METRIC_SENS, METRIC_FMT, KPIS, GOAL_KPIS, fmt, mean, playerGames, objectiveFor, status, progress, kpiTable, groupBy, sessionResult, suggestKpi, goalSens, goalTarget, goalProgress };
+  // Règle de stop : parties classées jouées après 2 défaites d'affilée le même jour (la journée commence à 6 h).
+  // Toutes les parties classées du joueur comptent, quel que soit le rôle.
+  function stopRule(games) {
+    const day = t => { const d = new Date(t - 6 * 3600000); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+    const gs = (games || []).filter(g => !g.custom).slice().sort((a, b) => a.date - b.date);
+    const after = [];
+    let streak = 0, cur = null;
+    for (const g of gs) {
+      const d = day(g.date);
+      if (d !== cur) { cur = d; streak = 0; }
+      if (streak >= 2) after.push(g);
+      streak = g.win ? 0 : streak + 1;
+    }
+    return { games: gs.length, after };
+  }
+
+  const api = { stopRule, METRICS, METRIC_SENS, METRIC_FMT, KPIS, GOAL_KPIS, fmt, mean, playerGames, objectiveFor, status, progress, kpiTable, groupBy, sessionResult, suggestKpi, goalSens, goalTarget, goalProgress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Stats = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,24 +26,34 @@ Application privée (Mac et Windows) de suivi de coaching League of Legends.
 
 ## Exercices et fiches de séance
 
-- Séances › Banque d'exercices (coach) : 23 exercices tirés du programme « Jeu individuel » (farm, mécanique, laning, survie, macro, mental, review), chacun avec ses étapes, un schéma, et une cible adaptée au rôle (ex. Mid : 110 CS à 10 min en partie personnalisée). Les modules de LoL Dodge Game (loldodgegame.com) sont inclus.
+- Séances › Banque d'exercices (coach) : 26 exercices tirés du programme « Jeu individuel » (farm, mécanique, laning, survie, macro, mental, review), chacun avec ses étapes, un schéma, et une cible (ex. 100 CS à 10 min en practice tool, pour tous les rôles). Les modules de LoL Dodge Game (loldodgegame.com) sont inclus.
+- Règle de stop (1.6.29) : l'app compte les parties classées jouées après 2 défaites d'affilée le même jour (la journée commence à 6 h). C'est l'indicateur de l'exercice « Règle de stop », repris dans la leçon du même nom et dans sa fiche de séance.
 - Nouvelle séance : le coach coche les exercices, ajuste la cible et ajoute une consigne.
 - Le joueur retrouve la séance chez lui (rappel « Fiche à remplir » sur son accueil), fait les exercices puis remplit sa fiche : scores, ressenti, ce qu'il retient. Le coach la voit dans la séance et reçoit une notification.
 - Les fiches passent par la base en ligne (table `reports`) : un joueur ne peut écrire que dans ses propres fiches.
 
-## Entraînement en jeu (1.6.28)
+## Entraînement en jeu (1.6.28, exercices à deux refaits en 1.6.29)
 
 Page « Entraînement » (joueur et coach), et bouton « Lancer dans LoL » sur les exercices de la Banque qui s'y prêtent.
 - **Lancement** : l'app crée un practice tool dans le client LoL (API locale du client : `POST /lol-lobby/v2/lobby`, puis `/lol-lobby/v1/lobby/custom/start-champ-select`), le joueur choisit son champion. Refusé si le joueur est déjà en file, en sélection ou en partie.
 - **Note à côté du jeu** : fenêtre transparente, sans clic et toujours devant (à droite de l'écran principal), avec la consigne, le chrono et les mesures. Elle s'affiche par-dessus le jeu en mode « Sans bordure ».
 - **Mesures** : API officielle de la partie (`https://127.0.0.1:2999/liveclientdata/allgamedata`). Elle donne les CS par dizaine : l'app note l'heure exacte de chaque dizaine, donc un objectif comme « 80 CS à 10:00 » se vérifie exactement.
 - **Exercices** (définis dans `renderer/drills.js`, suivi dans `src/drill.js`) :
-  - Farm 10 minutes (seul) : heure de chaque dizaine de CS, score à 10:00 (Banque : « CS à 10 min en practice tool »).
-  - Full clear chronométré (seul, jungle) : chrono jusqu'au level 4 (fin d'un full clear) et HP restants (Banque : « Full clear chronométré »).
-  - Esquive à deux : salon créé par l'un, l'autre clique « Rejoindre mon partenaire » et accepte l'invitation ; chacun dans une équipe (l'app attend que ce soit le cas). Le créateur esquive de 1:00 à 2:30, le partenaire de 3:00 à 4:30 ; touches reçues = baisses de HP de 3 % ou plus (et morts).
+  - Farm 10 minutes (seul) : heure de chaque dizaine de CS, score à 10:00. Cible : 100 CS pour tout le monde (Banque : « CS à 10 min en practice tool »).
+  - Full clear chronométré (seul, jungle) : chrono jusqu'au level 4 (fin d'un full clear) et HP restants. Cible : 2:55, le spawn du Carapateur (Banque : « Full clear chronométré »).
+  - Exercices à deux : salon créé par l'un, l'autre clique « Rejoindre mon partenaire » et accepte l'invitation ; chacun dans une équipe (l'app attend que ce soit le cas). Les deux pseudos et le gagnant sont enregistrés.
+    - Duel de cartes (Twisted Fate) : les deux sur Twisted Fate, Q seulement (les 3 cartes), chacun dans un bush mid, on esquive en sortant un peu de chaque côté. À partir de 1:00, le premier touché 3 fois a perdu ; touche = baisse de HP de 3 % ou plus (ou mort). Le perdant connaît le résultat tout de suite ; chez le gagnant, la victoire s'enregistre à la fin de la partie.
+    - Tennis de Mundo : les deux sur Dr. Mundo, Q seulement, un Cristal de rubis, chacun à un bout de la fosse du Nashor. Le premier qui tue l'autre a gagné (événement ChampionKill) ; égalité après 15 minutes.
   - 1v1 de lane (à deux) : first blood, 100 CS ou première tower (événements de l'API de la partie).
 - **Résultats** : envoyés au serveur dans la progression du joueur (ligne `jeu-<exercice>` de `course_progress`, 25 derniers essais), sans nouvelle table. Le coach les voit sur la page Entraînement du joueur et dans la séance ; la fiche de séance se remplit toute seule avec les essais faits depuis la séance. Depuis l'espace coach, « Essayer dans LoL » ne s'enregistre pas.
 - Test de bout en bout : `tests/e2e-entrainement.js` (faux client LoL, fausse partie accélérée).
+
+## Fiche mémoire ADC (1.6.29)
+
+Sur l'accueil (joueur et coach) : « Fiche mémoire ADC » ouvre le tableau des 25 ADC bot (`renderer/adcs.js`).
+- **Range d'auto** : lue dans Data Dragon (`champion.json`, `stats.attackrange`) à chaque nouveau patch, comme les noms des champions ; triée de la plus longue à la plus courte (ou par nom). Une note dit ce qui change la range (Q de Jinx, W de Kog'Maw, R de Twitch, passif de Tristana et de Senna, headshot de Caitlyn, Calibrum d'Aphelios, Q de Zeri et de Nilah). Un clic sur un ADC affiche l'écart de range des autres par rapport à lui.
+- **Matchups** : les 3 meilleurs et les 3 pires picks contre chaque ADC, parmi les ADC, avec le taux de victoire du pick contre lui (LoLalytics, bot contre bot, 1 000 parties minimum ; patch et rang notés pour chaque ADC). Relevés le 1er décembre 2026 pour Ashe, Caitlyn, Jhin, Jinx et Smolder ; pour les autres, un lien ouvre leur page LoLalytics en attendant la mise à jour suivante.
+- Test : `tests/adcs.js` (choix des picks) et la phase joueur de `tests/e2e-entrainement.js` (fiche ouverte, tri, écarts).
 
 ## En direct (parties classées en cours)
 
