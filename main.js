@@ -1152,13 +1152,37 @@ function drillStop() {
   drill = null;
   return { ok: true, data: viewData() };
 }
+// Salon practice tool. Depuis le patch 26.22 environ, le client exige le queueId de la file practice tool
+// (sinon 500 INVALID_LOBBY) : on le lit dans /lol-game-queues/v1/queues (3140 par défaut), puis on essaie
+// l'ancien format pour les clients plus vieux.
+const PRACTICE_QUEUE = { id: 3140, type: 19 };
+async function createPracticeLobby(lcu, name) {
+  let q = PRACTICE_QUEUE;
+  try {
+    const list = await lcu('GET', '/lol-game-queues/v1/queues');
+    const f = (Array.isArray(list) ? list : []).filter(x => x && x.gameMode === 'PRACTICETOOL' && (!x.mapId || x.mapId === 11));
+    const best = f.find(x => x.queueAvailability === 'Available') || f[0];
+    if (best && best.id) q = { id: best.id, type: (best.gameTypeConfig && best.gameTypeConfig.id) || PRACTICE_QUEUE.type };
+  } catch (e) { /* liste des files indisponible : valeurs par défaut */ }
+  const lobby = mutators => ({ gameMode: 'PRACTICETOOL', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: mutators }, spectatorPolicy: 'AllAllowed', teamSize: 5 });
+  const pass = String(Math.floor(100000 + Math.random() * 900000));
+  const bodies = [
+    { queueId: q.id, isCustom: true, customGameLobby: { configuration: lobby(q.type), lobbyName: name, lobbyPassword: pass } },
+    { isCustom: true, customGameLobby: { configuration: lobby(1), lobbyName: name, lobbyPassword: pass } } // anciens clients
+  ];
+  let last = null;
+  for (const b of bodies) {
+    try { return await lcu('POST', '/lol-lobby/v2/lobby', b); } catch (e) { last = e; if (!e.status) break; }
+  }
+  throw new Error('Le client LoL a refusé de créer le practice tool' + (last && last.status ? ' (erreur ' + last.status + (last.riot ? ', ' + last.riot : '') + ')' : '') + '. Ferme le salon ou la file en cours dans le client et réessaie.');
+}
+
 async function drillRun(me, d, lcu) {
   const alive = () => me === drill && !me.cancelled;
   const stepTo = (step, msg) => { if (alive()) drillSet({ step, msg }); };
   // 1. salon practice tool (le créateur) ou attente de l'invitation (le partenaire)
   if (!me.join) {
-    await lcu('POST', '/lol-lobby/v2/lobby', { customGameLobby: { configuration: { gameMode: 'PRACTICETOOL', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: 1 }, spectatorPolicy: 'AllAllowed', teamSize: 5 }, lobbyName: 'Coaching LoL · ' + d.t, lobbyPassword: String(Math.floor(100000 + Math.random() * 900000)) }, isCustom: true })
-      .catch(e => { throw new Error('Le client LoL a refusé de créer le practice tool' + (e.status ? ' (erreur ' + e.status + ')' : '') + '.'); });
+    await createPracticeLobby(lcu, 'Coaching LoL · ' + d.t);
     if (d.duo) {
       stepTo('attente', 'Invite ton partenaire dans le salon (bouton Inviter du client) : la partie se lance dès qu\'il est là. Mettez-vous chacun dans une équipe.');
       const t0 = Date.now();
@@ -1909,7 +1933,7 @@ function localJson(base, method, p, body, password) {
       res.setEncoding('utf8');
       res.on('data', c => { txt += c; });
       res.on('end', () => {
-        if (res.statusCode >= 400) return reject(Object.assign(new Error('HTTP ' + res.statusCode), { status: res.statusCode }));
+        if (res.statusCode >= 400) { let j = null; try { j = JSON.parse(txt); } catch (e) { /* pas du JSON */ } return reject(Object.assign(new Error('HTTP ' + res.statusCode), { status: res.statusCode, riot: j && (j.message || j.errorCode) ? String(j.message || j.errorCode).slice(0, 80) : '' })); }
         try { resolve(txt ? JSON.parse(txt) : {}); } catch (e) { resolve({}); }
       });
     });

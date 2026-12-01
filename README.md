@@ -35,7 +35,7 @@ Application privée (Mac et Windows) de suivi de coaching League of Legends.
 ## Entraînement en jeu (1.6.28, exercices à deux refaits en 1.6.29)
 
 Page « Entraînement » (joueur et coach), et bouton « Lancer dans LoL » sur les exercices de la Banque qui s'y prêtent.
-- **Lancement** : l'app crée un practice tool dans le client LoL (API locale du client : `POST /lol-lobby/v2/lobby`, puis `/lol-lobby/v1/lobby/custom/start-champ-select`), le joueur choisit son champion. Refusé si le joueur est déjà en file, en sélection ou en partie.
+- **Lancement** : l'app crée un practice tool dans le client LoL (API locale du client : `POST /lol-lobby/v2/lobby` avec le `queueId` de la file practice tool, lu dans `/lol-game-queues/v1/queues`, 3140 par défaut : sans lui, le client répond 500 INVALID_LOBBY depuis le patch 26.22 environ ; l'ancien format est essayé ensuite pour les vieux clients ; puis `/lol-lobby/v1/lobby/custom/start-champ-select`), le joueur choisit son champion. Refusé si le joueur est déjà en file, en sélection ou en partie.
 - **Note à côté du jeu** : fenêtre transparente, sans clic et toujours devant (à droite de l'écran principal), avec la consigne, le chrono et les mesures. Elle s'affiche par-dessus le jeu en mode « Sans bordure ».
 - **Mesures** : API officielle de la partie (`https://127.0.0.1:2999/liveclientdata/allgamedata`). Elle donne les CS par dizaine : l'app note l'heure exacte de chaque dizaine, donc un objectif comme « 80 CS à 10:00 » se vérifie exactement.
 - **Exercices** (définis dans `renderer/drills.js`, suivi dans `src/drill.js`) :

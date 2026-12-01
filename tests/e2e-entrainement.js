@@ -65,6 +65,9 @@ function startLol() {
         if (lol.closed) { req.socket.destroy(); return; }
         if (url === '/lol-gameflow/v1/gameflow-phase') return send(200, lol.phase);
         if (url === '/lol-summoner/v1/current-summoner') return send(200, { gameName: 'secretalmasty', tagLine: 'EUW', puuid: 'LCU-PUUID' });
+        // comme le vrai client depuis 26.22 : sans le queueId de la file practice tool, 500 INVALID_LOBBY
+        if (url === '/lol-game-queues/v1/queues') return send(200, [{ id: 420, gameMode: 'CLASSIC', mapId: 11 }, { id: 3140, gameMode: 'PRACTICETOOL', mapId: 11, queueAvailability: 'Available', gameTypeConfig: { id: 19 } }]);
+        if (url === '/lol-lobby/v2/lobby' && req.method === 'POST' && JSON.parse(body || '{}').queueId !== 3140) return send(500, { errorCode: 'RPC_ERROR', httpStatus: 500, message: 'INVALID_LOBBY' });
         if (url === '/lol-lobby/v2/lobby' && req.method === 'POST') {
           lol.lobbyBody = JSON.parse(body || '{}');
           const moi = { gameName: 'secretalmasty', tagLine: 'EUW' };
@@ -177,7 +180,8 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(/ne répond pas encore/.test(rj.clientFerme), rj.clientFerme);
   assert.ok(/déjà en file d'attente, en sélection ou en partie/.test(rj.dejaEnPartie), rj.dejaEnPartie);
   // farm : salon practice tool, sélection, note à côté du jeu, résultat
-  assert.deepStrictEqual(lol.lobbyBody.customGameLobby.configuration, { gameMode: 'PRACTICETOOL', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: 1 }, spectatorPolicy: 'AllAllowed', teamSize: 5 });
+  assert.strictEqual(lol.lobbyBody.queueId, 3140, 'file practice tool envoyée au client (sinon 500 INVALID_LOBBY)');
+  assert.deepStrictEqual(lol.lobbyBody.customGameLobby.configuration, { gameMode: 'PRACTICETOOL', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: 19 }, spectatorPolicy: 'AllAllowed', teamSize: 5 });
   assert.ok(rj.etapesFarm.includes('champion') && rj.etapesFarm.includes('jeu') && rj.etapesFarm.includes('fini'), JSON.stringify(rj.etapesFarm));
   assert.ok(rj.noteFarm && /Farm 10 minutes/.test(rj.noteFarm.texte) && /Repère/.test(rj.noteFarm.texte), JSON.stringify(rj.noteFarm));
   assert.deepStrictEqual(rj.noteFarm.options, { alwaysOnTop: true, focusable: false });
