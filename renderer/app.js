@@ -497,7 +497,8 @@ function pages() {
     { id: 'dashboard', label: 'Tableau de bord', ico: 'dashboard', sec: 'Espace' },
     { id: 'parties', label: 'Parties', ico: 'games', sec: 'Espace' },
     { id: 'seances', label: 'Séances', ico: 'sessions', sec: 'Espace' },
-    { id: 'cours', label: 'Cours', ico: 'graduation', sec: 'Espace', badge: Cours.badge() }
+    { id: 'cours', label: 'Cours', ico: 'graduation', sec: 'Espace', badge: Cours.badge() },
+    { id: 'entrainement', label: 'Entraînement', ico: 'play', sec: 'Espace', badge: D().drill && D().drill.running ? '●' : 0 }
   ];
   if (coach && canEdit()) list.splice(1, 0, { id: 'direct', label: 'En direct', ico: 'radio', sec: 'Espace', badge: liveGames().length });
   if (!coach) list.push({ id: 'objectifs', label: 'Mes objectifs', ico: 'target', sec: 'Espace' });
@@ -532,7 +533,7 @@ function renderSidebar() {
 function renderTopbar() {
   const d = D();
   const pg = pages().find(x => x.id === state.page);
-  const perPlayer = ['dashboard', 'parties', 'seances', 'cours', 'parametres'].includes(state.page);
+  const perPlayer = ['dashboard', 'parties', 'seances', 'cours', 'entrainement', 'parametres'].includes(state.page);
   const p = player();
   const sw = isCoach() && perPlayer && d.players.length && !(state.page === 'parametres' && state.settingsTab === 'general')
     ? `<select class="select-player" data-change="player">${d.players.map(x => opt(x.id, state.playerId, x.riotId)).join('')}</select>` : '';
@@ -1580,8 +1581,10 @@ function exerciseCard(ex, o = {}) {
       ${o.note ? `<div class="exnote">${icon('send', 14)} <span><b>Consigne du coach :</b> ${esc(o.note)}</span></div>` : ''}
       <ol class="exsteps">${ex.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
       ${ex.link ? `<button class="btn" data-action="ext" data-url="${esc(ex.link.url)}">${icon('external', 15)} ${esc(ex.link.label)}</button>` : ''}
+      ${ex.game && Drills.byId(ex.game) ? `<div class="row drill-go">${drillButtons(Drills.byId(ex.game), target)}<span class="muted small">${isPlayerSpace() ? 'Le practice tool s\'ouvre dans ton client LoL, la note s\'affiche à côté du jeu et ta fiche se remplit toute seule.' : 'Le joueur le lance depuis son app : ses résultats arrivent ici.'}</span></div>` : ''}
       ${Schemas.render(ex.schema, { target })}
       ${o.since ? autoMeasure(ex, o.player, o.since, target) : ''}
+      ${o.since && ex.game ? drillMeasure(ex, o.player, o.since) : ''}
     </div></div>`;
 }
 
@@ -1631,9 +1634,12 @@ function reportForm(s) {
   const p = player();
   const d = (reportOf(s, p) || {}).data || {};
   const exs = sessionExs(s).map(({ e, ex }) => {
-    const vals = (d.ex || {})[ex.id] || {};
+    const saved = (d.ex || {})[ex.id];
+    const auto = ex.game && !saved ? Drills.ficheValues(ex.game, drillRunsSince(p, ex.game, s.date)) : {};
+    const vals = saved || auto;
     const target = e.target !== '' && e.target !== undefined ? e.target : '';
     return `<div class="rfex"><div class="rvt">${esc(ex.title)}${target !== '' ? ` <span class="chip accent">${esc(targetText(ex, target))}</span>` : ''}</div>
+      ${Object.keys(auto).length ? `<div class="exauto">${icon('play', 14)} Rempli avec tes essais en jeu depuis la séance : vérifie et complète si besoin.</div>` : ''}
       ${ex.fields.map(fd => `<div class="field"><label>${esc(fd.label)}${fd.target && target !== '' ? ` <span class="sens">(cible ${esc(ex.target.sens)} ${esc(String(target).replace('.', ','))})</span>` : ''}</label>${ficheInput(`f|${ex.id}|${fd.k}`, fd, vals[fd.k])}</div>`).join('')}</div>`;
   }).join('');
   return `<h1>Ma fiche de séance</h1><div class="muted">Séance du ${esc(dateLong(s.date))}${s.axis ? ' · ' + esc(s.axis) : ''}. Remplis-la une fois les exercices faits : ton coach la verra.</div>
@@ -1684,6 +1690,78 @@ function pageBanque(tabs) {
     <div class="row" style="margin-bottom:14px"><div class="chips">${chips}</div><span class="spacer"></span>
       ${p ? `<button class="btn ghost" data-action="ex-roles">${state.exAllRoles ? 'Tous les rôles' : 'Rôle ' + esc(p.role)} ${icon('filter', 14)}</button>` : ''}</div>
     ${list.map(x => exerciseCard(x, { role: p && p.role, toggle: true, open: state.exOpen === x.id })).join('') || '<div class="empty">Aucun exercice pour ce filtre.</div>'}`;
+}
+
+// ======================================================================== ENTRAÎNEMENT EN JEU
+const drillRuns = (p, id) => ((((p && p.courses) || {})['jeu-' + id] || {}).runs || []);
+const drillRunsSince = (p, id, since) => { const t = new Date(since).getTime(); return drillRuns(p, id).filter(x => x.at >= t); };
+const drillOk = r => (!r || r.inc ? null : r.w !== undefined ? r.w : r.ok === undefined ? null : r.ok);
+// cible : celle de la dernière séance qui contient l'exercice, sinon celle de la Banque pour le rôle du joueur
+function drillTarget(dr, p) {
+  const ex = Exercises.byId(dr.bank);
+  if (!ex) return { value: '', text: '' };
+  const s = (D().sessions || []).filter(x => p && x.playerId === p.id && (x.exercises || []).some(e => e.id === dr.bank)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  const e = s && s.exercises.find(x => x.id === dr.bank);
+  const v = e && e.target !== '' && e.target !== undefined && e.target !== null ? e.target : Exercises.targetFor(ex, p && p.role);
+  return { value: v, text: ex.target && v !== '' ? targetText(ex, v) : '' };
+}
+function drillButtons(dr, target) {
+  const busy = !!(D().drill && D().drill.running);
+  const tg = esc(String(target === undefined || target === null ? '' : target));
+  const tip = isPlayerSpace() ? '' : ' data-tip="Essai depuis l\'espace coach : rien n\'est enregistré"';
+  if (!dr.duo) return `<button class="btn primary" data-action="drill-start" data-id="${dr.id}" data-target="${tg}" ${busy ? 'disabled' : ''}${tip}>${icon('play', 15)} ${isPlayerSpace() ? 'Lancer dans LoL' : 'Essayer dans LoL'}</button>`;
+  return `<button class="btn primary" data-action="drill-start" data-id="${dr.id}" data-target="${tg}" ${busy ? 'disabled' : ''}${tip}>${icon('play', 15)} Créer le salon</button><button class="btn" data-action="drill-start" data-id="${dr.id}" data-target="${tg}" data-join="1" ${busy ? 'disabled' : ''}${tip}>${icon('players', 15)} Rejoindre mon partenaire</button>`;
+}
+function drillRunRow(dr, x) {
+  const ok = drillOk(x.r);
+  return `<div class="dr-run ${ok === true ? 'ok' : ok === false ? 'ko' : ''}"><span class="muted">${esc(dateTimeFr(x.at))}</span>${x.r && x.r.c ? `<span class="dr-champ">${img(x.r.c)}${champ(x.r.c)}</span>` : '<span></span>'}<b>${esc(Drills.runText(dr.id, x.r))}</b>${ok === null ? '<span></span>' : icon(ok ? 'check' : 'alert', 14, ok ? 'ok' : 'warn')}</div>`;
+}
+// essais mesurés en jeu depuis une séance (carte d'exercice de la séance)
+function drillMeasure(ex, p, since) {
+  const dr = Drills.byId(ex.game);
+  const runs = drillRunsSince(p, ex.game, since).filter(x => x.r && !x.r.inc);
+  if (!dr) return '';
+  if (!runs.length) return `<div class="exauto">${icon('play', 14)} Essais en jeu : aucun depuis la séance.</div>`;
+  const best = Drills.ficheValues(ex.game, runs);
+  const bestTxt = ex.game === 'farm' ? `meilleur score ${best.cs} CS ou plus à 10:00` : ex.game === 'clear' ? (best.temps ? `meilleur temps ${best.temps}` : 'pas encore de clear complet') : ex.game === 'esquive' ? `meilleur essai ${best.touches} touche${best.touches > 1 ? 's' : ''}` : `${best.victoires} victoire${best.victoires > 1 ? 's' : ''}`;
+  return `<div class="exauto">${icon('play', 14)} Essais en jeu depuis la séance : <b>${runs.length}</b>, ${esc(bestTxt)}.</div>`;
+}
+function drillBanner(st) {
+  if (!st) return '';
+  const dr = Drills.byId(st.id);
+  const steps = (st.join ? ['attente'] : dr.duo ? ['salon', 'attente'] : ['salon']).concat(['champion', 'chargement', 'jeu', 'fini']);
+  const LAB = { salon: 'Practice tool', attente: 'Partenaire', champion: 'Champion', chargement: 'Chargement', jeu: 'En partie', fini: 'Terminé' };
+  const cur = st.step === 'erreur' ? -1 : steps.indexOf(st.step);
+  const savedTxt = { serveur: 'Enregistré : ton coach le voit.', local: 'Gardé sur l\'ordinateur : il part au serveur dès qu\'il répond.', essai: 'Essai depuis l\'espace coach : rien n\'est enregistré.' }[st.saved] || '';
+  return `<div class="dr-banner ${st.step === 'erreur' ? 'ko' : st.step === 'fini' ? 'ok' : ''}">
+    <div class="row"><b>${icon(st.step === 'erreur' ? 'alert' : st.step === 'fini' ? 'check' : 'play', 16)} ${esc(dr.t)}${dr.duo ? ` <span class="chip">${st.join ? 'Partenaire' : 'Créateur du salon'}</span>` : ''}</b><span class="spacer"></span>
+      <button class="btn ${st.running ? '' : 'ghost'} sm" data-action="drill-stop">${st.running ? 'Arrêter l\'exercice' : 'Fermer'}</button></div>
+    ${st.step === 'erreur' ? '' : `<div class="dr-steps">${steps.map((k, i) => `<span class="${i < cur ? 'done' : i === cur ? 'on' : ''}">${i < cur ? icon('check', 12) : `<i>${i + 1}</i>`} ${LAB[k]}</span>`).join('')}</div>`}
+    <div class="dr-msg">${esc(st.msg || '')}${savedTxt ? ` <span class="muted">${esc(savedTxt)}</span>` : ''}</div></div>`;
+}
+function pageEntrainement() {
+  const p = player();
+  const me = isPlayerSpace();
+  const st = D().drill;
+  const cards = Drills.DRILLS.map(dr => {
+    const ex = Exercises.byId(dr.bank);
+    const tg = drillTarget(dr, p);
+    const runs = drillRuns(p, dr.id);
+    const done = runs.filter(x => x.r && !x.r.inc);
+    const fit = !dr.roles || !p || dr.roles.includes(p.role);
+    return `<div class="dr-card ${fit ? '' : 'dim'}">
+      <div class="dr-head"><div class="tile">${icon(dr.icon, 18)}</div><div class="t"><b>${esc(dr.t)}</b><span>${dr.duo ? 'À deux' : 'Seul'} · practice tool${dr.roles ? ' · ' + esc(dr.roles.join(', ')) : ''}</span></div>${tg.text ? `<span class="chip accent">${esc(tg.text)}</span>` : ''}</div>
+      <p class="muted">${esc(dr.resume)}</p>
+      ${ex && ex.steps ? `<details class="dr-how"><summary>Comment ça se passe</summary><ol class="exsteps">${ex.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}
+      <div class="row drill-go">${drillButtons(dr, tg.value)}</div>
+      <div class="dr-runs"><div class="tiny muted">${done.length ? `${done.length} essai${done.length > 1 ? 's' : ''} enregistré${done.length > 1 ? 's' : ''}` : runs.length ? 'Aucun essai complet' : 'Aucun essai pour l\'instant'}</div>${runs.slice(0, 5).map(x => drillRunRow(dr, x)).join('')}</div>
+    </div>`;
+  }).join('');
+  return `<h1>Entraînement</h1>
+    <div class="sub">${me ? 'Des exercices dans le practice tool de LoL, seul ou à deux. Clique sur un exercice : l\'app crée la partie, tu choisis ton champion, et une note s\'affiche à côté du jeu avec ta consigne. Tes résultats s\'enregistrent tout seuls, ton coach les voit.' : `Les exercices en jeu de ${p ? esc(p.riotId) : 'ton joueur'} et ses résultats. Il les lance depuis son app ; tu peux les essayer sur ton ordinateur, sans rien enregistrer.`}</div>
+    <div class="dr-info">${icon('info', 16)}<span><b>Avant de lancer :</b> client League of Legends ouvert et connecté. Pour voir la note par-dessus le jeu, mets le mode d'affichage du jeu en <b>Sans bordure</b> (Paramètres › Vidéo).</span></div>
+    ${drillBanner(st)}
+    <div class="dr-grid">${cards}</div>`;
 }
 
 // ======================================================================== MES OBJECTIFS (joueur)
@@ -1995,7 +2073,7 @@ function pageDirect() {
     : `<div class="empty lv-empty">${icon('radio', 26)}<b>Aucun de tes joueurs n'est en partie classée Solo/Duo.</b><span>Dès que l'un d'eux lance une partie, elle s'affiche ici avec ses adversaires (et tu reçois une notification).</span></div>`) + idleList;
 }
 
-const PAGES = { cours: () => Cours.page(), accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
+const PAGES = { cours: () => Cours.page(), entrainement: pageEntrainement, accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
 
 // le coach refuse un horaire en en proposant un autre
 function openProposeModal(bookingId) {
@@ -2405,6 +2483,13 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'custom-open': openCustoms(); break;
+    case 'drill-start': {
+      el.disabled = true;
+      const r = await window.api.startDrill({ id: el.dataset.id, target: el.dataset.target, join: el.dataset.join === '1' });
+      if (r && r.ok) { state.data = r.data; if (state.page !== 'entrainement') { state.page = 'entrainement'; $('#page').scrollTop = 0; } render(); } else apply(r);
+      break;
+    }
+    case 'drill-stop': apply(await window.api.stopDrill()); break;
     case 'custom-add': {
       const C = state.customs;
       if (!C || !C.games || C.adding) break;

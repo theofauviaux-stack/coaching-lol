@@ -5,6 +5,8 @@
 //   fields : ce que le joueur note dans sa fiche (number, time « m:ss », text, score 1-5, yesno)
 //   kpi    : indicateur mesuré automatiquement sur les parties classées depuis la séance
 //   schema : dessin de l'exercice (voir schemas.js)
+//   game   : exercice en jeu (src/drill.js) : « Lancer dans LoL » ouvre le practice tool, la note s'affiche à côté
+//            du jeu et la fiche se remplit toute seule
 const Exercises = (() => {
   const DODGE = { label: 'Ouvrir LoL Dodge Game', url: 'https://loldodgegame.com/play/' };
 
@@ -21,14 +23,14 @@ const Exercises = (() => {
   const LIST = [
     // ------------------------------------------------------------------ farm
     {
-      id: 'cs10-perso', theme: 'farm', title: 'CS à 10 min en partie personnalisée', where: 'Partie personnalisée', duration: '3 × 10 min',
-      roles: ['Top', 'Mid', 'ADC'],
-      why: 'Le farm est la première source d\'or : chaque vague ratée, c\'est un objet en retard.',
+      id: 'cs10-perso', theme: 'farm', title: 'CS à 10 min en practice tool', where: 'Practice tool (lancé par l\'app)', duration: '3 × 10 min',
+      roles: ['Top', 'Mid', 'ADC'], game: 'farm',
+      why: 'Le farm est ta première source de gold : chaque wave ratée, c\'est un item en retard.',
       steps: [
-        'Lance une partie personnalisée seul sur la Faille, sur ta lane, avec ton champion principal.',
-        'Farm uniquement au last hit pendant 10 minutes. Garde tes sorts pour les sbires que tu allais rater.',
-        'Vérifie tes repères à 2, 4, 6 et 8 min (schéma). À 10:00, note ton total.',
-        'Fais 3 essais et garde le meilleur.'
+        'Clique « Lancer dans LoL » : l\'app ouvre le practice tool, tu choisis ton champion principal et tu vas sur ta lane.',
+        'Farm uniquement au last hit pendant 10 minutes. Garde tes spells pour les minions que tu allais rater.',
+        'La note à côté du jeu te donne le chrono et ton repère à chaque instant (schéma). À 10:00, ton score s\'enregistre tout seul.',
+        'Fais 3 essais : ta fiche garde le meilleur.'
       ],
       target: { label: 'CS à 10 min', sens: '≥', byRole: { Mid: 110, Top: 100, ADC: 100 }, def: 100 },
       fields: [
@@ -59,14 +61,14 @@ const Exercises = (() => {
       }
     },
     {
-      id: 'jungle-clear', theme: 'farm', title: 'Full clear chronométré', where: 'Partie personnalisée', duration: '3 essais',
-      roles: ['Jungle'],
-      why: 'Un clear rapide et propre te donne l\'avance de niveau et le choix de ton premier gank.',
+      id: 'jungle-clear', theme: 'farm', title: 'Full clear chronométré', where: 'Practice tool (lancé par l\'app)', duration: '3 essais',
+      roles: ['Jungle'], game: 'clear',
+      why: 'Un clear rapide et propre te donne l\'avance de level et le choix de ton premier gank.',
       steps: [
-        'Lance une partie personnalisée seul, avec ton jungler principal.',
-        'Fais ton chemin complet (6 camps) en partant de ton buff habituel. Exemple côté bleu : Rouge, Krugs, Raptors, Loups, Bleu, Gromp.',
-        'Note le temps à la fin du dernier camp et tes PV restants.',
-        '3 essais : garde le meilleur temps.'
+        'Clique « Lancer dans LoL » : l\'app ouvre le practice tool, tu choisis ton jungler principal.',
+        'Fais ton chemin complet (6 camps, spawn à 0:55) en partant de ton buff habituel. Exemple côté bleu : Red buff, Krugs, Raptors, Loups, Blue buff, Gromp.',
+        'Le chrono s\'arrête quand tu passes level 4, la fin d\'un full clear : ton temps et tes HP restants s\'enregistrent tout seuls.',
+        '3 essais : ta fiche garde le meilleur temps.'
       ],
       target: { label: 'Temps du full clear', sens: '≤', type: 'time', def: '3:30' },
       fields: [
@@ -136,6 +138,22 @@ const Exercises = (() => {
       schema: { type: 'rows', caption: 'Le pas se fait pendant le temps de recharge de l\'attaque.', rows: [{ label: 'Le rythme', chips: [{ t: 'Auto', k: 'ok' }, { t: 'Pas', k: 'info' }, { t: 'Auto', k: 'ok' }, { t: 'Pas', k: 'info' }, { t: 'Auto', k: 'ok' }] }] }
     },
     {
+      id: 'esquive-duo', theme: 'meca', title: 'Esquive à deux (practice tool)', where: 'Practice tool à deux (lancé par l\'app)', duration: '5 min', game: 'esquive',
+      why: 'Esquiver un skillshot, c\'est gagner un trade sans perdre de HP. À deux, les sorts viennent d\'un vrai joueur.',
+      steps: [
+        'Celui qui crée le salon clique « Créer le salon », puis invite son partenaire avec le bouton Inviter du client. Le partenaire clique « Rejoindre mon partenaire » et accepte l\'invitation.',
+        'Chacun dans une équipe. Celui qui lance prend un champion à skillshots (Ezreal, Lux, Morgana…) ; spells seulement, pas d\'auto-attaque.',
+        'À 1:00, le créateur du salon esquive pendant 90 secondes ; à 3:00, vous échangez. Esquive de côté, sans Flash.',
+        'La note à côté du jeu compte les touches reçues : elles s\'enregistrent toutes seules.'
+      ],
+      target: { label: 'Touches reçues en 90 s', sens: '≤', def: 5 },
+      fields: [
+        { k: 'touches', label: 'Touches reçues (meilleur essai)', type: 'number', target: true },
+        { k: 'essais', label: 'Essais', type: 'number' }
+      ],
+      schema: { type: 'arena', mode: 'dodge', caption: 'Sortir de la trajectoire par le côté est plus rapide que reculer.' }
+    },
+    {
       id: 'combo', theme: 'meca', title: 'Combos du champion', where: 'Practice tool', duration: '10 min',
       why: 'Un combo maîtrisé se fait sans réfléchir : tu peux regarder l\'adversaire plutôt que tes touches.',
       steps: [
@@ -176,6 +194,22 @@ const Exercises = (() => {
           { t: 'Crash', k: 'ok', pos: 0.87, ally: 9, enemy: 0, push: 'right', note: 'La grosse vague arrive sur sa tour : tu peux reset, roam ou poser une ward.' }
         ]
       }
+    },
+    {
+      id: 'duel-1v1', theme: 'lane', title: '1v1 de lane (practice tool)', where: 'Practice tool à deux (lancé par l\'app)', duration: '3 duels', game: 'duel',
+      roles: ['Top', 'Mid', 'ADC'],
+      why: 'Le 1v1 fait travailler les trades, la wave et les punitions contre un vrai adversaire, sans le reste de la map.',
+      steps: [
+        'Celui qui crée le salon clique « Créer le salon », puis invite son partenaire avec le bouton Inviter du client. Le partenaire clique « Rejoindre mon partenaire » et accepte l\'invitation.',
+        'Chacun dans une équipe, sur la mid lane. Pas de cheats du practice tool.',
+        'Le premier qui fait first blood, 100 CS ou la première tower gagne : l\'app le voit et enregistre le duel.',
+        'Fais 3 duels, en changeant de matchup si vous voulez.'
+      ],
+      fields: [
+        { k: 'duels', label: 'Duels joués', type: 'number' },
+        { k: 'victoires', label: 'Victoires', type: 'number' }
+      ],
+      schema: { type: 'rows', caption: 'Les trois façons de gagner, la première qui arrive.', rows: [{ label: 'Victoire', chips: [{ t: 'First blood', k: 'ok' }, { t: '100 CS', k: 'ok' }, { t: 'Première tower', k: 'ok' }] }] }
     },
     {
       id: 'vague-annonce', theme: 'lane', title: 'Annoncer l\'état de la vague', where: 'Review de VOD ou partie perso', duration: '1 partie',

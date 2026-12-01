@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('api', {
   courseProgress: q => call('course:progress', q),
   closeAnalysis: id => call('analysis:close', { id }),
   deleteAnalysis: id => ipcRenderer.invoke('analysis:delete', { id }),
+  startDrill: q => call('drill:start', q),
+  stopDrill: () => call('drill:stop'),
   listCustomGames: () => call('custom:list'),
   addCustomGame: gameId => call('custom:add', { gameId }),
   exportAnalysis: id => call('analysis:export', { id }),

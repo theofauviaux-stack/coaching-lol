@@ -1,0 +1,167 @@
+// Exercices en jeu de bout en bout : faux serveur Supabase, faux client LoL (salon practice tool, sélection,
+// partie) et fausse API de la partie (temps de jeu accéléré). Le joueur lance « Farm 10 minutes » puis
+// « Esquive à deux » ; la note s'affiche à côté du jeu ; les résultats partent au serveur ; la fiche se remplit ;
+// le coach voit les résultats. Usage : node tests/e2e-entrainement.js <dossier de données (coaching-data.json)>
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const { startFake } = require('./fake-supabase');
+
+const DIR = '/tmp/e2e-entrainement';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const waitFile = async (name, ms = 120000) => { const t = Date.now(); while (!fs.existsSync(path.join(DIR, name))) { if (Date.now() - t > ms) throw new Error('attente ' + name); await wait(200); } };
+const SPEED = 40; // secondes de jeu par seconde réelle
+
+// ------------------------------------------------------------------ faux client LoL + fausse partie
+const lol = { phase: 'None', lobby: null, closed: false, calls: [], game: null };
+function startGame(kind) { lol.game = { kind, t0: Date.now(), ended: false }; }
+function gameTime() { return lol.game ? (Date.now() - lol.game.t0) / 1000 * SPEED + 1 : 0; }
+function snapshot() {
+  const t = gameTime();
+  const g = lol.game;
+  let cs = 0, hp = 1000;
+  if (g.kind === 'farm') cs = Math.max(0, Math.floor(Math.floor(9.4 * (t / 60 - 1)) / 10) * 10);
+  if (g.kind === 'esquive') {
+    // 3 touches pendant la manche du créateur du salon (1:00 à 2:30), une pendant celle du partenaire ;
+    // chaque touche enlève 150 HP, qui ne reviennent pas
+    hp = 1000 - 150 * [75, 100, 130, 200].filter(x => t >= x).length;
+  }
+  return {
+    gameData: { gameMode: 'PRACTICETOOL', gameTime: t, mapNumber: 11 },
+    activePlayer: { riotId: 'secretalmasty#EUW', riotIdGameName: 'secretalmasty', level: 3, currentGold: 500, championStats: { currentHealth: hp, maxHealth: 1000 } },
+    allPlayers: [{ riotId: 'secretalmasty#EUW', riotIdGameName: 'secretalmasty', championName: 'Ahri', team: 'ORDER', scores: { creepScore: cs, kills: 0, deaths: 0, assists: 0 } }]
+      .concat(g.kind === 'esquive' ? [{ riotId: 'Partenaire#EUW', riotIdGameName: 'Partenaire', championName: 'Ezreal', team: 'CHAOS', scores: { creepScore: 0, kills: 0, deaths: 0, assists: 0 } }] : []),
+    events: { Events: [] }
+  };
+}
+function startLol() {
+  return new Promise(resolve => {
+    const srv = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', c => { body += c; });
+      req.on('end', () => {
+        const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(obj === undefined ? '' : JSON.stringify(obj)); };
+        const url = req.url;
+        lol.calls.push(req.method + ' ' + url);
+        // commandes du scénario
+        if (url === '/__ferme') { lol.closed = true; return send(200, {}); }
+        if (url === '/__ouvre') { lol.closed = false; return send(200, {}); }
+        if (url === '/__en-partie') { lol.phase = 'InProgress'; return send(200, {}); }
+        if (url === '/__repos') { lol.phase = 'None'; lol.game = null; lol.lobby = null; return send(200, {}); }
+        if (url === '/__partenaire') { if (lol.lobby) { const p = { gameName: 'Partenaire', tagLine: 'EUW' }; lol.lobby.members.push(p); lol.lobby.gameConfig.customTeam100.push(p); } return send(200, {}); }
+        if (url === '/__equipe') { if (lol.lobby) { const g = lol.lobby.gameConfig; g.customTeam200 = g.customTeam100.filter(m => m.gameName === 'Partenaire'); g.customTeam100 = g.customTeam100.filter(m => m.gameName !== 'Partenaire'); } return send(200, {}); }
+        if (url === '/__fin') { if (lol.game) lol.game.ended = true; lol.phase = 'EndOfGame'; return send(200, {}); }
+        if (url === '/__etat') return send(200, { phase: lol.phase, lobby: lol.lobby, t: gameTime(), calls: lol.calls });
+        // fausse API de la partie (port 2999)
+        if (url.startsWith('/liveclientdata/allgamedata')) {
+          if (!lol.game || lol.game.ended || lol.phase !== 'InProgress') return send(404, { errorCode: 'RESOURCE_NOT_FOUND' });
+          return send(200, snapshot());
+        }
+        // faux client LoL
+        if (lol.closed) { req.socket.destroy(); return; }
+        if (url === '/lol-gameflow/v1/gameflow-phase') return send(200, lol.phase);
+        if (url === '/lol-summoner/v1/current-summoner') return send(200, { gameName: 'secretalmasty', tagLine: 'EUW', puuid: 'LCU-PUUID' });
+        if (url === '/lol-lobby/v2/lobby' && req.method === 'POST') {
+          lol.lobbyBody = JSON.parse(body || '{}');
+          const moi = { gameName: 'secretalmasty', tagLine: 'EUW' };
+          lol.lobby = { gameConfig: { gameMode: lol.lobbyBody.customGameLobby.configuration.gameMode, customTeam100: [moi], customTeam200: [] }, members: [moi] };
+          lol.phase = 'Lobby';
+          return send(200, lol.lobby);
+        }
+        if (url === '/lol-lobby/v2/lobby' && req.method === 'GET') return lol.lobby ? send(200, lol.lobby) : send(404, { message: 'LOBBY_NOT_FOUND' });
+        if (url === '/lol-lobby/v1/lobby/custom/start-champ-select' && req.method === 'POST') {
+          if (!lol.lobby) return send(404, {});
+          lol.phase = 'ChampSelect';
+          const kind = /Esquive/.test(lol.lobbyBody.customGameLobby.lobbyName) ? 'esquive' : 'farm';
+          setTimeout(() => { lol.phase = 'InProgress'; setTimeout(() => startGame(kind), 600); }, 900);
+          return send(204);
+        }
+        return send(404, {});
+      });
+    });
+    srv.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+}
+
+function launch(phase, dataDir, url, lolUrl) {
+  return new Promise(resolve => {
+    const p = spawn('xvfb-run', ['-a', '-s', '-screen 0 1440x900x24', path.join(__dirname, '..', 'node_modules/.bin/electron'), path.join(__dirname, '..'), '--no-sandbox'], {
+      env: Object.assign({}, process.env, { PHASE: phase, SYNC_DIR: DIR, LOL_URL: lolUrl, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-entrainement.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_LCU: lolUrl, COACHING_LOL_REPLAY: lolUrl }),
+      stdio: 'ignore'
+    });
+    p.on('exit', resolve);
+  });
+}
+
+(async () => {
+  fs.rmSync(DIR, { recursive: true, force: true });
+  fs.mkdirSync(path.join(DIR, 'coach'), { recursive: true });
+  fs.mkdirSync(path.join(DIR, 'joueur'), { recursive: true });
+  const fake = await startFake();
+  const srv = await startLol();
+  const lolUrl = 'http://127.0.0.1:' + srv.address().port;
+  const TOKEN = crypto.randomBytes(32).toString('hex');
+  const d = JSON.parse(fs.readFileSync(path.join(process.argv[2], 'coaching-data.json'), 'utf8'));
+  d.players = d.players.filter(p => p.riotId === 'secretalmasty#EUW');
+  d.players[0].code = '7391';
+  d.players[0].role = 'Mid';
+  delete d.players[0].courses;
+  // une séance avec l'exercice « CS à 10 min » (cible 80) : sa fiche se remplit avec l'essai en jeu
+  d.sessions = [{ id: 's-farm', playerId: d.players[0].id, date: new Date(Date.now() - 3600000).toISOString().slice(0, 10), axis: 'Farm', notes: '', exercises: [{ id: 'cs10-perso', target: 80, note: '' }] }];
+  d.reports = [];
+  for (const k of ['coachCodeEnc', 'pushTokenEnc', 'apiKey', 'apiKeyEnc', 'lastPush', 'pushError']) delete d.settings[k];
+  d.settings.coachCode = '4821';
+  d.settings.pushToken = TOKEN;
+  fs.writeFileSync(path.join(DIR, 'coach', 'coaching-data.json'), JSON.stringify(d));
+  await fake.db.query(`insert into push_keys (hash) values ($1)`, [crypto.createHash('sha256').update(TOKEN).digest('hex')]);
+
+  await launch('coach', path.join(DIR, 'coach'), fake.url, lolUrl);
+  const t0 = Date.now();
+  while (!(await fake.db.query(`select 1 from players`)).rows.length) {
+    if (Date.now() - t0 > 60000) throw new Error('données du coach jamais envoyées au serveur');
+    await wait(500);
+  }
+  await launch('joueur', path.join(DIR, 'joueur'), fake.url, lolUrl);
+  await launch('coach2', path.join(DIR, 'coach'), fake.url, lolUrl);
+  srv.close();
+  const rj = JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-joueur.json'), 'utf8'));
+  const rc = JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-coach2.json'), 'utf8'));
+  assert.ok(!rj.exception, rj.exception);
+  assert.ok(!rc.exception, rc.exception);
+  // page Entraînement
+  assert.deepStrictEqual(rj.cartes, ['Farm 10 minutes', 'Full clear chronométré', 'Esquive à deux', '1v1 de lane']);
+  assert.ok(/CS à 10 min ≥ 80/.test(rj.cibleFarm), 'cible de la séance : ' + rj.cibleFarm);
+  // erreurs : client fermé, déjà en partie
+  assert.ok(/ne répond pas encore/.test(rj.clientFerme), rj.clientFerme);
+  assert.ok(/déjà en file d'attente, en sélection ou en partie/.test(rj.dejaEnPartie), rj.dejaEnPartie);
+  // farm : salon practice tool, sélection, note à côté du jeu, résultat
+  assert.deepStrictEqual(lol.lobbyBody.customGameLobby.configuration, { gameMode: 'PRACTICETOOL', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: 1 }, spectatorPolicy: 'AllAllowed', teamSize: 5 });
+  assert.ok(rj.etapesFarm.includes('champion') && rj.etapesFarm.includes('jeu') && rj.etapesFarm.includes('fini'), JSON.stringify(rj.etapesFarm));
+  assert.ok(rj.noteFarm && /Farm 10 minutes/.test(rj.noteFarm.texte) && /Repère/.test(rj.noteFarm.texte), JSON.stringify(rj.noteFarm));
+  assert.deepStrictEqual(rj.noteFarm.options, { alwaysOnTop: true, focusable: false });
+  assert.strictEqual(rj.resultatFarm.cs, 80);
+  assert.strictEqual(rj.resultatFarm.ok, true);
+  assert.strictEqual(rj.enregistreFarm, 'serveur');
+  assert.strictEqual(rj.noteFermee, true, 'la note se ferme après la partie');
+  const row = (await fake.db.query(`select data from course_progress where course_id = 'jeu-farm'`)).rows[0];
+  assert.ok(row && row.data.runs.length === 1 && row.data.runs[0].r.cs === 80 && row.data.runs[0].r.c === 'Ahri', 'essai sur le serveur : ' + JSON.stringify(row && row.data));
+  assert.ok(/80 CS atteints à/.test(rj.historiqueFarm), rj.historiqueFarm);
+  // fiche de séance remplie avec l'essai
+  assert.deepStrictEqual(rj.fiche, { cs: '80', essais: '1', auto: true });
+  assert.ok(/Essais en jeu depuis la séance : 1, meilleur score 80 CS/.test(rj.mesureSeance), rj.mesureSeance);
+  // esquive à deux : attente du partenaire, puis touches comptées pendant sa manche
+  assert.ok(/Invite ton partenaire/.test(rj.attentePartenaire), rj.attentePartenaire);
+  assert.ok(/chacun dans une équipe/.test(rj.memeEquipe), 'même équipe : ' + rj.memeEquipe);
+  assert.strictEqual(rj.resultatEsquive.h, 3);
+  assert.strictEqual(rj.resultatEsquive.ok, true);
+  // côté coach : les résultats du joueur
+  assert.ok(/80 CS atteints à/.test(rc.page) && /3 touches reçues en 90 s/.test(rc.page), rc.page);
+  assert.ok(/Essayer dans LoL/.test(rc.page), 'le coach peut essayer sans enregistrer');
+  fake.close();
+  console.log(JSON.stringify({ joueur: rj, coach: { page: rc.page.slice(0, 300) } }, null, 1).slice(0, 3000));
+  console.log('✅ Exercices en jeu de bout en bout (practice tool, note à côté du jeu, résultats) : OK');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

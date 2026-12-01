@@ -6,6 +6,7 @@ const { Store } = require('./src/store');
 const { RiotClient } = require('./src/riot');
 const { syncPlayer, gameFromMatch } = require('./src/sync');
 const customMod = require('./src/custom');
+const drillMod = require('./src/drill');
 const mu = require('./src/macupdate');
 const cloudMod = require('./src/cloud');
 const access = require('./src/access');
@@ -100,6 +101,7 @@ function viewData() {
   d.analyses = analysesView();
   d.claude = claudeView();
   d.bilanDrafts = bilansView();
+  d.drill = drillView();
   if (session.role === 'joueur') mergePendingCustoms(d);
   if (session.role === 'joueur' && session.source === 'cloud') mergeMyCourses(d);
   if (session.source === 'cloud') d.reports = session.role === 'joueur' ? reports.mine.map(r => Object.assign({ playerId: session.playerId }, r)) : [];
@@ -181,6 +183,7 @@ async function login(code) {
 }
 
 function logout() {
+  if (drill) drillStop();
   if (session && session.token && cloud) cloud.logout(session.token);
   if (session && session.cloudToken && cloud) cloud.logout(session.cloudToken);
   session = null;
@@ -420,9 +423,11 @@ async function refreshCourses() {
       coursesState.loaded = true;
       if (dirty) store.save();
     } else if (session.source === 'cloud' && session.role === 'joueur') {
+      await flushDrillPending();
       const res = await cloud.coursesMine(session.token);
       const next = {};
       for (const r of res.courses || []) if (coursMod.validId(String(r.courseId || ''))) next[r.courseId] = Object.assign({}, r.data, { updatedAt: r.updatedAt });
+      for (const row of Object.keys(drillPending)) if (coursesState.mine[row]) next[row] = coursesState.mine[row]; // pas encore reçu par le serveur
       dirty = JSON.stringify(next) !== JSON.stringify(coursesState.mine);
       coursesState.mine = next;
     }
@@ -1055,6 +1060,190 @@ async function pullCustomGames() {
     /* serveur pas encore à jour ou injoignable : nouvel essai au prochain passage */
   } finally {
     customPulling = false;
+  }
+}
+
+// ---------------------------------------------------------------- exercices en jeu (practice tool)
+// « Lancer dans LoL » : l'app crée un practice tool dans le client (seul, ou en attendant le partenaire invité),
+// le joueur choisit son champion ; en partie, une note s'affiche à côté du jeu (fenêtre transparente, sans
+// clic, toujours devant) avec la consigne et les mesures de l'API officielle de la partie. Le résultat part au
+// serveur (ligne « jeu-<exercice> » de course_progress) : le coach le voit, la fiche de séance se remplit.
+let drill = null; // exercice en cours (ou le dernier, terminé)
+let overlayWin = null;
+const DRILL_TIMES = FAST ? { poll: 150, lobby: 400, phase: 300, wait: 60000, gone: 2500, keep: 4000 } : { poll: 1000, lobby: 1500, phase: 1000, wait: 15 * 60000, gone: 8000, keep: 60000 };
+function drillView() {
+  if (!drill) return null;
+  const d = drillMod.byId(drill.id);
+  return { id: drill.id, t: d.t, duo: d.duo, join: drill.join, step: drill.step, msg: drill.msg, error: drill.error || null, result: drill.result || null, saved: drill.saved || null, running: !drill.over };
+}
+function drillSet(patch) { if (!drill) return; Object.assign(drill, patch); refreshView(); }
+const drillSleep = ms => new Promise(r => setTimeout(r, ms));
+function overlayOpen(title) {
+  const { screen } = require('electron');
+  const wa = screen.getPrimaryDisplay().workArea;
+  const W = 300, H = 470; // zone transparente sous la note : invisible et sans clic
+  if (!overlayWin || overlayWin.isDestroyed()) {
+    overlayWin = new BrowserWindow({
+      width: W, height: H, x: wa.x + wa.width - W - 16, y: wa.y + Math.round(wa.height * 0.2), show: false, frame: false, transparent: true,
+      resizable: false, movable: false, minimizable: false, maximizable: false, focusable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true,
+      title: 'Coaching LoL · exercice', backgroundColor: '#00000000',
+      webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
+    });
+    overlayWin.setIgnoreMouseEvents(true);
+    overlayWin.setAlwaysOnTop(true, 'screen-saver');
+    // sans changer le type de l'app (sinon la fenêtre principale et l'icône du Dock clignotent)
+    if (process.platform === 'darwin') overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    overlayWin.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
+    overlayWin.webContents.once('did-finish-load', () => { if (overlayWin && !overlayWin.isDestroyed()) { overlayWin.webContents.send('overlay:state', { title, note: [], rows: [], status: 'Chargement de la partie…' }); overlayWin.showInactive(); } });
+  }
+}
+function overlaySend(state) { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('overlay:state', state); }
+function overlayClose() { try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.destroy(); } catch (e) { /* déjà fermée */ } overlayWin = null; }
+
+// lancement : vérifie le client, crée le salon (sauf pour rejoindre un partenaire), puis suit tout le reste en fond
+async function drillStart({ id, target, join } = {}) {
+  const d = drillMod.byId(String(id || ''));
+  if (!d) throw new Error('Exercice inconnu.');
+  if (drill && !drill.over) throw new Error('Un exercice est déjà en cours : arrête-le d\'abord.');
+  if (!session) throw new Error('Session expirée : entre à nouveau ton code.');
+  if (session.role === 'joueur' && session.source === 'cloud' && !isPlayerOnline()) throw new Error('Connexion au serveur nécessaire pour enregistrer tes résultats : reconnecte-toi avec ton code.');
+  const creds = await lcuCreds();
+  if (!creds) throw new Error('Ouvre le client League of Legends (connecté à ton compte), puis relance l\'exercice.');
+  const lcu = (m, p, b) => localJson(creds.base, m, p, b, creds.password);
+  const phase = await lcu('GET', '/lol-gameflow/v1/gameflow-phase').catch(() => null);
+  if (phase === null) throw new Error('Le client League of Legends ne répond pas encore : attends qu\'il soit complètement ouvert, puis relance.');
+  const joining = !!(d.duo && join);
+  const busy = joining ? ['Matchmaking', 'ReadyCheck'] : ['Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress', 'Reconnect', 'WaitingForStats'];
+  if (busy.includes(phase)) throw new Error(joining ? 'Tu es en file d\'attente : annule-la, puis rejoins ton partenaire.' : 'Tu es déjà en file d\'attente, en sélection ou en partie : termine d\'abord, puis relance l\'exercice.');
+  const tgt = target === undefined || target === null || target === '' ? null : target;
+  drill = { id: d.id, target: tgt, join: !!(d.duo && join), host: !!(d.duo && !join), step: 'salon', msg: d.duo && join ? 'En attente de la partie de ton partenaire.' : 'Création du practice tool…', over: false, cancelled: false };
+  const me = drill;
+  drillRun(me, d, lcu).catch(e => { if (me === drill && !me.cancelled) drillSet({ step: 'erreur', error: e.message, msg: e.message, over: true }); }).finally(() => { if (me === drill) overlayClose(); });
+  return { ok: true, data: viewData() };
+}
+function drillStop() {
+  if (drill) { drill.cancelled = true; drill.over = true; }
+  overlayClose();
+  drill = null;
+  return { ok: true, data: viewData() };
+}
+async function drillRun(me, d, lcu) {
+  const alive = () => me === drill && !me.cancelled;
+  const stepTo = (step, msg) => { if (alive()) drillSet({ step, msg }); };
+  // 1. salon practice tool (le créateur) ou attente de l'invitation (le partenaire)
+  if (!me.join) {
+    await lcu('POST', '/lol-lobby/v2/lobby', { customGameLobby: { configuration: { gameMode: 'PRACTICETOOL', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: 1 }, spectatorPolicy: 'AllAllowed', teamSize: 5 }, lobbyName: 'Coaching LoL · ' + d.t, lobbyPassword: String(Math.floor(100000 + Math.random() * 900000)) }, isCustom: true })
+      .catch(e => { throw new Error('Le client LoL a refusé de créer le practice tool' + (e.status ? ' (erreur ' + e.status + ')' : '') + '.'); });
+    if (d.duo) {
+      stepTo('attente', 'Invite ton partenaire dans le salon (bouton Inviter du client) : la partie se lance dès qu\'il est là. Mettez-vous chacun dans une équipe.');
+      const t0 = Date.now();
+      for (;;) {
+        if (!alive()) return;
+        const lobby = await lcu('GET', '/lol-lobby/v2/lobby').catch(() => null);
+        if (!lobby) throw new Error('Le salon a été fermé dans le client.');
+        const gc = lobby.gameConfig || {};
+        const teams = Array.isArray(gc.customTeam100) && Array.isArray(gc.customTeam200) ? [gc.customTeam100.length, gc.customTeam200.length] : null;
+        if ((lobby.members || []).length >= 2) {
+          if (!teams || (teams[0] >= 1 && teams[1] >= 1)) break;
+          stepTo('attente', 'Ton partenaire est là : mettez-vous chacun dans une équipe (« Changer d\'équipe » dans le client). La partie se lance ensuite.');
+        }
+        if (Date.now() - t0 > DRILL_TIMES.wait) throw new Error('Ton partenaire n\'a pas rejoint le salon : relance l\'exercice quand il est prêt.');
+        await drillSleep(DRILL_TIMES.lobby);
+      }
+      stepTo('attente', 'Ton partenaire est là : la sélection des champions démarre.');
+      await drillSleep(DRILL_TIMES.lobby * 2);
+    }
+    if (!alive()) return;
+    await lcu('POST', '/lol-lobby/v1/lobby/custom/start-champ-select', {}).catch(e => { throw new Error('Le client LoL n\'a pas lancé la sélection des champions' + (e.status ? ' (erreur ' + e.status + ')' : '') + '.'); });
+    stepTo('champion', 'Choisis ton champion dans le client LoL.');
+  } else stepTo('attente', 'Accepte l\'invitation de ton partenaire dans le client LoL : l\'exercice démarre avec la partie.');
+  // 2. sélection des champions puis chargement de la partie
+  let t0 = Date.now(), seenSelect = false;
+  for (;;) {
+    if (!alive()) return;
+    const ph = await lcu('GET', '/lol-gameflow/v1/gameflow-phase').catch(() => null);
+    if (ph === 'ChampSelect') { if (!seenSelect && me.join) stepTo('champion', 'Choisis ton champion dans le client LoL.'); seenSelect = true; }
+    if (ph === 'InProgress' || ph === 'GameStart') break;
+    if (seenSelect && (ph === 'Lobby' || ph === 'None')) throw new Error('La sélection des champions a été annulée : relance l\'exercice.');
+    if (Date.now() - t0 > DRILL_TIMES.wait) throw new Error('La partie n\'a pas démarré : relance l\'exercice.');
+    await drillSleep(DRILL_TIMES.phase);
+  }
+  stepTo('chargement', 'Chargement de la partie…');
+  const game = () => localJson(REPLAY_BASE, 'GET', '/liveclientdata/allgamedata');
+  t0 = Date.now();
+  let snap = null;
+  for (;;) {
+    if (!alive()) return;
+    snap = await game().catch(() => null);
+    if (snap && snap.gameData && snap.gameData.gameTime > 0) break;
+    if (Date.now() - t0 > DRILL_TIMES.wait) throw new Error('La partie ne répond pas : relance l\'exercice.');
+    await drillSleep(DRILL_TIMES.phase);
+  }
+  if (snap.gameData.gameMode && snap.gameData.gameMode !== 'PRACTICETOOL') throw new Error('Ce n\'est pas un practice tool : l\'exercice ne compte que dans le practice tool.');
+  // 3. en partie : la note à côté du jeu, mise à jour en continu
+  const tr = drillMod.tracker(d.id, { target: me.target, host: me.host });
+  overlayOpen(d.t);
+  stepTo('jeu', 'En partie : la note est affichée à droite de l\'écran.');
+  let lastOk = Date.now(), doneAt = 0, lastV = null, lastT = 0;
+  const endT = d.rounds ? d.rounds[d.rounds.length - 1].to : 0; // à deux : jusqu'à la fin de la manche du partenaire
+  const every = d.id === 'esquive' ? Math.max(100, Math.round(DRILL_TIMES.poll / 4)) : Math.round(DRILL_TIMES.poll / 2);
+  for (;;) {
+    if (!alive()) return;
+    const s = await game().catch(() => null);
+    if (s && s.gameData) {
+      lastOk = Date.now();
+      lastT = Number(s.gameData.gameTime) || 0;
+      const v = tr.update(s);
+      lastV = v;
+      overlaySend({ title: d.t, note: d.note, rows: v.rows, status: v.status, k: v.k, progress: v.progress, done: v.done, target: me.target, role: d.duo ? (me.host ? 'host' : 'guest') : null });
+      if (v.done && !doneAt) {
+        doneAt = Date.now();
+        const saved = await drillSave(d.id, v.result).catch(e => 'erreur : ' + e.message);
+        drillSet({ step: 'fini', result: v.result, saved, msg: drillMod.runText(d.id, v.result) });
+      }
+      if (doneAt && Date.now() - doneAt > DRILL_TIMES.keep && lastT >= endT) break;
+    } else if (Date.now() - lastOk > DRILL_TIMES.gone) {
+      // partie quittée
+      if (!doneAt) {
+        const partial = lastV && (lastV.champion || '') ? { c: lastV.champion, inc: true } : null;
+        if (partial) await drillSave(d.id, partial).catch(() => null);
+        drillSet({ step: 'fini', result: partial, msg: 'Partie quittée avant la fin : cet essai ne compte pas.' });
+      }
+      break;
+    }
+    await drillSleep(every);
+  }
+  if (me === drill) drillSet({ over: true });
+}
+// enregistre un essai : serveur (joueur relié), données locales (joueur sur l'ordinateur du coach), rien pour le coach
+async function drillSave(id, result) {
+  const run = { at: Date.now(), r: result };
+  const row = drillMod.rowId(id);
+  if (!session || session.role !== 'joueur') return 'essai';
+  if (session.source === 'cloud') {
+    const next = drillMod.addRun(coursesState.mine[row], run);
+    coursesState.mine[row] = next;
+    try {
+      const res = await cloud.courseSave(session.token, row, next);
+      coursesState.mine[row] = Object.assign({}, next, { updatedAt: res.updatedAt || null });
+      delete drillPending[row];
+      return 'serveur';
+    } catch (e) {
+      drillPending[row] = true; // renvoyé au prochain passage
+      return 'local';
+    } finally { refreshView(); }
+  }
+  const p = playerOf(session.playerId);
+  p.courses = p.courses || {};
+  p.courses[row] = drillMod.addRun(p.courses[row], run);
+  changed(4000);
+  refreshView();
+  return 'local';
+}
+const drillPending = {};
+async function flushDrillPending() {
+  for (const row of Object.keys(drillPending)) {
+    try { await cloud.courseSave(session.token, row, coursesState.mine[row]); delete drillPending[row]; } catch (e) { /* plus tard */ }
   }
 }
 
@@ -2438,6 +2627,8 @@ function registerIpc() {
   handle('analysis:comment', q => commentAnalysis(q || {}));
   handle('analysis:close', q => closeAnalysis(q || {}));
   handle('analysis:delete', q => deleteAnalysis(q || {}));
+  handle('drill:start', q => drillStart(q || {}));
+  handle('drill:stop', () => drillStop());
   handle('custom:list', () => listCustomGames());
   handle('custom:add', q => addCustomGame(q || {}));
   handle('analysis:export', q => exportAnalysis(q || {}));

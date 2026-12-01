@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <title>Coaching LoL · exercice</title>
+  <style>
+    @font-face { font-family: 'DM Sans'; font-weight: 500; src: url(fonts/dm-sans-latin-500-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'DM Sans'; font-weight: 700; src: url(fonts/dm-sans-latin-700-normal.woff2) format('woff2'); }
+    @font-face { font-family: 'Manrope'; font-weight: 800; src: url(fonts/manrope-latin-800-normal.woff2) format('woff2'); }
+    html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; }
+    body { font: 500 13px/1.4 'DM Sans', system-ui, sans-serif; color: #ecefec; }
+    .card { margin: 6px; padding: 14px 15px 13px; border-radius: 14px; background: rgba(15, 18, 20, .9); border: 1px solid rgba(195, 236, 127, .35); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+    .brand { display: flex; align-items: center; gap: 7px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: #8f989d; }
+    .brand i { width: 8px; height: 8px; border-radius: 50%; background: #c3ec7f; box-shadow: 0 0 0 3px rgba(195, 236, 127, .18); }
+    h1 { margin: 6px 0 8px; font: 800 17px/1.2 Manrope, 'DM Sans', sans-serif; letter-spacing: -.01em; }
+    ul { margin: 0 0 10px; padding-left: 16px; color: #b9c0c3; font-size: 12px; }
+    li { margin: 2px 0; }
+    .rows { display: grid; gap: 6px; margin-bottom: 10px; }
+    .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 9px; border-radius: 9px; background: rgba(255, 255, 255, .045); }
+    .row span { color: #8f989d; font-size: 12px; }
+    .row b { font: 800 18px/1 Manrope, 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; }
+    .row.ok b { color: #c3ec7f; } .row.ko b { color: #ef8d91; }
+    .bar { height: 5px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; margin-bottom: 10px; }
+    .bar i { display: block; height: 100%; background: #c3ec7f; border-radius: 4px; transition: width .4s ease; }
+    .status { padding: 8px 10px; border-radius: 9px; background: rgba(105, 195, 216, .12); color: #cfe9ef; font-size: 12.5px; }
+    .status.ok { background: rgba(195, 236, 127, .14); color: #d6f4a6; } .status.ko { background: rgba(239, 141, 145, .15); color: #f5c4c6; } .status.warn { background: rgba(220, 182, 122, .16); color: #f0d9b0; }
+    .status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card" id="card"><div class="brand"><i></i>Coaching LoL · exercice</div><h1 id="t">Exercice</h1><ul id="note"></ul><div class="rows" id="rows"></div><div class="bar"><i id="bar" style="width:0"></i></div><div class="status" id="status"></div></div>
+  <script src="overlay.js"></script>
+</body>
+</html>

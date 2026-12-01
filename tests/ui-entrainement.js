@@ -1,0 +1,121 @@
+// Scénario « exercices en jeu » vu de l'app (lancé par tests/e2e-entrainement.js). PHASE=coach, joueur ou coach2.
+module.exports = async function ({ app, win, fs, path }) {
+  const { BrowserWindow } = require('electron');
+  const dir = process.env.SYNC_DIR;
+  const LOL = process.env.LOL_URL;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const js = code => win.webContents.executeJavaScript(code);
+  const shot = async name => { await wait(400); fs.writeFileSync(path.join(dir, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
+  const until = async (code, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(code)) return true; await wait(150); } throw new Error('délai dépassé : ' + code); };
+  const type = async code => { await js(`(() => { const e = document.querySelector('.wl-eye'); if (e) e.click(); return 1; })()`); await wait(450); for (const k of code) { await js(`document.querySelector('[data-key="${k}"]').click()`); await wait(80); } await wait(900); };
+  const click = async sel => { const ok = await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`); if (!ok) throw new Error('absent : ' + sel); await wait(250); };
+  const lol = p => new Promise((resolve, reject) => require('http').get(LOL + p, res => { res.resume(); res.on('end', resolve); }).on('error', reject));
+  const overlay = () => BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w.getTitle() === 'Coaching LoL · exercice');
+  const toastAfter = async sel => { await js(`document.querySelector('#toast').textContent = ''; 0`); await click(sel); await until(`document.querySelector('#toast').textContent.trim().length > 0`, 10000); return js(`document.querySelector('#toast').textContent.trim()`); };
+  const out = { phase: process.env.PHASE };
+  try {
+    await wait(1200);
+    if (process.env.PHASE === 'coach') {
+      await type('4821');
+      await until(`state.data.coach && state.data.coach.cloud.linked`);
+    } else if (process.env.PHASE === 'joueur') {
+      await type('7391');
+      await until(`state.data.session && state.data.session.role === 'joueur'`);
+      await click('[data-action="go"][data-page="entrainement"]');
+      out.cartes = await js(`[...document.querySelectorAll('.dr-card .dr-head b')].map(b => b.textContent.trim())`);
+      out.cibleFarm = await js(`document.querySelector('.dr-card .dr-head .chip').textContent`);
+      await shot('e1-entrainement');
+      // erreurs : client LoL fermé, puis déjà en partie
+      const farmBtn = '.dr-card [data-action="drill-start"][data-id="farm"]';
+      await lol('/__ferme');
+      out.clientFerme = await toastAfter(farmBtn);
+      await lol('/__ouvre');
+      await lol('/__en-partie');
+      out.dejaEnPartie = await toastAfter(farmBtn);
+      await lol('/__repos');
+      await wait(300);
+      // Farm 10 minutes, de bout en bout
+      await click(farmBtn);
+      const steps = new Set();
+      const t0 = Date.now();
+      while (Date.now() - t0 < 60000) {
+        const st = await js(`state.data.drill && state.data.drill.step`);
+        if (st) steps.add(st);
+        if (st === 'jeu' && !out.noteFarm) {
+          const ov = overlay();
+          if (ov) {
+            await wait(900);
+            const texte = await ov.webContents.executeJavaScript(`document.body.innerText.replace(/\\s+/g, ' ')`);
+            if (/Repère/.test(texte)) {
+              out.noteFarm = { texte, options: { alwaysOnTop: ov.isAlwaysOnTop(), focusable: ov.isFocusable() } };
+              fs.writeFileSync(path.join(dir, 'e2-note-farm.png'), (await ov.webContents.capturePage()).toPNG());
+              await shot('e2-page-pendant');
+            }
+          }
+        }
+        if (st === 'fini' || st === 'erreur') break;
+        await wait(150);
+      }
+      out.etapesFarm = [...steps];
+      out.resultatFarm = await js(`state.data.drill.result`);
+      out.enregistreFarm = await js(`state.data.drill.saved`);
+      const ov = overlay();
+      if (ov) fs.writeFileSync(path.join(dir, 'e3-note-farm-fini.png'), (await ov.webContents.capturePage()).toPNG());
+      await lol('/__fin');
+      await until(`state.data.drill && !state.data.drill.running`, 20000);
+      await wait(500);
+      out.noteFermee = !overlay();
+      out.historiqueFarm = await js(`document.querySelector('.dr-card .dr-runs').innerText.replace(/\\s+/g, ' ')`);
+      await shot('e3-farm-fini');
+      // la séance : essais mesurés et fiche remplie toute seule
+      await js(`state.page = 'seances'; state.seancesTab = 'seances'; state.sessionOpen = 's-farm'; render(); 0`);
+      await wait(400);
+      out.mesureSeance = await js(`(() => { const e = [...document.querySelectorAll('.exauto')].find(x => /Essais en jeu/.test(x.textContent)); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : null; })()`);
+      await shot('e4-seance');
+      await click('[data-action="report-open"][data-id="s-farm"]');
+      out.fiche = await js(`({ cs: document.querySelector('[name="f|cs10-perso|cs"]').value, essais: document.querySelector('[name="f|cs10-perso|essais"]').value, auto: /Rempli avec tes essais en jeu/.test(document.querySelector('#modal-box').textContent) })`);
+      await shot('e5-fiche');
+      await click('[data-action="close-modal"]');
+      // Esquive à deux : on crée le salon, le partenaire arrive, la partie se lance
+      await lol('/__repos');
+      await js(`state.page = 'entrainement'; render(); 0`);
+      await wait(300);
+      await click('[data-action="drill-stop"]');
+      await click('.dr-card [data-action="drill-start"][data-id="esquive"]:not([data-join])');
+      await until(`state.data.drill && state.data.drill.step === 'attente'`, 15000);
+      out.attentePartenaire = await js(`state.data.drill.msg`);
+      await shot('e6-attente-partenaire');
+      await wait(1200);
+      await lol('/__partenaire');
+      // il arrive dans la même équipe : l'app demande de se séparer, puis lance la partie
+      await until(`/chacun dans une équipe/.test(state.data.drill.msg)`, 15000);
+      out.memeEquipe = await js(`state.data.drill.msg`);
+      await wait(800);
+      await lol('/__equipe');
+      await until(`state.data.drill && (state.data.drill.step === 'fini' || state.data.drill.step === 'erreur')`, 60000);
+      const ov2 = overlay();
+      if (ov2) fs.writeFileSync(path.join(dir, 'e7-note-esquive.png'), (await ov2.webContents.capturePage()).toPNG());
+      out.resultatEsquive = await js(`state.data.drill.result`);
+      out.messageEsquive = await js(`state.data.drill.msg`);
+      await lol('/__fin');
+      await until(`state.data.drill && !state.data.drill.running`, 20000);
+      await shot('e7-esquive-fini');
+      // le temps que l'essai parte au serveur
+      await until(`!!((player().courses || {})['jeu-esquive'])`, 15000);
+    } else {
+      await type('4821');
+      await until(`state.data.coach && state.data.coach.cloud.linked`);
+      await js(`state.playerId = state.data.players[0].id; state.page = 'entrainement'; render(); 0`);
+      await until(`!!((player().courses || {})['jeu-farm']) && !!((player().courses || {})['jeu-esquive'])`, 30000);
+      await js(`render(); 0`);
+      await wait(400);
+      out.page = await js(`document.querySelector('#page').innerText.replace(/\\s+/g, ' ')`);
+      await shot('e8-coach');
+    }
+  } catch (e) {
+    out.exception = e.stack || String(e);
+    try { await shot('erreur-' + process.env.PHASE); } catch (x) { /* rien */ }
+  }
+  fs.writeFileSync(path.join(dir, 'resultat-' + process.env.PHASE + '.json'), JSON.stringify(out, null, 1));
+  app.quit();
+};

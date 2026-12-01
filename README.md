@@ -31,6 +31,20 @@ Application privée (Mac et Windows) de suivi de coaching League of Legends.
 - Le joueur retrouve la séance chez lui (rappel « Fiche à remplir » sur son accueil), fait les exercices puis remplit sa fiche : scores, ressenti, ce qu'il retient. Le coach la voit dans la séance et reçoit une notification.
 - Les fiches passent par la base en ligne (table `reports`) : un joueur ne peut écrire que dans ses propres fiches.
 
+## Entraînement en jeu (1.6.28)
+
+Page « Entraînement » (joueur et coach), et bouton « Lancer dans LoL » sur les exercices de la Banque qui s'y prêtent.
+- **Lancement** : l'app crée un practice tool dans le client LoL (API locale du client : `POST /lol-lobby/v2/lobby`, puis `/lol-lobby/v1/lobby/custom/start-champ-select`), le joueur choisit son champion. Refusé si le joueur est déjà en file, en sélection ou en partie.
+- **Note à côté du jeu** : fenêtre transparente, sans clic et toujours devant (à droite de l'écran principal), avec la consigne, le chrono et les mesures. Elle s'affiche par-dessus le jeu en mode « Sans bordure ».
+- **Mesures** : API officielle de la partie (`https://127.0.0.1:2999/liveclientdata/allgamedata`). Elle donne les CS par dizaine : l'app note l'heure exacte de chaque dizaine, donc un objectif comme « 80 CS à 10:00 » se vérifie exactement.
+- **Exercices** (définis dans `renderer/drills.js`, suivi dans `src/drill.js`) :
+  - Farm 10 minutes (seul) : heure de chaque dizaine de CS, score à 10:00 (Banque : « CS à 10 min en practice tool »).
+  - Full clear chronométré (seul, jungle) : chrono jusqu'au level 4 (fin d'un full clear) et HP restants (Banque : « Full clear chronométré »).
+  - Esquive à deux : salon créé par l'un, l'autre clique « Rejoindre mon partenaire » et accepte l'invitation ; chacun dans une équipe (l'app attend que ce soit le cas). Le créateur esquive de 1:00 à 2:30, le partenaire de 3:00 à 4:30 ; touches reçues = baisses de HP de 3 % ou plus (et morts).
+  - 1v1 de lane (à deux) : first blood, 100 CS ou première tower (événements de l'API de la partie).
+- **Résultats** : envoyés au serveur dans la progression du joueur (ligne `jeu-<exercice>` de `course_progress`, 25 derniers essais), sans nouvelle table. Le coach les voit sur la page Entraînement du joueur et dans la séance ; la fiche de séance se remplit toute seule avec les essais faits depuis la séance. Depuis l'espace coach, « Essayer dans LoL » ne s'enregistre pas.
+- Test de bout en bout : `tests/e2e-entrainement.js` (faux client LoL, fausse partie accélérée).
+
 ## En direct (parties classées en cours)
 
 - Page « En direct » (coach, sur son ordinateur) : chaque minute, l'app demande à l'API Riot (spectator-v5) si un joueur suivi est en partie. Seules les classées Solo/Duo (file 420) sont affichées, avec les deux équipes : champions, pseudos, rang Solo/Duo (gardé 30 min), sorts, runes, bans et chrono.

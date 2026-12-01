@@ -898,3 +898,36 @@ a.an-time { color: var(--accent); font-weight: 700; cursor: pointer; text-decora
 /* ------------------------------------------------------------------ Parties : choix du rôle */
 .seg button .seg-n { margin-left: 7px; font-weight: 500; font-size: 11.5px; color: var(--faint); }
 .seg button.on .seg-n { color: var(--muted); }
+
+/* ------------------------------------------------------------------ entraînement en jeu (practice tool) */
+.dr-info { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; margin-top: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--muted); font-size: 13.5px; }
+.dr-info > .i { flex: none; margin-top: 1px; }
+.dr-info b { color: var(--text); }
+.dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; margin-top: 14px; }
+.dr-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.dr-card.dim { opacity: .72; }
+.dr-card p { margin: 0; }
+.dr-head { display: flex; align-items: center; gap: 12px; }
+.dr-head .tile { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-dim); color: var(--accent); flex: none; }
+.dr-head .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dr-head .t span { color: var(--muted); font-size: 12.5px; }
+.dr-how summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.dr-how .exsteps { margin-top: 8px; }
+.drill-go { gap: 8px; flex-wrap: wrap; align-items: center; }
+.dr-runs { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.dr-run { display: grid; grid-template-columns: 118px 120px 1fr 18px; align-items: center; gap: 8px; font-size: 13px; padding: 4px 6px; border-radius: 8px; }
+.dr-run b { font-weight: 600; }
+.dr-run.ok b { color: var(--accent); } .dr-run.ko b { color: var(--red); }
+.dr-champ { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dr-champ img { width: 20px; height: 20px; border-radius: 5px; }
+.dr-banner { margin: 14px 0 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel); display: flex; flex-direction: column; gap: 10px; }
+.dr-banner.ok { border-color: rgba(195, 236, 127, .45); }
+.dr-banner.ko { border-color: rgba(239, 141, 145, .5); }
+.dr-banner b { display: flex; align-items: center; gap: 8px; }
+.dr-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.dr-steps span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: var(--panel-2); color: var(--faint); font-size: 12.5px; }
+.dr-steps span i { font-style: normal; font-size: 11px; }
+.dr-steps span.done { color: var(--muted); }
+.dr-steps span.on { background: var(--accent-dim); color: var(--accent); font-weight: 600; }
+.dr-msg { font-size: 13.5px; }
+.excard .drill-go { margin: 4px 0 8px; }
