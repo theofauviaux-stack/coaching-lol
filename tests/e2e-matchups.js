@@ -56,7 +56,7 @@ function startRiot() {
 function launch(dataDir, cloudUrl, riotUrl) {
   return new Promise(resolve => {
     const p = spawn('xvfb-run', ['-a', '-s', '-screen 0 1440x900x24', path.join(__dirname, '..', 'node_modules/.bin/electron'), path.join(__dirname, '..'), '--no-sandbox'], {
-      env: Object.assign({}, process.env, { SYNC_DIR: DIR, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_MATCHUPS: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-matchups.js'), COACHING_LOL_CLOUD: JSON.stringify({ url: cloudUrl, publicKey: 'cle-publique-test' }), COACHING_LOL_RIOT: riotUrl }),
+      env: Object.assign({}, process.env, { SYNC_DIR: DIR, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_MATCHUPS: '1', COACHING_LOL_CLAUDE_DIR: path.join(DIR, 'claude'), COACHING_LOL_TEST: path.join(__dirname, 'ui-matchups.js'), COACHING_LOL_CLOUD: JSON.stringify({ url: cloudUrl, publicKey: 'cle-publique-test' }), COACHING_LOL_RIOT: riotUrl }),
       stdio: 'ignore'
     });
     p.on('exit', resolve);
@@ -119,6 +119,13 @@ function launch(dataDir, cloudUrl, riotUrl) {
   assert.ok(row && row.settings.matchups && row.settings.matchups.pairs['Caitlyn|Jinx'], 'totaux sur le serveur : ' + JSON.stringify(row && row.settings).slice(0, 300));
   fake.close();
   console.log(JSON.stringify({ games: mu.games, matches: mu.matches, pairs: mu.pairs, parametres: r.parametres }, null, 1));
-  console.log('✅ Matchups ADC par l\'API Riot de bout en bout (collecte, pause, fiche, serveur) : OK');
+  // avancement écrit pour la notification du téléphone
+  const av = JSON.parse(fs.readFileSync(path.join(DIR, 'claude', 'fiche-memoire-avancement.json'), 'utf8'));
+  assert.deepStrictEqual(av.roles.map(r => r.poste), ['Top', 'Jungle', 'Mid', 'ADC', 'Support']);
+  const bot = av.roles[3];
+  assert.ok(bot.duels > 0 && bot.champions === 25 && bot.chargementMoyen >= 0 && bot.chargementMoyen <= 100, JSON.stringify(bot));
+  assert.ok(av.parties30j > 0 && /^\d{4}-/.test(av.ecritLe), JSON.stringify(av).slice(0, 200));
+  assert.ok(!/RGAPI|apiKey/i.test(JSON.stringify(av)), 'pas de clé dans le fichier');
+  console.log('✅ Matchups ADC par l\'API Riot de bout en bout (collecte, pause, fiche, serveur, avancement) : OK');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

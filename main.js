@@ -2396,6 +2396,28 @@ function matchupsView() {
   if (!isCoachMachine()) return null;
   return { off: !!store.data.settings.matchupsOff, key: !!getSecret('apiKey'), status: matchups ? matchups.status() : null };
 }
+// Avancement de la fiche mémoire, écrit toutes les 10 min dans « Analyses pour Claude » (lu par la notification
+// quotidienne sur le téléphone du coach). Pas de clé ni de donnée de joueur : seulement des totaux.
+function memoProgress(sm) {
+  const roles = AdcMemo.ROLES.map(([label, pos]) => {
+    const L = AdcMemo.lane(sm, pos);
+    const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, 3, L.ids) })).filter(x => x.pk);
+    const done = rows.filter(x => x.pk.final);
+    const best = rows.filter(x => !x.pk.final).sort((a, b) => b.pk.load - a.pk.load)[0];
+    const load = rows.length ? Math.round(rows.reduce((t, x) => t + (x.pk.final ? 100 : x.pk.load), 0) / rows.length) : 0;
+    return { poste: label, duels: L.duels || 0, champions: L.ids.length, completes: done.length, chargementMoyen: load, plusAvancee: best ? { id: best.id, pct: best.pk.load } : null };
+  });
+  return { version: 1, ecritLe: new Date().toISOString(), majDonnees: sm.at ? new Date(sm.at).toISOString() : null, parties30j: sm.matches || 0, limiteAtteinte: !!sm.full, roles };
+}
+function writeMemoProgress(sm) {
+  try {
+    fs.mkdirSync(claudeDir(), { recursive: true });
+    const f = path.join(claudeDir(), 'fiche-memoire-avancement.json');
+    fs.writeFileSync(f + '.tmp', JSON.stringify(memoProgress(sm), null, 1));
+    fs.renameSync(f + '.tmp', f);
+  } catch (e) { /* dossier indisponible : rien */ }
+}
+
 function startMatchups() {
   if (!isCoachMachine() || store.data.settings.matchupsOff || !getSecret('apiKey')) return;
   if (process.env.COACHING_LOL_TEST && !process.env.COACHING_LOL_MATCHUPS) return; // tests : seulement quand on le demande
@@ -2411,6 +2433,7 @@ function startMatchups() {
       onProgress: () => { if (session && canEdit()) refreshView(); }, // fiche mémoire et Paramètres suivent le chargement
       onSummary: sm => {
         store.data.settings.matchups = sm;
+        writeMemoProgress(sm);
         store.save();
         if (Date.now() - matchupsPushAt > (FAST ? 2000 : 3600e3)) { matchupsPushAt = Date.now(); schedulePush(FAST ? 300 : 30000); }
         if (session && canEdit()) refreshView();
