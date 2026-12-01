@@ -25,8 +25,9 @@ function snapshot() {
   let cs = 0, hp = 1000;
   if (g.kind === 'farm') cs = Math.max(0, Math.floor(Math.floor(9.4 * (t / 60 - 1)) / 10) * 10);
   if (g.kind === 'esquive') {
-    // duel de cartes : touché à 0:40 (avant le départ, pas compté), puis à 1:15, 1:40 et 2:10 : perdu à la 3e
-    hp = 1000 - 150 * [40, 75, 100, 130].filter(x => t >= x).length;
+    // duel de cartes : touché à 0:40 (avant le départ, pas compté), puis à 1:15, 1:40 et 2:10 (carte du milieu :
+    // annulée avec le bouton), puis à 2:40 : perdu à la 3e touche qui compte
+    hp = 1000 - 150 * [40, 75, 100, 130, 160].filter(x => t >= x).length;
   }
   return {
     gameData: { gameMode: 'PRACTICETOOL', gameTime: t, mapNumber: 11 },
@@ -52,6 +53,7 @@ function startLol() {
         if (url === '/__repos') { lol.phase = 'None'; lol.game = null; lol.lobby = null; return send(200, {}); }
         if (url === '/__partenaire') { if (lol.lobby) { const p = { gameName: 'Partenaire', tagLine: 'EUW' }; lol.lobby.members.push(p); lol.lobby.gameConfig.customTeam100.push(p); } return send(200, {}); }
         if (url === '/__equipe') { if (lol.lobby) { const g = lol.lobby.gameConfig; g.customTeam200 = g.customTeam100.filter(m => m.gameName === 'Partenaire'); g.customTeam100 = g.customTeam100.filter(m => m.gameName !== 'Partenaire'); } return send(200, {}); }
+        if (url === '/__temps') return send(200, { t: lol.game ? gameTime() : 0 });
         if (url === '/__fin') { if (lol.game) lol.game.ended = true; lol.phase = 'EndOfGame'; return send(200, {}); }
         if (url === '/__etat') return send(200, { phase: lol.phase, lobby: lol.lobby, t: gameTime(), calls: lol.calls });
         // fausse API de la partie (port 2999)
@@ -150,9 +152,12 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(jx.range, '525');
   assert.strictEqual(jx.bons, "Twitch 51,0 % 10 000 Kog'Maw 49,5 % 4 000 Xayah 48,0 % 10 000");
   assert.strictEqual(jx.mauvais, 'Samira 43,0 % 4 000 Caitlyn 44,0 % 10 000 Ezreal 45,0 % 10 000');
-  assert.ok(/Pas encore assez de matchups à 1 000 parties \(1 pour l'instant\)/.test(memo.lignes.find(l => l.id === 'Ezreal').reste), memo.lignes.find(l => l.id === 'Ezreal').reste);
-  assert.ok(/son matchup le plus joué en a 900 sur 1 000/.test(memo.lignes.find(l => l.id === 'Nilah').reste), memo.lignes.find(l => l.id === 'Nilah').reste);
-  assert.ok(/48 900 duels d'ADC analysés sur 123 456 parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\), du 02\/11\/2026 au 01\/12\/2026, mis à jour il y a \d+ min\. Matchups prêts pour 1 ADC sur 25/.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
+  assert.strictEqual(jx.charge, 'Définitif · 48 900 duels');
+  const ez = memo.lignes.find(l => l.id === 'Ezreal');
+  assert.strictEqual(ez.reste, 'En attente : pas encore 100 parties sur deux de ses matchups (le plus joué en a 10 000).');
+  assert.strictEqual(ez.charge, 'Provisoire · chargement 16 % · 10 000 duels');
+  assert.ok(/le plus joué en a 900\)/.test(memo.lignes.find(l => l.id === 'Nilah').reste), memo.lignes.find(l => l.id === 'Nilah').reste);
+  assert.ok(/48 900 duels d'ADC analysés sur 123 456 parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\), du 02\/11\/2026 au 01\/12\/2026, mis à jour il y a \d+ min\. Fiches définitives : 1 ADC sur 25 ; les autres sont provisoires et se complètent au fil des parties\./.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
   assert.ok(!/LoLalytics/i.test(memo.infos.join(' ')), 'plus de LoLalytics');
   const diff = id => memo.jinx.find(l => l.id === id).diff;
   assert.deepStrictEqual([diff('Jinx'), diff('Caitlyn'), diff('Nilah'), diff('Kaisa')], ['réf.', '+125', '−300', '=']);
@@ -183,10 +188,14 @@ function launch(phase, dataDir, url, lolUrl) {
   // esquive à deux : attente du partenaire, puis touches comptées pendant sa manche
   assert.ok(/Invite ton partenaire/.test(rj.attentePartenaire), rj.attentePartenaire);
   assert.ok(/chacun dans une équipe/.test(rj.memeEquipe), 'même équipe : ' + rj.memeEquipe);
-  assert.deepStrictEqual(rj.resultatEsquive, { c: 'Twisted Fate', w: false, h: 3, j: ['secretalmasty#EUW', 'Partenaire#EUW'], g: 'Partenaire#EUW', s: rj.resultatEsquive.s });
-  assert.ok(rj.resultatEsquive.s >= 130 && rj.resultatEsquive.s < 140, 'perdu à la 3e touche (2:10)');
+  assert.deepStrictEqual(rj.resultatEsquive, { c: 'Twisted Fate', w: false, h: 3, x: 1, j: ['secretalmasty#EUW', 'Partenaire#EUW'], g: 'Partenaire#EUW', s: rj.resultatEsquive.s });
+  assert.ok(rj.resultatEsquive.s >= 160 && rj.resultatEsquive.s < 170, 'perdu à la 3e touche qui compte (2:40) : ' + rj.resultatEsquive.s);
+  assert.strictEqual(rj.raccourciPendant, true, 'Ctrl+Maj+Z actif pendant le duel');
+  assert.strictEqual(rj.raccourciApres, false, 'Ctrl+Maj+Z rendu après le duel');
+  assert.ok(/Touche annulée : carte du milieu/.test(rj.annulation), rj.annulation);
+  assert.ok(/1 touche annulée/.test(rj.boutonApres), rj.boutonApres);
   // côté coach : les résultats du joueur
-  assert.ok(/80 CS atteints à/.test(rc.page) && /Défaite contre Partenaire \(touché 3 fois\)/.test(rc.page), rc.page);
+  assert.ok(/80 CS atteints à/.test(rc.page) && /Défaite contre Partenaire \(touché 3 fois, 1 carte du milieu annulée\)/.test(rc.page), rc.page);
   assert.ok(/Essayer dans LoL/.test(rc.page), 'le coach peut essayer sans enregistrer');
   fake.close();
   console.log(JSON.stringify({ joueur: rj, coach: { page: rc.page.slice(0, 300) } }, null, 1).slice(0, 3000));

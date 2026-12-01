@@ -57,20 +57,38 @@ const snap = (t, o = {}) => ({
 // ---------------- duel de cartes (Twisted Fate) : le premier touché 3 fois a perdu
 {
   const tf = o => Object.assign({ opp: {}, champ: 'Twisted Fate' }, o);
-  const perd = drill.tracker('esquive', {});
+  let clock = 0; // horloge réelle : la 3e touche attend 4 secondes, le temps de l'annuler
+  const perd = drill.tracker('esquive', { now: () => clock });
   let v = perd.update(snap(30, tf({ hp: 1000 })));
-  assert.ok(/c'est parti à 1:00/.test(v.status), v.status);
+  assert.ok(/Un à chaque bout du même bush mid : c'est parti à 1:00/.test(v.status), v.status);
   perd.update(snap(50, tf({ hp: 900 }))); // avant 1:00 : pas compté
   perd.update(snap(61, tf({ hp: 900 })));
+  v = perd.update(snap(61.5, tf({ hp: 900 })));
+  assert.ok(/seules les cartes du bord comptent\. Touché par celle du milieu : Ctrl\+Maj\+Z/.test(v.status), v.status);
   perd.update(snap(62, tf({ hp: 800 }))); // 1
   perd.update(snap(62.2, tf({ hp: 790 }))); // même touche
   perd.update(snap(70, tf({ hp: 700 }))); // 2
   v = perd.update(snap(71, tf({ hp: 700 })));
   assert.strictEqual(v.rows[1].v, '2 / 3');
-  v = perd.update(snap(80, tf({ hp: 1000, deaths: 1 }))); // une mort compte comme une touche : 3
-  assert.deepStrictEqual(v.result, { c: 'Twisted Fate', w: false, h: 3, j: ['Kioga#EUW', 'Rival#EUW'], g: 'Rival#EUW', s: 80 });
+  v = perd.update(snap(80, tf({ hp: 1000, deaths: 1 }))); // une mort compte comme une touche : 3, en attente
+  assert.ok(!v.done && /3e touche\. Si c'était la carte du milieu : Ctrl\+Maj\+Z/.test(v.status), v.status);
+  // c'était la carte du milieu : annulée
+  assert.strictEqual(perd.undo(), true);
+  v = perd.update(snap(81, tf({ hp: 1000, deaths: 1 })));
+  assert.strictEqual(v.rows[1].v, '2 / 3');
+  assert.deepStrictEqual(v.rows[2], { l: 'Cartes du milieu annulées', v: '1' });
+  assert.ok(!v.done);
+  clock = 10000;
+  v = perd.update(snap(85, tf({ hp: 850, deaths: 1 }))); // 3, en attente
+  clock = 13000;
+  v = perd.update(snap(88, tf({ hp: 850, deaths: 1 })));
+  assert.ok(!v.done, 'pas encore : 3 secondes');
+  clock = 14100;
+  v = perd.update(snap(89, tf({ hp: 850, deaths: 1 })));
+  assert.deepStrictEqual(v.result, { c: 'Twisted Fate', w: false, h: 3, x: 1, j: ['Kioga#EUW', 'Rival#EUW'], g: 'Rival#EUW', s: 85 });
   assert.ok(/Perdu : touché 3 fois/.test(v.status), v.status);
-  assert.strictEqual(drill.runText('esquive', v.result), 'Défaite contre Rival (touché 3 fois)');
+  assert.strictEqual(drill.runText('esquive', v.result), 'Défaite contre Rival (touché 3 fois, 1 carte du milieu annulée)');
+  assert.strictEqual(perd.undo(), false, 'plus rien à annuler une fois le duel fini');
   // l'autre côté : pas touché 3 fois, il gagne à la fin de la partie
   const gagne = drill.tracker('esquive', {});
   gagne.update(snap(61, tf({ hp: 1000 })));
@@ -78,8 +96,16 @@ const snap = (t, o = {}) => ({
   v = gagne.update(snap(90, tf({ hp: 900 })));
   assert.ok(!v.done);
   const fin = gagne.end();
-  assert.deepStrictEqual(fin, { c: 'Twisted Fate', w: true, h: 1, j: ['Kioga#EUW', 'Rival#EUW'], g: 'Kioga#EUW', s: 90 });
+  assert.deepStrictEqual(fin, { c: 'Twisted Fate', w: true, h: 1, x: 0, j: ['Kioga#EUW', 'Rival#EUW'], g: 'Kioga#EUW', s: 90 });
   assert.strictEqual(drill.runText('esquive', fin), 'Victoire contre Rival (touché 1 fois)');
+  assert.strictEqual(drill.runText('esquive', Object.assign({}, fin, { x: 2 })), 'Victoire contre Rival (touché 1 fois, 2 cartes du milieu annulées)');
+  // partie quittée pendant les 4 secondes de la 3e touche : perdu
+  const vite = drill.tracker('esquive', { now: () => 0 });
+  vite.update(snap(61, tf({ hp: 1000 })));
+  vite.update(snap(62, tf({ hp: 850 })));
+  vite.update(snap(70, tf({ hp: 700 })));
+  vite.update(snap(78, tf({ hp: 550 })));
+  assert.deepStrictEqual(vite.end(), { c: 'Twisted Fate', w: false, h: 3, x: 0, j: ['Kioga#EUW', 'Rival#EUW'], g: 'Rival#EUW', s: 78 });
   // partie quittée avant le début du duel : pas de résultat
   const tot = drill.tracker('esquive', {});
   tot.update(snap(40, tf({ hp: 1000 })));
@@ -94,7 +120,7 @@ const snap = (t, o = {}) => ({
   let v = m.update(snap(100, { opp: {}, hp: 1000, champ: 'Ahri' }));
   assert.ok(/se joue avec Dr. Mundo/.test(v.status), v.status);
   v = m.update(snap(101, { opp: {}, hp: 1000, champ: 'Dr. Mundo' }));
-  assert.ok(/fosse du Nashor/.test(v.status), v.status);
+  assert.ok(/fosse du Baron/.test(v.status), v.status);
   m.update(snap(110, { opp: {}, hp: 700, champ: 'Dr. Mundo' }));
   v = m.update(snap(130, { opp: {}, hp: 700, champ: 'Dr. Mundo', events: [{ EventName: 'ChampionKill', VictimName: 'Rival', KillerName: 'Kioga', EventTime: 128.4 }] }));
   assert.deepStrictEqual(v.result, { c: 'Dr. Mundo', w: true, h: 1, j: ['Kioga#EUW', 'Rival#EUW'], g: 'Kioga#EUW', s: 128 });

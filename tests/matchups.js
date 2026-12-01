@@ -147,6 +147,24 @@ const fakeFetch = async url => {
   assert.strictEqual(pk.good[1].games, 10000);
   assert.strictEqual(pk.top, 10000);
   assert.strictEqual(pk.eligible, 6);
+  assert.strictEqual(pk.final, true, 'ses 6 matchups les plus joués ont 1 000 parties : définitif');
+  assert.strictEqual(pk.load, 100);
+  // en attendant : picks provisoires (100 parties minimum par matchup), chargement en %
+  const tot = {};
+  const add = (a, b, aWins, g) => { tot[A.pairKey(a, b)] = a < b ? [aWins, g] : [g - aWins, g]; };
+  add('Vayne', 'Twitch', 150, 300); // Twitch 50 %
+  add('Vayne', 'Caitlyn', 200, 500); // Caitlyn 60 %
+  add('Vayne', 'Samira', 120, 200); // Samira 40 %
+  add('Vayne', 'Nilah', 10, 50); // 50 parties : pas encore pris en compte
+  const pv = A.picks('Vayne', tot);
+  assert.strictEqual(pv.final, false);
+  assert.deepStrictEqual([pv.good.map(p => p.id), pv.bad.map(p => p.id)], [['Caitlyn'], ['Samira']], 'trois matchups à 100 parties : un pick de chaque côté');
+  assert.deepStrictEqual(pv.tops, [500, 300, 200, 50]);
+  assert.strictEqual(pv.load, 17, '(500 + 300 + 200 + 50) / 6 000');
+  assert.strictEqual(pv.duels, 1050);
+  // un matchup passe à 1 000 parties : il reste provisoire tant que les 6 plus joués n'y sont pas
+  add('Vayne', 'Twitch', 520, 1000);
+  assert.deepStrictEqual([A.picks('Vayne', tot).final, A.picks('Vayne', tot).load], [false, 29]);
   // du point de vue de Twitch : il gagne 50,5 % contre Jinx
   const tw = A.picks('Twitch', pairs);
   assert.deepStrictEqual([tw.eligible, tw.good.length, tw.top], [1, 0, 10000], 'un seul matchup à 1 000 parties : pas de liste');

@@ -89,6 +89,8 @@ class Collector {
     this.onSummary = opts.onSummary || (() => {});
     this.busy = opts.busy || (() => false);
     this.summaryEvery = opts.summaryEvery || 10 * 60e3;
+    this.onProgress = opts.onProgress || (() => {});
+    this.progressEvery = opts.progressEvery || 30e3;
     this.log = opts.log || (() => {});
     this.on = false;
     this.queues = {};
@@ -154,6 +156,7 @@ class Collector {
     this.data.today.n++;
     this.dirty = true;
     if (!created || !windowDays(this.now()).includes(day)) return false;
+    this.data.lastAt = this.now();
     const x = this.data.days[day] || (this.data.days[day] = { n: 0, c: 0, p: {} });
     x.n++;
     this.data.regions[region] = (this.data.regions[region] || 0) + 1;
@@ -180,7 +183,7 @@ class Collector {
       matches += x.n; games += x.c;
       for (const [k, [w, g]] of Object.entries(x.p)) { const t = pairs[k] || (pairs[k] = [0, 0]); t[0] += w; t[1] += g; }
     }
-    return { v: 1, at: now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), pairs };
+    return { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), pairs };
   }
 
   status() {
@@ -277,6 +280,7 @@ class Collector {
   tick(force) {
     const now = this.now();
     if (force || now - (this.lastSaveAt || 0) > 60e3) { this.save(); this.lastSaveAt = now; }
+    if (now - (this.lastProgressAt || 0) > this.progressEvery) { this.lastProgressAt = now; this.onProgress(); }
     if (force || now - (this.lastSummaryAt || 0) > this.summaryEvery) {
       this.prune();
       this.lastSummaryAt = now;

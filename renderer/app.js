@@ -653,7 +653,11 @@ function accueilJoueur() {
 // ======================================================================== FICHE MÉMOIRE ADC
 const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Fiche mémoire ADC</b><span>La range d'auto de chaque ADC bot, ses 3 meilleurs et ses 3 pires matchups.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
 
-function openMemo() { openModal(adcMemo()); $('#modal-box').style.width = 'min(1100px, 95vw)'; }
+const memoIsOpen = () => !$('#modal').classList.contains('hidden') && !!$('#modal-box .am-table');
+function openMemo() {
+  if (memoIsOpen()) { morph($('#modal-box'), adcMemo()); hookImages(); return; } // déjà ouverte : seulement ce qui change
+  openModal(adcMemo()); $('#modal-box').style.width = 'min(1100px, 95vw)';
+}
 
 function adcMemo() {
   const s = D().settings || {};
@@ -670,28 +674,32 @@ function adcMemo() {
   const known = list.filter(x => x.r).map(x => x.r);
   const hi = Math.max(650, ...known), lo = 200;
   const pick = (a, p, good) => `<span class="am-pick" data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(a.id) + ' (' + nb(p.games) + ' parties)')}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span>${esc(nameOf(p.id))}</span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em><small>${nb(p.games)}</small></span>`;
-  let withPicks = 0;
+  let finals = 0;
   const rows = list.map(({ a, r, n }) => {
     const pk = AdcMemo.picks(a.id, mu && mu.pairs);
-    if (pk && pk.good.length) withPicks++;
+    if (pk && pk.final) finals++;
     const w = r ? Math.max(4, Math.round((r - lo) / (hi - lo) * 100)) : 0;
     const diff = ref && ref !== a.id && r && refR ? r - refR : null;
     const delta = ref === a.id ? '<span class="am-diff am-me">réf.</span>'
       : diff === null ? '' : `<span class="am-diff ${diff > 0 ? 'red' : diff < 0 ? 'ok' : ''}">${diff > 0 ? '+' + diff : diff < 0 ? '−' + (-diff) : '='}</span>`;
+    const prov = pk && !pk.final ? ' prov' : '';
     const cells = pk && pk.good.length
-      ? `<div class="am-picks">${pk.good.map(p => pick(a, p, true)).join('')}</div><div class="am-picks">${pk.bad.map(p => pick(a, p, false)).join('')}</div>`
+      ? `<div class="am-picks${prov}">${pk.good.map(p => pick(a, p, true)).join('')}</div><div class="am-picks${prov}">${pk.bad.map(p => pick(a, p, false)).join('')}</div>`
       : `<div class="am-none">${!mu ? 'Matchups en cours de calcul.'
-        : !pk.top ? 'Aucun duel contre un autre ADC analysé pour l\'instant.'
-          : pk.top < AdcMemo.MIN_GAMES ? `Pas encore assez de parties : son matchup le plus joué en a ${nb(pk.top)} sur ${nb(AdcMemo.MIN_GAMES)}.`
-          : `Pas encore assez de matchups à ${nb(AdcMemo.MIN_GAMES)} parties (${pk.eligible} pour l'instant).`}</div>`;
-    return `<div class="am-row${ref === a.id ? ' sel' : ''}" data-action="memo-ref" data-id="${esc(a.id)}">
+        : !pk.top ? 'En attente : aucun duel contre un autre ADC pour l\'instant.'
+          : `En attente : pas encore ${nb(AdcMemo.PROV_MIN)} parties sur deux de ses matchups (le plus joué en a ${nb(pk.top)}).`}</div>`;
+    // chargement : ses 6 matchups les plus joués, chacun jusqu'à 1 000 parties
+    const tip = pk && (pk.final ? `Définitif : ses ${AdcMemo.FULL} matchups les plus joués ont chacun au moins ${nb(AdcMemo.MIN_GAMES)} parties.`
+      : `La fiche de ${n} devient définitive quand ses ${AdcMemo.FULL} matchups les plus joués ont chacun ${nb(AdcMemo.MIN_GAMES)} parties. Pour l'instant : ${pk.tops.length ? pk.tops.map(nb).join(', ') : 'aucun'}.`);
+    const load = !mu ? '' : `<div class="am-load${pk.final ? ' ok' : ''}" data-tip="${esc(tip)}"><div class="am-lbar"><i style="width:${pk.final ? 100 : pk.load}%"></i></div><span>${pk.final ? 'Définitif' : 'Provisoire · chargement ' + pk.load + ' %'} · ${nb(pk.duels)} duel${pk.duels > 1 ? 's' : ''}</span></div>`;
+    return `<div class="am-row${ref === a.id ? ' sel' : ''}${mu ? ' has-load' : ''}" data-action="memo-ref" data-id="${esc(a.id)}">
       <div class="am-champ">${img(a.id, 'am-face') || '<i class="am-face"></i>'}<div><b>${esc(n)}</b>${a.note ? `<span>${esc(a.note)}</span>` : ''}</div></div>
       <div class="am-range"><div class="am-bar"><i style="width:${w}%"></i></div><b>${r || '—'}</b>${delta}</div>
-      ${cells}</div>`;
+      ${cells}${load}</div>`;
   }).join('');
   const muInfo = !mu
     ? `<div class="dr-info">${icon('clock', 16)}<span>Les matchups se calculent sur l'ordinateur du coach avec l'API Riot : parties classées de joueurs Diamant+ des 30 derniers jours. Ils s'affichent ici dès que les premières parties sont analysées.</span></div>`
-    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(mu.games)} duels d'ADC</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}. ${withPicks < AdcMemo.LIST.length ? `Matchups prêts pour ${withPicks} ADC sur ${AdcMemo.LIST.length} : les autres n'ont pas encore ${nb(AdcMemo.MIN_GAMES)} parties par matchup.` : ''}</span></div>`;
+    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(mu.games)} duels d'ADC</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}. Fiches définitives : ${finals} ADC sur ${AdcMemo.LIST.length}${finals < AdcMemo.LIST.length ? ' ; les autres sont provisoires et se complètent au fil des parties' : ''}.</span></div>`;
   return `<div class="mo-head"><h2>${icon('book', 17)} Fiche mémoire ADC</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>
     <div class="am-tools"><div class="seg">${[['range', 'Par range'], ['nom', 'Par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
       <span class="muted small">${ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins. Clique encore sur ${esc(nameOf(ref))} pour enlever.` : 'Clique sur ton ADC : l\'écart de range s\'affiche sur les autres lignes.'}</span></div>
@@ -701,7 +709,7 @@ function adcMemo() {
       <div class="am-row am-headrow"><div>ADC</div><div>Range d'auto</div><div>Bons picks contre lui</div><div>Mauvais picks contre lui</div></div>
       ${rows}
     </div>
-    <div class="am-foot">Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel d'ADC bot. Un matchup compte à partir de ${nb(AdcMemo.MIN_GAMES)} parties. Le % est le taux de victoire du pick contre l'ADC de la ligne, le petit chiffre son nombre de parties.</div>`;
+    <div class="am-foot">Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel d'ADC bot. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties. En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun. Le % est le taux de victoire du pick contre l'ADC de la ligne, le petit chiffre son nombre de parties.</div>`;
 }
 
 // ======================================================================== TABLEAU DE BORD
@@ -1808,7 +1816,8 @@ function drillBanner(st) {
     <div class="row"><b>${icon(st.step === 'erreur' ? 'alert' : st.step === 'fini' ? 'check' : 'play', 16)} ${esc(dr.t)}${dr.duo ? ` <span class="chip">${st.join ? 'Partenaire' : 'Créateur du salon'}</span>` : ''}</b><span class="spacer"></span>
       <button class="btn ${st.running ? '' : 'ghost'} sm" data-action="drill-stop">${st.running ? 'Arrêter l\'exercice' : 'Fermer'}</button></div>
     ${st.step === 'erreur' ? '' : `<div class="dr-steps">${steps.map((k, i) => `<span class="${i < cur ? 'done' : i === cur ? 'on' : ''}">${i < cur ? icon('check', 12) : `<i>${i + 1}</i>`} ${LAB[k]}</span>`).join('')}</div>`}
-    <div class="dr-msg">${esc(st.msg || '')}${savedTxt ? ` <span class="muted">${esc(savedTxt)}</span>` : ''}</div></div>`;
+    <div class="dr-msg">${esc(st.msg || '')}${savedTxt ? ` <span class="muted">${esc(savedTxt)}</span>` : ''}</div>
+    ${st.undo ? `<div class="row" style="margin-top:10px"><button class="btn sm" data-action="drill-undo">${icon('close', 14)} Annuler la dernière touche (carte du milieu)</button><span class="muted small">En jeu : Ctrl+Maj+Z.${st.undone ? ` ${st.undone} touche${st.undone > 1 ? 's' : ''} annulée${st.undone > 1 ? 's' : ''}.` : ''}</span></div>` : ''}</div>`;
 }
 function pageEntrainement() {
   const p = player();
@@ -2296,6 +2305,7 @@ document.addEventListener('click', async e => {
     case 'upd-open': state.updMsg = ''; openModal(updModal()); $('#modal-box').style.width = 'min(560px, 94vw)'; pollUpd(); break;
     case 'adc-memo': openMemo(); break;
     case 'matchups-toggle': apply(await window.api.toggleMatchups(el.dataset.on === '1')); break;
+    case 'drill-undo': apply(await window.api.undoDrillHit()); break;
     case 'memo-sort': state.memoSort = el.dataset.v; openMemo(); break;
     case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; openMemo(); break;
     case 'upd-check': updCheck(); break;
@@ -2875,6 +2885,7 @@ window.api.onLiveResult(r => showResult(r));
 window.api.onData(d => {
   state.data = d;
   analysisLiveUpdate();
+  if (memoIsOpen()) openMemo(); // fiche mémoire ADC ouverte : elle suit le chargement des matchups
   if (isTyping() || !$('#modal').classList.contains('hidden')) { state.pending = true; if (!$('#app').classList.contains('hidden')) renderSidebar(); return; }
   render();
 });

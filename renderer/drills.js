@@ -22,13 +22,13 @@ const Drills = (() => {
     },
     {
       id: 'esquive', bank: 'esquive-duo', t: "Duel de cartes (Twisted Fate)", duo: true, icon: 'target', champ: 'Twisted Fate', start: 60, minutes: 10,
-      resume: "À deux dans le practice tool, chacun dans une équipe, tous les deux sur Twisted Fate avec seulement le Q. Chacun dans un bush mid : on esquive en sortant un peu de chaque côté du bush. Le premier touché 3 fois a perdu.",
-      note: ["Twisted Fate tous les deux, Q seulement (les 3 cartes).", "Chacun dans un bush mid, face à face : sors un peu de chaque côté pour esquiver.", "Le premier touché 3 fois a perdu. C'est parti à 1:00."]
+      resume: "À deux dans le practice tool, chacun dans une équipe, tous les deux sur Twisted Fate avec seulement le Q. Un joueur à chaque bout du même bush mid : on peut en sortir un peu pour esquiver. Seules les cartes du bord comptent ; une touche de la carte du milieu s'annule avec Ctrl+Maj+Z. Le premier touché 3 fois a perdu.",
+      note: ["Twisted Fate tous les deux, Q seulement.", "Un à chaque bout du même bush mid : sors un peu du bush pour esquiver.", "Seules les cartes du bord comptent. Touché par celle du milieu : Ctrl+Maj+Z.", "Le premier touché 3 fois a perdu. C'est parti à 1:00."]
     },
     {
       id: 'mundo', bank: 'mundo-tennis', t: "Tennis de Mundo", duo: true, icon: 'flame', champ: 'Mundo', minutes: 15,
-      resume: "À deux dans le practice tool, chacun dans une équipe, tous les deux sur Dr. Mundo avec seulement le Q et un Cristal de rubis. Chacun à un bout de la fosse du Nashor, comme au tennis : le premier qui tue l'autre a gagné.",
-      note: ["Dr. Mundo tous les deux, Q seulement, 1 Cristal de rubis.", "Chacun à un bout de la fosse du Nashor, comme au tennis.", "Le premier qui tue l'autre a gagné."]
+      resume: "À deux dans le practice tool, chacun dans une équipe, tous les deux sur Dr. Mundo avec seulement le Q et un Cristal de rubis. Chacun à un bout de la fosse du Baron, comme au tennis : le premier qui tue l'autre a gagné.",
+      note: ["Dr. Mundo tous les deux, Q seulement, 1 Cristal de rubis.", "Chacun à un bout de la fosse du Baron, comme au tennis.", "Le premier qui tue l'autre a gagné."]
     },
     {
       id: 'duel', bank: 'duel-1v1', t: "1v1 de lane", duo: true, icon: 'sword', minutes: 20,
@@ -51,7 +51,7 @@ const Drills = (() => {
     const vs = r.j && r.j[1] ? ' contre ' + r.j[1].split('#')[0] : r.adv ? ' contre ' + r.adv : '';
     if (r.w === null) return 'Égalité' + vs;
     const res = r.w ? 'Victoire' : 'Défaite';
-    if (id === 'esquive') return `${res}${vs} (touché ${r.h} fois)`;
+    if (id === 'esquive') return `${res}${vs} (touché ${r.h} fois${r.x ? `, ${r.x} carte${r.x > 1 ? 's' : ''} du milieu annulée${r.x > 1 ? 's' : ''}` : ''})`;
     if (id === 'mundo') return res + vs;
     if (id === 'duel') return res + ({ kill: ' au first blood', cs: ' aux 100 CS', tour: ' à la première tower', temps: '' })[r.how] + vs + (r.j && r.adv ? ' (' + r.adv + ')' : '');
     return '';

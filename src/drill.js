@@ -20,14 +20,20 @@ const cs10 = p => Math.floor(Number((p && p.scores && p.scores.creepScore) || 0)
 const gameTime = snap => Number((snap && snap.gameData && snap.gameData.gameTime) || 0);
 
 
+// duel de cartes : touche de la carte du milieu annulée par le joueur touché
+const UNDO_MS = 4000; // la 3e touche attend 4 secondes avant de compter
+const UNDO_KEY = 'Control+Shift+Z'; // raccourci global, seulement pendant la partie du duel
+const UNDO_KEY_TEXT = 'Ctrl+Maj+Z';
+
 // --------------------------------------------------------------------------- suivi d'un exercice
-// opts : { target (cible de l'exercice, nombre ou « m:ss »), host (duo : a créé le salon) }
+// opts : { target (cible de l'exercice, nombre ou « m:ss »), host (duo : a créé le salon), now (horloge, pour les tests) }
 // update(snap) → { view, done, result } ; view : ce que montre la note à côté du jeu.
 function tracker(id, opts = {}) {
   const d = byId(id);
   if (!d) throw new Error('Exercice inconnu.');
   let st = null;
-  const reset = () => { st = { ms: [], last: 0, lastT: 0, hits: 0, deaths: null, hp: null, hitAt: -9, champ: '', names: null, done: false, result: null }; };
+  const reset = () => { st = { ms: [], last: 0, lastT: 0, hits: 0, undone: 0, pendingAt: null, pendingT: 0, deaths: null, hp: null, hitAt: -9, champ: '', names: null, done: false, result: null }; };
+  const now = opts.now || Date.now;
   reset();
   const target = opts.target;
   function update(snap) {
@@ -42,13 +48,24 @@ function tracker(id, opts = {}) {
     return Object.assign({ done: st.done, result: st.result, champion: st.champ }, out);
   }
   // fin de la partie avant le résultat : au duel de cartes, celui qui n'a pas été touché 3 fois a gagné
+  // (et celui qui l'a été a perdu, même si les 4 secondes pour annuler la dernière touche n'étaient pas finies)
   function end() {
     if (st.done) return null;
-    if (d.id === 'esquive' && st.names && st.lastT >= (d.start || 0) + 15 && st.hits < 3) {
-      finish({ w: true, h: st.hits, j: st.names, g: st.names[0], s: Math.round(st.lastT) });
+    if (d.id === 'esquive' && st.names && st.lastT >= (d.start || 0) + 15) {
+      if (st.hits >= 3) finish({ w: false, h: st.hits, x: st.undone, j: st.names, g: st.names[1], s: Math.round(st.pendingT || st.lastT) });
+      else finish({ w: true, h: st.hits, x: st.undone, j: st.names, g: st.names[0], s: Math.round(st.lastT) });
       return st.result;
     }
     return null;
+  }
+  // duel de cartes : seules les cartes du bord comptent. Touché par celle du milieu, le joueur annule la touche
+  // (Ctrl+Maj+Z ou le bouton de l'app). La 3e touche attend UNDO_MS avant de compter, le temps de l'annuler.
+  function undo() {
+    if (d.id !== 'esquive' || st.done || st.hits <= 0) return false;
+    st.hits--;
+    st.undone++;
+    if (st.hits < 3) st.pendingAt = null;
+    return true;
   }
 
   function finish(result) { st.done = true; st.result = Object.assign({ c: st.champ }, result); }
@@ -108,22 +125,26 @@ function tracker(id, opts = {}) {
     };
   }
 
-  // ----- duel de cartes (Twisted Fate) : le premier touché 3 fois a perdu
+  // ----- duel de cartes (Twisted Fate) : le premier touché 3 fois a perdu (cartes du bord seulement)
   function cartes(t, ap, me, opp) {
     const go = d.start || 60;
     if (!st.done && t >= go) {
       hitCheck(t, ap, me);
-      if (st.hits >= 3 && st.names) finish({ w: false, h: st.hits, j: st.names, g: st.names[1], s: Math.round(t) });
+      if (st.hits >= 3 && st.names) {
+        if (st.pendingAt === null) { st.pendingAt = now(); st.pendingT = t; } else if (now() - st.pendingAt >= UNDO_MS) finish({ w: false, h: st.hits, x: st.undone, j: st.names, g: st.names[1], s: Math.round(st.pendingT) });
+      }
     } else if (!st.done) { st.hp = Number((ap.championStats || {}).currentHealth); st.deaths = Number((me && me.scores && me.scores.deaths) || 0); }
-    if (!st.done && t >= d.minutes * 60 && st.names) finish({ w: null, h: st.hits, j: st.names, g: null, s: Math.round(t) });
+    if (!st.done && t >= d.minutes * 60 && st.names) finish({ w: null, h: st.hits, x: st.undone, j: st.names, g: null, s: Math.round(t) });
     const r = st.result;
+    const h = r ? r.h : st.hits;
     let status;
     if (r) status = r.w === false ? 'Perdu : touché 3 fois. Quittez la partie, l\'app de ton adversaire enregistre sa victoire.' : r.w ? `Gagné : touché ${r.h} fois.` : 'Égalité : 10 minutes sans vainqueur.';
     else if (!opp) status = 'Ton partenaire doit être dans l\'autre équipe.';
     else if (!champOk()) status = 'Ce duel se joue avec Twisted Fate, Q seulement.';
-    else status = t < go ? `Mettez-vous chacun dans un bush mid : c'est parti à ${mmss(go)}.` : 'Duel en cours : le premier touché 3 fois a perdu. Quand c\'est fini, quittez la partie.';
+    else if (st.pendingAt !== null) status = `3e touche. Si c'était la carte du milieu : ${UNDO_KEY_TEXT} tout de suite pour l'annuler.`;
+    else status = t < go ? `Un à chaque bout du même bush mid : c'est parti à ${mmss(go)}.` : `Duel en cours : seules les cartes du bord comptent. Touché par celle du milieu : ${UNDO_KEY_TEXT}.`;
     return {
-      rows: [{ l: 'Chrono', v: mmss(t) }, { l: 'Touches reçues', v: (r ? r.h : st.hits) + ' / 3', k: (r ? r.h : st.hits) >= 2 ? 'ko' : '' }, { l: 'Adversaire', v: opp ? pseudo(opp).split('#')[0] : 'pas encore là' }],
+      rows: [{ l: 'Chrono', v: mmss(t) }, { l: 'Touches reçues', v: h + ' / 3', k: h >= 2 ? 'ko' : '' }, st.undone ? { l: 'Cartes du milieu annulées', v: String(st.undone) } : { l: 'Adversaire', v: opp ? pseudo(opp).split('#')[0] : 'pas encore là' }],
       progress: Math.min(1, (r ? r.h : st.hits) / 3),
       status, k: r ? (r.w ? 'ok' : r.w === false ? 'ko' : '') : t >= go ? 'warn' : ''
     };
@@ -146,7 +167,7 @@ function tracker(id, opts = {}) {
     if (r) status = r.w === null ? 'Égalité : 15 minutes sans kill.' : r.w ? 'Gagné : tu as tué ton adversaire.' : 'Perdu : ton adversaire t\'a tué.';
     else if (!opp) status = 'Ton partenaire doit être dans l\'autre équipe.';
     else if (!champOk()) status = 'Ce tennis se joue avec Dr. Mundo, Q seulement.';
-    else status = 'Chacun à un bout de la fosse du Nashor. Le premier qui tue l\'autre a gagné.';
+    else status = 'Chacun à un bout de la fosse du Baron. Le premier qui tue l\'autre a gagné.';
     return {
       rows: [{ l: 'Chrono', v: mmss(t) }, { l: 'Touches reçues', v: String(r ? r.h : st.hits) }, { l: 'Adversaire', v: opp ? pseudo(opp).split('#')[0] : 'pas encore là' }],
       progress: 0,
@@ -185,7 +206,7 @@ function tracker(id, opts = {}) {
   // résultat d'un duel : pseudos des deux joueurs (toi d'abord) et gagnant
   function won(w, how, s, opp) { return { w, how, s: Math.round(s), adv: opp.championName, j: st.names, g: w === null ? null : w ? st.names[0] : st.names[1] }; }
 
-  return { update, end, drill: d };
+  return { update, end, undo, drill: d };
 }
 
 // liste gardée sur le serveur (ligne de course_progress « jeu-<exercice> ») : les 25 derniers essais
@@ -196,4 +217,4 @@ function addRun(cur, run) {
   return { runs };
 }
 
-module.exports = { DRILLS, byId, tracker, pace, runText, ficheValues, addRun, rowId, mmss, secs, KEEP };
+module.exports = { DRILLS, byId, tracker, pace, runText, ficheValues, addRun, rowId, mmss, secs, KEEP, UNDO_MS, UNDO_KEY, UNDO_KEY_TEXT };

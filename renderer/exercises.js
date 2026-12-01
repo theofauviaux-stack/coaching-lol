@@ -38,25 +38,25 @@ const Exercises = (() => {
         { k: 'essais', label: 'Nombre d\'essais', type: 'number' }
       ],
       kpi: 'CS à 10 min',
-      schema: { type: 'curve', build: c => ({ target: Number(c.target) || 100, caption: 'Repères à suivre pendant l\'essai : si tu es en dessous à 4 min, tu as raté trop de sbires au début.' }) }
+      schema: { type: 'curve', build: c => ({ target: Number(c.target) || 100, caption: 'Repères à suivre pendant l\'essai : si tu es en dessous à 4 min, tu as raté trop de minions au début.' }) }
     },
     {
-      id: 'cs-tour', theme: 'farm', title: 'Last hit sous la tourelle', where: 'Practice tool', duration: '10 min',
+      id: 'cs-tour', theme: 'farm', title: 'Last hit sous la tower', where: 'Practice tool', duration: '10 min',
       roles: ['Top', 'Mid', 'ADC'],
-      why: 'Les sbires perdus sous la tour coûtent cher après un retour à la base ou un gank.',
+      why: 'Les minions perdus sous ta tower coûtent cher après un back ou un gank.',
       steps: [
-        'Dans le practice tool, laisse la vague adverse pousser sous ta tourelle.',
-        'Sbire mêlée : laisse la tour frapper 2 fois, puis finis-le à l\'auto.',
-        'Sbire à distance : une auto d\'abord, puis la tour frappe, puis ton auto pour finir.',
-        'Joue 5 vagues et compte les sbires perdus. Avec plus de dégâts (objets), adapte le rythme.'
+        'Dans le practice tool, laisse la wave adverse pousser sous ta tower.',
+        'Melee : laisse la tower frapper 2 fois, puis finis-le à l\'auto.',
+        'Caster : une auto d\'abord, puis la tower frappe, puis ton auto pour finir.',
+        'Joue 5 waves et compte les minions perdus. Avec plus de dégâts (items), adapte le rythme.'
       ],
-      target: { label: 'Sbires perdus sur 5 vagues', sens: '≤', def: 3 },
-      fields: [{ k: 'perdus', label: 'Sbires perdus sur 5 vagues', type: 'number', target: true }],
+      target: { label: 'Minions perdus sur 5 waves', sens: '≤', def: 3 },
+      fields: [{ k: 'perdus', label: 'Minions perdus sur 5 waves', type: 'number', target: true }],
       schema: {
-        type: 'rows', caption: 'Rythme de base en début de partie : la tour fait l\'essentiel, ton auto finit le sbire.',
+        type: 'rows', caption: 'Rythme de base en début de partie : la tower fait l\'essentiel, ton auto finit le minion.',
         rows: [
-          { label: 'Sbire mêlée', chips: [{ t: 'Tour' , k: 'stop' }, { t: 'Tour', k: 'stop' }, { t: 'Ton auto : last hit', k: 'ok' }] },
-          { label: 'Sbire à distance', chips: [{ t: 'Ton auto', k: 'info' }, { t: 'Tour', k: 'stop' }, { t: 'Ton auto : last hit', k: 'ok' }] }
+          { label: 'Melee', chips: [{ t: 'Tower', k: 'stop' }, { t: 'Tower', k: 'stop' }, { t: 'Ton auto : last hit', k: 'ok' }] },
+          { label: 'Caster', chips: [{ t: 'Ton auto', k: 'info' }, { t: 'Tower', k: 'stop' }, { t: 'Ton auto : last hit', k: 'ok' }] }
         ]
       }
     },
@@ -91,7 +91,7 @@ const Exercises = (() => {
       link: DODGE,
       steps: [
         'Ouvre LoL Dodge Game et choisis le module « Farming Practice ».',
-        'Fais 3 parties d\'affilée : un clic au moment exact où le sbire peut mourir, pas avant.',
+        'Fais 3 parties d\'affilée : un clic au moment exact où le minion peut mourir, pas avant.',
         'Note ton meilleur score affiché.'
       ],
       fields: [{ k: 'score', label: 'Meilleur score', type: 'number' }],
@@ -143,7 +143,8 @@ const Exercises = (() => {
       steps: [
         'Celui qui crée le salon clique « Créer le salon », puis invite son partenaire avec le bouton Inviter du client. Le partenaire clique « Rejoindre mon partenaire » et accepte l\'invitation. Chacun dans une équipe.',
         'Twisted Fate tous les deux, avec seulement le Q (les 3 cartes en éventail).',
-        'Chacun dans un bush mid, face à face. Tu as le droit de sortir un peu de chaque côté du bush pour esquiver. C\'est parti à 1:00.',
+        'Un joueur à chaque bout du même bush mid. Tu as le droit de sortir un peu du bush pour esquiver. C\'est parti à 1:00.',
+        'Seules les cartes du bord comptent : une touche de la carte du milieu ne compte pas. Touché par celle du milieu ? Appuie sur Ctrl+Maj+Z en jeu (ou « Annuler la dernière touche » dans l\'app) : la touche est enlevée.',
         'Le premier touché 3 fois a perdu : quittez la partie. L\'app enregistre les deux pseudos et le gagnant.'
       ],
       fields: [
@@ -158,7 +159,7 @@ const Exercises = (() => {
       steps: [
         'Celui qui crée le salon clique « Créer le salon », puis invite son partenaire avec le bouton Inviter du client. Le partenaire clique « Rejoindre mon partenaire » et accepte l\'invitation. Chacun dans une équipe.',
         'Dr. Mundo tous les deux, avec seulement le Q. Achète un Cristal de rubis au départ.',
-        'Chacun à un bout de la fosse du Nashor, comme au tennis.',
+        'Chacun à un bout de la fosse du Baron, comme au tennis.',
         'Le premier qui tue l\'autre a gagné : l\'app enregistre les deux pseudos et le gagnant.'
       ],
       fields: [
@@ -173,7 +174,7 @@ const Exercises = (() => {
       steps: [
         'Practice tool, sur un mannequin.',
         'Répète le combo donné par ton coach 20 fois lentement, puis 20 fois à vitesse de jeu.',
-        'Fais-le aussi à la limite de portée : tu dois connaître la distance exacte.',
+        'Fais-le aussi à la limite de ta range : tu dois connaître la distance exacte.',
         'Note combien de combos sont réussis sur les 20 derniers.'
       ],
       target: { label: 'Combos réussis sur 20', sens: '≥', def: 16 },
@@ -188,10 +189,10 @@ const Exercises = (() => {
     {
       id: 'freeze', theme: 'lane', title: 'Un freeze réussi par partie', where: 'Parties classées', duration: 'Toute la semaine',
       roles: ['Top', 'Mid', 'ADC'],
-      why: 'Bien placer la vague te protège des ganks et prive l\'adversaire de farm.',
+      why: 'Bien placer la wave te protège des ganks et prive l\'adversaire de farm.',
       steps: [
-        'Freeze : la vague reste juste devant ta tour, hors de sa portée. Ne tue que le sbire qui va mourir.',
-        'Garde 3 ou 4 sbires adverses de plus que les tiens pour qu\'elle ne bouge pas.',
+        'Freeze : la wave reste juste devant ta tower, hors de sa range. Ne tue que le minion qui va mourir.',
+        'Garde 3 ou 4 minions adverses de plus que les tiens pour qu\'elle ne bouge pas.',
         'Fais-le quand tu as peur d\'un gank, ou pour forcer l\'adversaire à venir farmer près de toi.',
         'Slow push et crash : pour préparer un reset, un roam ou un objectif.'
       ],
@@ -201,11 +202,11 @@ const Exercises = (() => {
       ],
       kpi: 'Écart or à 10 min',
       schema: {
-        type: 'lane', caption: 'Tes sbires en bleu, ceux de l\'adversaire en rouge.',
+        type: 'lane', caption: 'Tes minions en bleu, ceux de l\'adversaire en rouge.',
         rows: [
-          { t: 'Freeze', k: 'info', pos: 0.2, ally: 2, enemy: 5, note: 'Devant ta tour, hors de portée : l\'adversaire doit s\'avancer vers toi (et ton jungler) pour farmer.' },
-          { t: 'Slow push', k: '', pos: 0.56, ally: 8, enemy: 3, push: 'right', note: 'Tu tues les sbires à distance en premier : ta vague grossit doucement.' },
-          { t: 'Crash', k: 'ok', pos: 0.87, ally: 9, enemy: 0, push: 'right', note: 'La grosse vague arrive sur sa tour : tu peux reset, roam ou poser une ward.' }
+          { t: 'Freeze', k: 'info', pos: 0.2, ally: 2, enemy: 5, note: 'Devant ta tower, hors de range : l\'adversaire doit s\'avancer vers toi (et ton jungler) pour farmer.' },
+          { t: 'Slow push', k: '', pos: 0.56, ally: 8, enemy: 3, push: 'right', note: 'Tu tues les casters en premier : ta wave grossit doucement.' },
+          { t: 'Crash', k: 'ok', pos: 0.87, ally: 9, enemy: 0, push: 'right', note: 'La grosse wave arrive sur sa tower : tu peux reset, roam ou poser une ward.' }
         ]
       }
     },
@@ -226,10 +227,10 @@ const Exercises = (() => {
       schema: { type: 'rows', caption: 'Les trois façons de gagner, la première qui arrive.', rows: [{ label: 'Victoire', chips: [{ t: 'First blood', k: 'ok' }, { t: '100 CS', k: 'ok' }, { t: 'Première tower', k: 'ok' }] }] }
     },
     {
-      id: 'vague-annonce', theme: 'lane', title: 'Annoncer l\'état de la vague', where: 'Review de VOD ou partie perso', duration: '1 partie',
-      why: 'Voir où va la vague, c\'est savoir à l\'avance quand trader, reset ou roam.',
+      id: 'vague-annonce', theme: 'lane', title: 'Annoncer l\'état de la wave', where: 'Review de VOD ou partie perso', duration: '1 partie',
+      why: 'Voir où va la wave, c\'est savoir à l\'avance quand trader, reset ou roam.',
       steps: [
-        'Sur une VOD de ta partie (ou en partie perso), toutes les 30 s, dis à voix haute ce que fait la vague.',
+        'Sur une VOD de ta partie (ou en partie perso), toutes les 30 s, dis à voix haute ce que fait la wave.',
         'Trois réponses possibles : « elle vient vers moi », « elle va vers lui », « elle est stable ».',
         'Ajoute ce que ça te permet : trader, reset, regarder la carte, roam.'
       ],
@@ -237,20 +238,20 @@ const Exercises = (() => {
       schema: { type: 'timeline', from: 0, to: 6, unit: 'min', ticks: 1, segs: [{ a: 1, b: 2.5, t: 'Vers moi', k: 'info' }, { a: 2.5, b: 4, t: 'Stable', k: '' }, { a: 4, b: 5.5, t: 'Vers lui : crash', k: 'ok' }], marks: [{ at: 3.25, t: 'Annonce toutes les 30 s', k: 'ok' }, { at: 5.5, t: 'Crash : reset ou roam', k: 'ok' }], caption: 'Exemple de début de partie annoncé à voix haute.' }
     },
     {
-      id: 'niveau2', theme: 'lane', title: 'Prendre le niveau 2 en premier', where: 'Partie perso puis classées', duration: 'Toute la semaine',
+      id: 'niveau2', theme: 'lane', title: 'Prendre le level 2 en premier', where: 'Partie perso puis classées', duration: 'Toute la semaine',
       roles: ['Top', 'Mid', 'ADC', 'Support'],
-      why: 'Le premier à passer niveau 2 a un sort de plus : c\'est le meilleur moment pour trader.',
+      why: 'Le premier à passer level 2 a un sort de plus : c\'est le meilleur moment pour trader.',
       steps: [
-        'En partie perso, repère à quel sbire de la 2e vague tu passes niveau 2.',
-        'En classée, place-toi pour prendre l\'XP de ce sbire avant ton adversaire.',
-        'Au passage niveau 2, monte ton sort de trade et attaque tout de suite.',
+        'En partie perso, repère à quel minion de la 2e wave tu passes level 2.',
+        'En classée, place-toi pour prendre l\'XP de ce minion avant ton adversaire.',
+        'Au passage level 2, monte ton sort de trade et attaque tout de suite.',
         'Note combien de fois tu as gagné ce trade.'
       ],
       fields: [
         { k: 'parties', label: 'Parties jouées', type: 'number' },
-        { k: 'gagnes', label: 'Trades niveau 2 gagnés', type: 'number' }
+        { k: 'gagnes', label: 'Trades level 2 gagnés', type: 'number' }
       ],
-      schema: { type: 'flow', caption: 'Le moment exact dépend de ta lane : vérifie-le une fois en partie perso.', nodes: [{ t: '1re vague : farm propre' }, { t: '2e vague : prends l\'XP en premier', k: 'info' }, { t: 'Niveau 2 : nouveau sort', k: 'ok' }, { t: 'Trade tout de suite', k: 'ok' }] }
+      schema: { type: 'flow', caption: 'Le moment exact dépend de ta lane : vérifie-le une fois en partie perso.', nodes: [{ t: '1re wave : farm propre' }, { t: '2e wave : prends l\'XP en premier', k: 'info' }, { t: 'Level 2 : nouveau sort', k: 'ok' }, { t: 'Trade tout de suite', k: 'ok' }] }
     },
     {
       id: 'jungler-255', theme: 'lane', title: 'Où est le jungler adverse à 2:55 ?', where: 'Parties classées + review', duration: 'Toute la semaine',
@@ -258,7 +259,7 @@ const Exercises = (() => {
       steps: [
         'Au début de la partie, regarde de quel côté le jungler adverse a commencé (buff vu, laisse, ward).',
         'À 2:55, le carapateur apparaît : écris ou dis où est le jungler adverse (côté top, côté bot, sur un carapateur ou en train de reset).',
-        'Joue en conséquence : s\'il arrive de ton côté, pas de trade loin de ta tour.',
+        'Joue en conséquence : s\'il arrive de ton côté, pas de trade loin de ta tower.',
         'En review, vérifie si ta prédiction était juste.'
       ],
       fields: [
@@ -282,8 +283,8 @@ const Exercises = (() => {
       roles: ['Support', 'Jungle'],
       why: 'La vision permet de prendre les objectifs et d\'éviter les morts gratuites.',
       steps: [
-        'Achète une pink (balise de contrôle) à chaque retour à la base.',
-        'Avant chaque drake ou nashor, pose-la dans la rivière ou à l\'entrée de la jungle adverse.',
+        'Achète une pink (Balise de contrôle) à chaque back.',
+        'Avant chaque dragon ou Baron, pose-la dans la river ou à l\'entrée de la jungle adverse.',
         'Remplace tes wards dès qu\'elles disparaissent.',
         'En fin de partie, regarde ton score de vision par minute.'
       ],
@@ -294,11 +295,11 @@ const Exercises = (() => {
       ],
       kpi: 'Vision/min',
       schema: {
-        type: 'map', caption: 'Exemple autour du drake (côté bleu). Même logique côté nashor.',
+        type: 'map', caption: 'Exemple autour du dragon (côté bleu). Même logique côté Baron.',
         markers: [
-          { at: [58, 66], t: 'Buisson de la rivière, côté bot', k: 'info' },
+          { at: [58, 66], t: 'Bush de la river, côté bot', k: 'info' },
           { at: [79, 64], t: 'Entrée de la jungle adverse', k: 'info' },
-          { at: 'drake', t: 'Drake : vision posée 1 min avant', k: 'ok' }
+          { at: 'drake', t: 'Dragon : vision posée 1 min avant', k: 'ok' }
         ]
       }
     },
@@ -354,17 +355,17 @@ const Exercises = (() => {
     },
     {
       id: 'reset', theme: 'survie', title: 'Rentrer au bon moment', where: 'Parties classées', duration: 'Toute la semaine',
-      why: 'Un mauvais reset fait perdre une vague entière, voire la tour.',
+      why: 'Un mauvais reset fait perdre une wave entière, voire la tower.',
       steps: [
-        'Avant de rentrer, vérifie que ta vague va vers l\'adversaire (ou crash sur sa tour).',
-        'Vérifie que tu as assez d\'or pour un composant utile.',
-        'Si oui aux deux : reset. Sinon : farm encore cette vague ou attends la suivante.'
+        'Avant de rentrer, vérifie que ta wave va vers l\'adversaire (ou crash sur sa tower).',
+        'Vérifie que tu as assez de gold pour un composant utile.',
+        'Si oui aux deux : reset. Sinon : farm encore cette wave ou attends la suivante.'
       ],
       fields: [
         { k: 'parties', label: 'Parties jouées', type: 'number' },
-        { k: 'rates', label: 'Resets ratés (vague perdue sous ta tour)', type: 'number' }
+        { k: 'rates', label: 'Resets ratés (wave perdue sous ta tower)', type: 'number' }
       ],
-      schema: { type: 'flow', caption: 'Les deux questions à se poser avant de rentrer.', nodes: [{ t: 'Ta vague va vers lui ou crash ?', k: 'q', no: { t: 'Pousse-la d\'abord' } }, { t: 'Assez d\'or pour un composant ?', k: 'q', no: { t: 'Farm encore une vague' } }, { t: 'Reset', k: 'ok' }] }
+      schema: { type: 'flow', caption: 'Les deux questions à se poser avant de rentrer.', nodes: [{ t: 'Ta wave va vers lui ou crash ?', k: 'q', no: { t: 'Pousse-la d\'abord' } }, { t: 'Assez de gold pour un composant ?', k: 'q', no: { t: 'Farm encore une wave' } }, { t: 'Reset', k: 'ok' }] }
     },
 
     // ------------------------------------------------------------------ macro
@@ -373,7 +374,7 @@ const Exercises = (() => {
       why: 'Savoir comment ton champion gagne t\'aide à prendre les bonnes décisions au mid game.',
       steps: [
         'Pendant l\'écran de chargement, écris en une phrase comment ton champion gagne cette partie.',
-        'Exemple : « Je suis fort à 2 objets : je split bot et je force le drake avec mon jungler. »',
+        'Exemple : « Je suis fort à 2 items : je split bot et je force le dragon avec mon jungler. »',
         'En fin de partie, note si tu l\'as vraiment jouée.'
       ],
       fields: [
@@ -404,7 +405,7 @@ const Exercises = (() => {
       id: 'objectifs', theme: 'macro', title: 'Arriver en premier sur les objectifs', where: 'Parties classées', duration: 'Toute la semaine',
       why: 'L\'équipe qui arrive en premier pose la vision et choisit le combat.',
       steps: [
-        'Repère l\'heure d\'apparition du prochain drake, héraut ou nashor.',
+        'Repère l\'heure d\'apparition du prochain dragon, Héraut ou Baron.',
         '1:30 avant : prends la prio mid ou bot (ta wave push).',
         '1:00 avant : pose la vision du côté de l\'objectif, puis recall.',
         'Vers 0:45 avant : reviens mid, reprends la prio pour contester l\'objectif, et refais la vision si besoin.',
@@ -464,11 +465,11 @@ const Exercises = (() => {
       fields: [
         { k: 'objectif', label: 'Quel était l\'objectif de la partie ? Atteint ?', type: 'text' },
         { k: 'mort', label: 'Première mort : évitable ? Quelle info était disponible ?', type: 'text' },
-        { k: 'vague', label: 'État de la vague à chaque reset', type: 'text' },
+        { k: 'vague', label: 'État de la wave à chaque reset', type: 'text' },
         { k: 'meilleure', label: 'Meilleure décision de la partie', type: 'text' },
         { k: 'changer', label: 'Décision à changer la prochaine fois', type: 'text' }
       ],
-      schema: { type: 'flow', caption: 'Les 5 questions, dans l\'ordre de la partie.', nodes: [{ t: 'Objectif atteint ?', k: 'info' }, { t: '1re mort : évitable ?', k: 'stop' }, { t: 'Vague à chaque reset' }, { t: 'Meilleure décision', k: 'ok' }, { t: 'À changer' }] }
+      schema: { type: 'flow', caption: 'Les 5 questions, dans l\'ordre de la partie.', nodes: [{ t: 'Objectif atteint ?', k: 'info' }, { t: '1re mort : évitable ?', k: 'stop' }, { t: 'Wave à chaque reset' }, { t: 'Meilleure décision', k: 'ok' }, { t: 'À changer' }] }
     }
   ];
 

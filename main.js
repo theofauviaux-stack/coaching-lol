@@ -99,6 +99,8 @@ function viewData() {
     d = access.filterForSession(store.data, session);
   }
   for (const k of SECRET_FIELDS) delete d.settings[k];
+  // ordinateur du coach : les matchups ADC en direct (la collecte tourne), pas seulement le dernier résumé enregistré
+  if (matchups && isCoachMachine() && session.source !== 'cloud') d.settings.matchups = matchups.summary();
   d.session = { role: session.role, playerId: session.playerId, source: session.source, readOnly: !canEdit() };
   d.bookings = bookingsView();
   d.analyses = analysesView();
@@ -1078,7 +1080,7 @@ const DRILL_TIMES = FAST ? { poll: 150, lobby: 400, phase: 300, wait: 60000, gon
 function drillView() {
   if (!drill) return null;
   const d = drillMod.byId(drill.id);
-  return { id: drill.id, t: d.t, duo: d.duo, join: drill.join, step: drill.step, msg: drill.msg, error: drill.error || null, result: drill.result || null, saved: drill.saved || null, running: !drill.over };
+  return { id: drill.id, t: d.t, duo: d.duo, join: drill.join, step: drill.step, msg: drill.msg, error: drill.error || null, result: drill.result || null, saved: drill.saved || null, running: !drill.over, undo: drill.id === 'esquive' && drill.step === 'jeu' && !drill.over, undone: drill.undone || 0 };
 }
 function drillSet(patch) { if (!drill) return; Object.assign(drill, patch); refreshView(); }
 const drillSleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1104,6 +1106,23 @@ function overlayOpen(title) {
 function overlaySend(state) { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('overlay:state', state); }
 function overlayClose() { try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.destroy(); } catch (e) { /* déjà fermée */ } overlayWin = null; }
 
+// duel de cartes : le joueur touché par la carte du milieu annule la touche (Ctrl+Maj+Z en jeu, ou le bouton de l'app)
+function drillUndo() {
+  const tr = drill && !drill.over && drill.tr;
+  if (!tr || !tr.undo || drill.id !== 'esquive') return { ok: false, message: 'Pas de duel de cartes en cours.', data: viewData() };
+  if (!tr.undo()) return { ok: false, message: 'Aucune touche à annuler.', data: viewData() };
+  drill.undone = (drill.undone || 0) + 1;
+  refreshView();
+  return { ok: true, message: 'Touche annulée : carte du milieu.', data: viewData() };
+}
+function undoKey(on) {
+  const { globalShortcut } = require('electron');
+  try {
+    if (on && !globalShortcut.isRegistered(drillMod.UNDO_KEY)) globalShortcut.register(drillMod.UNDO_KEY, () => { drillUndo(); });
+    if (!on && globalShortcut.isRegistered(drillMod.UNDO_KEY)) globalShortcut.unregister(drillMod.UNDO_KEY);
+  } catch (e) { /* raccourci déjà pris par une autre app : le bouton de l'app reste */ }
+}
+
 // lancement : vérifie le client, crée le salon (sauf pour rejoindre un partenaire), puis suit tout le reste en fond
 async function drillStart({ id, target, join } = {}) {
   const d = drillMod.byId(String(id || ''));
@@ -1122,11 +1141,12 @@ async function drillStart({ id, target, join } = {}) {
   const tgt = target === undefined || target === null || target === '' ? null : target;
   drill = { id: d.id, target: tgt, join: !!(d.duo && join), host: !!(d.duo && !join), step: 'salon', msg: d.duo && join ? 'En attente de la partie de ton partenaire.' : 'Création du practice tool…', over: false, cancelled: false };
   const me = drill;
-  drillRun(me, d, lcu).catch(e => { if (me === drill && !me.cancelled) drillSet({ step: 'erreur', error: e.message, msg: e.message, over: true }); }).finally(() => { if (me === drill) overlayClose(); });
+  drillRun(me, d, lcu).catch(e => { if (me === drill && !me.cancelled) drillSet({ step: 'erreur', error: e.message, msg: e.message, over: true }); }).finally(() => { undoKey(false); if (me === drill) overlayClose(); });
   return { ok: true, data: viewData() };
 }
 function drillStop() {
   if (drill) { drill.cancelled = true; drill.over = true; }
+  undoKey(false);
   overlayClose();
   drill = null;
   return { ok: true, data: viewData() };
@@ -1186,6 +1206,8 @@ async function drillRun(me, d, lcu) {
   if (snap.gameData.gameMode && snap.gameData.gameMode !== 'PRACTICETOOL') throw new Error('Ce n\'est pas un practice tool : l\'exercice ne compte que dans le practice tool.');
   // 3. en partie : la note à côté du jeu, mise à jour en continu
   const tr = drillMod.tracker(d.id, { target: me.target, host: me.host });
+  me.tr = tr;
+  if (d.id === 'esquive') undoKey(true);
   overlayOpen(d.t);
   stepTo('jeu', 'En partie : la note est affichée à droite de l\'écran.');
   let lastOk = Date.now(), doneAt = 0, lastV = null, lastT = 0;
@@ -1202,6 +1224,7 @@ async function drillRun(me, d, lcu) {
       overlaySend({ title: d.t, note: d.note, rows: v.rows, status: v.status, k: v.k, progress: v.progress, done: v.done, target: me.target });
       if (v.done && !doneAt) {
         doneAt = Date.now();
+        undoKey(false);
         const saved = await drillSave(d.id, v.result).catch(e => 'erreur : ' + e.message);
         drillSet({ step: 'fini', result: v.result, saved, msg: drillMod.runText(d.id, v.result) });
       }
@@ -2358,6 +2381,8 @@ function startMatchups() {
       adcOf: matchupsMod.makeAdcOf(AdcMemo.LIST.map(a => a.id), () => store.data.settings.champKeys),
       summaryEvery: FAST ? 1500 : 10 * 60e3,
       busy: region => region === 'euw' && (syncing || polling), // l'EUW laisse la place aux synchros des joueurs
+      progressEvery: FAST ? 400 : 30000,
+      onProgress: () => { if (session && canEdit()) refreshView(); }, // fiche mémoire et Paramètres suivent le chargement
       onSummary: sm => {
         store.data.settings.matchups = sm;
         store.save();
@@ -2680,6 +2705,7 @@ function registerIpc() {
   handle('analysis:delete', q => deleteAnalysis(q || {}));
   handle('drill:start', q => drillStart(q || {}));
   handle('drill:stop', () => drillStop());
+  handle('drill:undo', () => drillUndo());
   handle('matchups:toggle', on => {
     requireEdit();
     store.data.settings.matchupsOff = !on;
@@ -2895,3 +2921,4 @@ app.on('will-quit', () => { if (process.platform === 'darwin' && macUpdate.state
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => { if (videoJob && videoJob.launched) { videoJob.cancelled = true; killGame().catch(() => {}); } });
 app.on('before-quit', () => { try { stopMatchups(); } catch (e) { /* rien */ } });
+app.on('will-quit', () => { try { require('electron').globalShortcut.unregisterAll(); } catch (e) { /* rien */ } });

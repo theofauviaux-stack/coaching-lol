@@ -10,6 +10,7 @@ module.exports = async function ({ app, win, fs, path }) {
   const type = async code => { await js(`(() => { const e = document.querySelector('.wl-eye'); if (e) e.click(); return 1; })()`); await wait(450); for (const k of code) { await js(`document.querySelector('[data-key="${k}"]').click()`); await wait(80); } await wait(900); };
   const click = async sel => { const ok = await js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`); if (!ok) throw new Error('absent : ' + sel); await wait(250); };
   const lol = p => new Promise((resolve, reject) => require('http').get(LOL + p, res => { res.resume(); res.on('end', resolve); }).on('error', reject));
+  const lolJson = p => new Promise((resolve, reject) => require('http').get(LOL + p, res => { let b = ''; res.on('data', c => { b += c; }); res.on('end', () => { try { resolve(JSON.parse(b)); } catch (e) { resolve(null); } }); }).on('error', reject));
   const overlay = () => BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w.getTitle() === 'Coaching LoL · exercice');
   const toastAfter = async sel => { await js(`document.querySelector('#toast').textContent = ''; 0`); await click(sel); await until(`document.querySelector('#toast').textContent.trim().length > 0`, 10000); return js(`document.querySelector('#toast').textContent.trim()`); };
   const out = { phase: process.env.PHASE };
@@ -24,7 +25,7 @@ module.exports = async function ({ app, win, fs, path }) {
       // fiche mémoire ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
       await until(`!!(state.data.settings.ranges && state.data.settings.ranges.caitlyn)`, 40000);
       await click('#page [data-action="adc-memo"]');
-      const rowsMemo = () => js(`[...document.querySelectorAll('#modal-box .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', reste: ((r.querySelector('.am-none') || {}).innerText || '').replace(/\\s+/g, ' ') }; })`);
+      const rowsMemo = () => js(`[...document.querySelectorAll('#modal-box .am-row:not(.am-headrow)')].map(r => { const pk = [...r.querySelectorAll('.am-picks')].map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: r.dataset.id, nom: r.querySelector('.am-champ b').textContent, range: r.querySelector('.am-range b').textContent, diff: (r.querySelector('.am-diff') || {}).textContent || '', bons: pk[0] || '', mauvais: pk[1] || '', reste: ((r.querySelector('.am-none') || {}).innerText || '').replace(/\\s+/g, ' ').trim(), charge: ((r.querySelector('.am-load span') || {}).innerText || '').replace(/\\s+/g, ' ').trim() }; })`);
       out.memo = { lignes: await rowsMemo(), infos: await js(`[...document.querySelectorAll('#modal-box .dr-info, #modal-box .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
       await shot('e0-fiche-memoire');
       await click('#modal-box .am-row[data-id="Jinx"]');
@@ -107,7 +108,16 @@ module.exports = async function ({ app, win, fs, path }) {
       out.memeEquipe = await js(`state.data.drill.msg`);
       await wait(800);
       await lol('/__equipe');
+      // en partie : Ctrl+Maj+Z actif ; la touche de 2:10 était la carte du milieu, on l'annule avec le bouton
+      await until(`state.data.drill && state.data.drill.step === 'jeu'`, 30000);
+      out.raccourciPendant = require('electron').globalShortcut.isRegistered('Control+Shift+Z');
+      for (let i = 0; i < 400; i++) { const r = await lolJson('/__temps'); if (r && r.t >= 131) break; await wait(20); }
+      await until(`!!document.querySelector('[data-action="drill-undo"]')`, 5000);
+      await click('[data-action="drill-undo"]');
+      out.annulation = await js(`$('#toast').innerText`);
+      out.boutonApres = await js(`(document.querySelector('[data-action="drill-undo"]') || {}).parentElement ? document.querySelector('[data-action="drill-undo"]').parentElement.innerText.replace(/\\s+/g, ' ') : ''`);
       await until(`state.data.drill && (state.data.drill.step === 'fini' || state.data.drill.step === 'erreur')`, 60000);
+      out.raccourciApres = require('electron').globalShortcut.isRegistered('Control+Shift+Z');
       const ov2 = overlay();
       if (ov2) fs.writeFileSync(path.join(dir, 'e7-note-esquive.png'), (await ov2.webContents.capturePage()).toPNG());
       out.resultatEsquive = await js(`state.data.drill.result`);
