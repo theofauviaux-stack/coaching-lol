@@ -4,17 +4,16 @@ name: Publier une version
 # GitHub crée la release v<version> en brouillon, compile Mac + Windows, y dépose les installateurs,
 # puis la publie seulement quand tout est prêt : les applications installées ne voient jamais
 # une version à moitié publiée (sans ses fichiers de mise à jour).
+#
+# Depuis la 1.6.42, tout passe par l'id du brouillon : la liste des releases de GitHub peut mettre plusieurs
+# minutes à montrer un brouillon tout juste créé, et electron-builder créait alors un brouillon par plateforme
+# (1.6.40 et 1.6.41 coupées en plusieurs brouillons). Les compilations ne publient plus rien elles-mêmes :
+# elles passent leurs fichiers à l'étape de publication, qui les dépose dans le brouillon par son id.
 on:
   push:
     branches: [main]
     paths: ['package.json']
   workflow_dispatch:
-    inputs:
-      plateforme:
-        description: 'Plateforme à (re)compiler'
-        type: choice
-        options: [mac, mac-arm, windows, les deux]
-        default: les deux
 
 permissions:
   contents: write
@@ -23,30 +22,35 @@ jobs:
   release:
     runs-on: ubuntu-latest
     outputs:
-      created: ${{ steps.rel.outputs.created }}
+      id: ${{ steps.rel.outputs.id }}
     steps:
       - uses: actions/checkout@v4
       - id: rel
-        name: Créer la release si cette version n'existe pas encore
+        name: Créer le brouillon si cette version n'est pas encore publiée
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "La release v$VERSION existe déjà : rien à faire."
-            echo "created=false" >> "$GITHUB_OUTPUT"
+          # releases/tags/… ne renvoie que les releases publiées
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "La release v$VERSION est déjà publiée : rien à faire."
+            echo "id=" >> "$GITHUB_OUTPUT"
           else
-            gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Coaching LoL $VERSION" --notes "Version $VERSION. Windows : Coaching-LoL-Setup-$VERSION.exe · Mac : le fichier .dmg"
-            echo "created=true" >> "$GITHUB_OUTPUT"
+            ID=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" -f name="Coaching LoL $VERSION" \
+              -f body="Version $VERSION. Windows : Coaching-LoL-Setup-$VERSION.exe · Mac : le fichier .dmg" \
+              -F draft=true -q .id)
+            echo "Brouillon v$VERSION : $ID"
+            echo "id=$ID" >> "$GITHUB_OUTPUT"
           fi
 
   build:
     needs: release
-    if: needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.release.outputs.id != ''
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event.inputs.plateforme == 'mac' && '["macos-15-intel"]' || github.event.inputs.plateforme == 'mac-arm' && '["macos-15"]' || github.event.inputs.plateforme == 'windows' && '["windows-latest"]' || '["macos-15-intel","windows-latest"]') }}
+        os: [macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -55,39 +59,57 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm test
-      - name: Compiler et déposer dans la release
-        run: npx electron-builder --publish always
+      - name: Compiler (sans publier)
+        run: npx electron-builder --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
-          # brouillon tant que la compilation n'est pas finie (une release déjà publiée reste publiée)
-          EP_DRAFT: ${{ needs.release.outputs.created == 'true' && 'true' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fichiers-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.exe
+            dist/*.zip
+            dist/*.blockmap
+            dist/latest*.yml
 
   publish:
     needs: [release, build]
-    if: always() && needs.build.result == 'success'
+    if: needs.release.outputs.id != '' && needs.build.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Liens de téléchargement fixes (toujours la dernière version)
+      - uses: actions/download-artifact@v4
+        with:
+          path: fichiers
+          merge-multiple: true
+      - name: Déposer les fichiers dans le brouillon
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ID: ${{ needs.release.outputs.id }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          mkdir -p fixes && cd fixes
-          gh release download "v$VERSION" -p "Coaching-LoL-*-universal.dmg" -p "Coaching-LoL-Setup-*.exe" --clobber
-          for f in Coaching-LoL-*-universal.dmg; do [ -e "$f" ] && mv "$f" Coaching-LoL-Mac.dmg; done
-          for f in Coaching-LoL-Setup-*.exe; do [ -e "$f" ] && mv "$f" Coaching-LoL-Windows.exe; done
+          cd fichiers
+          # liens de téléchargement fixes (toujours la dernière version)
+          for f in Coaching-LoL-*-universal.dmg; do [ -e "$f" ] && cp "$f" Coaching-LoL-Mac.dmg; done
+          for f in Coaching-LoL-Setup-*.exe; do [ -e "$f" ] && cp "$f" Coaching-LoL-Windows.exe; done
           ls -la
-          gh release upload "v$VERSION" Coaching-LoL-Mac.dmg Coaching-LoL-Windows.exe --clobber
-      - name: Publier la release quand Mac et Windows sont prêts
+          [ -e latest.yml ] && [ -e latest-mac.yml ] && [ -e Coaching-LoL-Mac.dmg ] && [ -e Coaching-LoL-Windows.exe ] || { echo "Il manque Mac ou Windows."; exit 1; }
+          for f in *; do
+            name=$(printf '%s' "$f" | tr ' ' '.')
+            enc=$(node -p "encodeURIComponent(process.argv[1])" "$name")
+            curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$enc" -o /dev/null
+            echo "déposé : $name"
+          done
+      - name: Publier la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ID: ${{ needs.release.outputs.id }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          if [ "$(gh release view "v$VERSION" --json isDraft -q .isDraft)" = "true" ]; then
-            gh release edit "v$VERSION" --draft=false --latest
-            echo "Release v$VERSION publiée."
-          else
-            echo "Release v$VERSION déjà publiée."
-          fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -f make_latest=true -q '.tag_name + " publiée : " + .html_url'
+          # autres brouillons de la même version (anciennes tentatives) : supprimés
+          for other in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" -q ".[] | select(.draft and .tag_name == \"v$VERSION\" and .id != $ID) | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$other" && echo "brouillon $other supprimé"
+          done
