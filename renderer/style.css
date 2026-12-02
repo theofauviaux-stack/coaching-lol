@@ -1002,7 +1002,10 @@ i.am-dface, i.am-ico { display: block; background: var(--panel-2); }
 .am-lbar i { display: block; height: 100%; border-radius: 99px; background: var(--amber); transition: width .4s var(--ease); }
 .am-load.ok .am-lbar i { background: var(--accent); }
 .am-load.ok span { color: var(--muted); }
-.am-picks.prov { opacity: .72; }
+.am-pick.prov { opacity: .62; }
+.am-cols h4 { flex-wrap: wrap; row-gap: 1px; }
+.am-cols h4 small { flex-basis: 100%; padding-left: 20px; font-weight: 500; color: var(--faint); font-size: 11px; }
+.am-neutral { font-size: 11.5px; color: var(--faint); margin-top: 8px; }
 
 /* maintenance des fiches mémoire ADC (1.6.39) */
 .maint-page { max-width: 560px; margin: 60px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }

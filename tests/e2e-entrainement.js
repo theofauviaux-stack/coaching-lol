@@ -121,7 +121,7 @@ function launch(phase, dataDir, url, lolUrl) {
   // matchups ADC déjà calculés par l'app du coach (API Riot) : ils partent aux joueurs avec le reste
   const pairs = {};
   const duel = (a, b, aWins, g) => { pairs[a < b ? a + '|' + b : b + '|' + a] = a < b ? [aWins, g] : [g - aWins, g]; };
-  duel('Jinx', 'Twitch', 4900, 10000); // Twitch 51 %
+  duel('Jinx', 'Twitch', 4850, 10000); // Twitch 51,5 %
   duel('Jinx', 'KogMaw', 2020, 4000); // Kog'Maw 49,5 %
   duel('Jinx', 'Xayah', 5200, 10000); // Xayah 48 %
   duel('Jinx', 'Ezreal', 5500, 10000); // Ezreal 45 %
@@ -163,8 +163,8 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(mid.placeholder, 'Chercher un champion…');
   assert.strictEqual(mid.ahri.info, '9 000 parties à ce poste, présent dans 45 % des duels.');
   assert.ok(/Bons picks contre Ahri.*Mauvais picks contre Ahri/.test(mid.ahri.titres), mid.ahri.titres);
-  assert.strictEqual(mid.ahri.bons, '1 Orianna 2 500 parties 54,0 % 2 Taliyah 1 200 parties 53,3 % 3 Sylas 1 500 parties 48,7 %', '6 matchups fiables : 3 et 3, au % réel');
-  assert.strictEqual(mid.ahri.mauvais, '1 Zed 1 000 parties 45,0 % 2 Viktor 2 000 parties 48,0 % 3 Syndra 3 000 parties 48,3 %');
+  assert.strictEqual(mid.ahri.bons, '1 Orianna 2 500 parties 54,0 % 2 Taliyah 1 200 parties 53,3 %');
+  assert.strictEqual(mid.ahri.mauvais, '1 Zed 1 000 parties 45,0 % 2 Viktor 2 000 parties 48,0 % 3 Syndra 3 000 parties 48,3 % 4 Sylas 1 500 parties 48,7 %');
   assert.strictEqual(mid.ahri.charge, 'Définitif · 11 200 duels');
   assert.ok(/20 000 duels au mid analysés/.test(mid.info) && /Fiches complètes : 1 champion sur 8 assez joués à ce poste ; les autres s'afficheront une fois complètes \(la plus avancée : Syndra, 16 %\)\./.test(mid.info), mid.info);
   assert.ok(/Les fiches en jungle s'affichent seulement quand elles sont complètes : 6 matchups à 1 000 parties chacun\. Les duels de ce poste se comptent depuis la version 1\.6\.37 sur l'ordinateur du coach : 0 pour l'instant\./.test(mid.jungle) && /Aucune fiche complète à ce poste/.test(mid.jungle), mid.jungle);
@@ -177,18 +177,20 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.deepStrictEqual([memo.lignes[24].nom, memo.lignes[24].range], ['Nilah', '225']);
   assert.ok(/Clique sur un ADC/.test(memo.vide), memo.vide);
   const pastille = id => memo.lignes.find(l => l.id === id).pastille;
-  assert.deepStrictEqual([pastille('Jinx'), pastille('Ezreal')], ['ok', 'wait']);
+  assert.deepStrictEqual([pastille('Jinx'), pastille('Ezreal'), pastille('Nilah')], ['ok', 'prov', 'wait']);
   const jx = memo.fiches.Jinx;
   assert.deepStrictEqual([jx.nom, jx.range], ['Jinx', '525']);
   assert.ok(/\+200 → 725 Q \(roquettes\)/.test(jx.ext), jx.ext);
   assert.ok(/^Plus de range que \d+ ADC, moins que \d+\.$/.test(jx.rang), jx.rang);
   assert.ok(/Bons picks contre Jinx.*Mauvais picks contre Jinx/.test(jx.titres), jx.titres);
-  assert.strictEqual(jx.bons, "1 Ashe 2 000 parties 52,0 % 2 Twitch 10 000 parties 51,0 % 3 Lucian 1 000 parties 50,0 % 4 Kog'Maw 4 000 parties 49,5 % 5 Xayah 10 000 parties 48,0 %", '5 meilleurs au % réel');
-  assert.strictEqual(jx.mauvais, '1 Samira 4 000 parties 43,0 % 2 Caitlyn 10 000 parties 44,0 % 3 Ezreal 10 000 parties 45,0 % 4 Vayne 2 000 parties 46,5 % 5 Draven 1 000 parties 47,0 %', '5 pires au % réel');
+  assert.strictEqual(jx.bons, '1 Ashe 2 000 parties 52,0 % 2 Twitch 10 000 parties 51,5 %', 'tous ceux au-dessus de 51 %');
+  assert.strictEqual(jx.mauvais, '1 Samira 4 000 parties 43,0 % 2 Caitlyn 10 000 parties 44,0 % 3 Ezreal 10 000 parties 45,0 % 4 Vayne 2 000 parties 46,5 % 5 Draven 1 000 parties 47,0 % 6 Xayah 10 000 parties 48,0 %', 'tous ceux en dessous de 49 %');
+  assert.strictEqual(jx.neutres, '2 picks entre 49 et 51 % (neutres) : pas affichés.', "Kog'Maw 49,5 % et Lucian 50 %");
   assert.strictEqual(jx.charge, 'Définitif · 54 900 duels');
   assert.ok(/1 auto à 1 300 headshot/.test(memo.fiches.Caitlyn.ext), memo.fiches.Caitlyn.ext);
   const ez = memo.fiches.Ezreal;
-  assert.strictEqual(ez.reste, 'En attente : pas encore 100 parties sur deux de ses matchups (le plus joué en a 10 000).');
+  assert.strictEqual(ez.bons, '1 Jinx 10 000 parties 55,0 %', 'provisoire : son seul matchup fiable, au-dessus de 51 %');
+  assert.strictEqual(ez.mauvais, 'Aucun pick en dessous de 49 %.');
   assert.strictEqual(ez.charge, 'Provisoire · chargement 16 % · 10 000 duels');
   assert.ok(/le plus joué en a 900\)/.test(memo.fiches.Nilah.reste), memo.fiches.Nilah.reste);
   assert.ok(/48 900 duels d'ADC analysés sur 123 456 parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\), du 02\/11\/2026 au 01\/12\/2026, mis à jour il y a \d+ min\. Fiches définitives : 1 ADC sur 25 ; les autres sont provisoires et se complètent au fil des parties\./.test(memo.infos.join(' ')), JSON.stringify(memo.infos));

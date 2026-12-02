@@ -142,11 +142,12 @@ const fakeFetch = async url => {
   set('Jinx', 'Xayah', 5200, 10000); // Xayah 48 %
   set('Jinx', 'Nilah', 300, 500); // Nilah 40 %, mais 500 parties : ne compte pas
   const pk = A.picks('Jinx', pairs);
-  // % réel : Kog'Maw (50,7 %) devant Twitch (50,5 %) ; 6 matchups fiables, donc 3 bons et 3 mauvais
-  assert.deepStrictEqual(pk.good.map(p => p.id), ['KogMaw', 'Twitch', 'Xayah']);
-  assert.deepStrictEqual(pk.bad.map(p => p.id), ['Samira', 'Caitlyn', 'Ezreal']);
-  assert.strictEqual(pk.good[0].h, 5067);
-  assert.strictEqual(pk.good[1].games, 10000);
+  // seuils : Kog'Maw (50,7 %) et Twitch (50,5 %) neutres ; mauvais en dessous de 49 %, du pire au moins pire
+  assert.deepStrictEqual(pk.good.map(p => p.id), []);
+  assert.deepStrictEqual(pk.bad.map(p => p.id), ['Samira', 'Caitlyn', 'Ezreal', 'Xayah']);
+  assert.strictEqual(pk.neutral, 2);
+  assert.strictEqual(pk.bad[0].h, 4333);
+  assert.strictEqual(pk.bad[1].games, 10000);
   assert.strictEqual(pk.top, 10000);
   assert.strictEqual(pk.eligible, 6);
   assert.strictEqual(pk.final, true, 'ses 6 matchups les plus joués ont 1 000 parties : définitif');
@@ -160,7 +161,8 @@ const fakeFetch = async url => {
   add('Vayne', 'Nilah', 10, 50); // 50 parties : pas encore pris en compte
   const pv = A.picks('Vayne', tot);
   assert.strictEqual(pv.final, false);
-  assert.deepStrictEqual([pv.good.map(p => p.id), pv.bad.map(p => p.id)], [['Caitlyn'], ['Samira']], 'trois matchups à 100 parties : un pick de chaque côté');
+  assert.deepStrictEqual([pv.good.map(p => p.id), pv.bad.map(p => p.id)], [['Caitlyn'], ['Samira']], 'trois matchups à 100 parties : un pick provisoire de chaque côté');
+  assert.ok(pv.good[0].prov && pv.ready);
   assert.deepStrictEqual(pv.tops, [500, 300, 200, 50]);
   assert.strictEqual(pv.load, 17, '(500 + 300 + 200 + 50) / 6 000');
   assert.strictEqual(pv.duels, 1050);
@@ -169,7 +171,7 @@ const fakeFetch = async url => {
   assert.deepStrictEqual([A.picks('Vayne', tot).final, A.picks('Vayne', tot).load], [false, 29]);
   // du point de vue de Twitch : il gagne 50,5 % contre Jinx
   const tw = A.picks('Twitch', pairs);
-  assert.deepStrictEqual([tw.eligible, tw.good.length, tw.top], [1, 0, 10000], 'un seul matchup à 1 000 parties : pas de liste');
+  assert.deepStrictEqual([tw.eligible, tw.good.length, tw.neutral, tw.top, tw.ready], [1, 0, 1, 10000, true], 'un seul matchup à 1 000 parties, neutre');
   assert.strictEqual(A.picks('Jinx', null), null, 'pas encore de totaux');
   const peu = A.picks('Nilah', pairs);
   assert.deepStrictEqual([peu.good.length, peu.top], [0, 500]);
@@ -220,7 +222,7 @@ const fakeFetch = async url => {
   assert.deepStrictEqual(L.ids, ['Aatrox', 'Jax', 'Gwen'], '1 % de 10 000 = 100 parties minimum');
   assert.strictEqual(L.duels, 10000);
   const pk = A.picks('Aatrox', L.pairs, 3, L.ids);
-  assert.deepStrictEqual(pk.good.map(x => [x.id, x.h]), [['Gwen', 6000]]);
+  assert.deepStrictEqual(pk.good.map(x => [x.id, x.h]), [], 'Gwen : 100 parties, un seul matchup provisoire (pas affiché seul)');
   assert.deepStrictEqual(pk.bad.map(x => [x.id, x.h]), [['Jax', 4000]]);
   assert.deepStrictEqual(A.lane(mu, 'JUNGLE').ids, []);
   assert.strictEqual(A.lane(mu, 'BOTTOM').ids.length, 25);

@@ -28,7 +28,7 @@ assert.strictEqual(A.key('MissFortune'), 'missfortune');
 const pairs = { 'Caitlyn|Jinx': [400, 1000], 'Jinx|Samira': [560, 1000], 'Jinx|Twitch': [480, 1000] };
 const j = A.picks('Jinx', pairs);
 assert.deepStrictEqual(j.good.map(p => [p.id, p.h]), [['Twitch', 5200]], 'Twitch gagne 52 % contre Jinx');
-assert.deepStrictEqual(j.bad.map(p => [p.id, p.h]), [['Caitlyn', 4000]], 'Caitlyn ne gagne que 40 % contre Jinx');
+assert.deepStrictEqual(j.bad.map(p => [p.id, p.h]), [['Caitlyn', 4000], ['Samira', 4400]], 'Caitlyn ne gagne que 40 % contre Jinx, Samira 44 %');
 assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
 
 // range modifiée par un sort (en vert sur la fiche)
@@ -44,23 +44,30 @@ assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
   for (const id of Object.keys(A.EXTRA)) assert.ok(A.byId(id), 'ADC connu : ' + id);
   for (const l of Object.values(A.EXTRA)) for (const x of l) assert.ok(x.t && /\.$/.test(x.d) && (x.add > 0 || x.abs > 0), x.t);
 }
-// 5 meilleurs et 5 pires picks au % de victoire réel (1.6.46)
+// bons picks au-dessus de 51 %, mauvais en dessous de 49 %, au % réel (1.6.47)
 {
   const A = require('../renderer/adcs.js');
-  assert.strictEqual(A.PICKS, 5);
   const pairs = {}; const add = (o, oppWins, g) => { pairs[A.pairKey('Jinx', o)] = 'Jinx' < o ? [g - oppWins, g] : [oppWins, g]; };
-  // 12 adversaires à 1 000 parties ou plus : % de l'adversaire contre Jinx
+  // % de l'adversaire contre Jinx, 2 000 parties chacun
   [['Caitlyn', 540], ['Ezreal', 530], ['Ashe', 580], ['Vayne', 460], ['Xayah', 450], ['Sivir', 470],
     ['Twitch', 510], ['KogMaw', 495], ['Kaisa', 505], ['Lucian', 485], ['Draven', 520], ['Samira', 440]].forEach(([o, w]) => add(o, w * 2, 2000));
   add('Nilah', 70, 100); // 70 % mais 100 parties : pas dans une fiche définitive
   const pk = A.picks('Jinx', pairs);
   assert.strictEqual(pk.final, true);
-  assert.deepStrictEqual(pk.good.map(x => x.id), ['Ashe', 'Caitlyn', 'Ezreal', 'Draven', 'Twitch'], 'les 5 meilleurs, au % réel');
-  assert.deepStrictEqual(pk.bad.map(x => x.id), ['Samira', 'Xayah', 'Vayne', 'Sivir', 'Lucian'], 'les 5 pires, au % réel');
-  for (const x of pk.bad) assert.ok(!pk.good.includes(x), 'jamais dans les deux listes');
-  // moins de 10 matchups fiables : autant de bons que de mauvais, sans doublon
-  const few = {}; [['Caitlyn', 540], ['Ezreal', 530], ['Ashe', 580], ['Vayne', 460], ['Xayah', 450], ['Sivir', 470], ['Twitch', 510]].forEach(([o, w]) => { few[A.pairKey('Jinx', o)] = 'Jinx' < o ? [2000 - w * 2, 2000] : [w * 2, 2000]; });
-  const pf = A.picks('Jinx', few);
-  assert.deepStrictEqual([pf.good.length, pf.bad.length], [3, 3]);
+  assert.deepStrictEqual(pk.good.map(x => x.id), ['Ashe', 'Caitlyn', 'Ezreal', 'Draven'], 'tous ceux au-dessus de 51 % (51,0 % pile : neutre)');
+  assert.deepStrictEqual(pk.bad.map(x => x.id), ['Samira', 'Xayah', 'Vayne', 'Sivir', 'Lucian'], 'tous ceux en dessous de 49 %');
+  assert.strictEqual(pk.neutral, 3, 'Twitch 51 %, Kai\'Sa 50,5 %, Kog\'Maw 49,5 %');
+  assert.ok(pk.good.concat(pk.bad).every(x => !x.prov));
+  // aucun vrai contre : liste vide
+  const even = {}; ['Caitlyn', 'Ezreal', 'Ashe', 'Vayne', 'Xayah', 'Sivir'].forEach(o => { even[A.pairKey('Jinx', o)] = [1000, 2000]; });
+  const pe = A.picks('Jinx', even);
+  assert.deepStrictEqual([pe.final, pe.good.length, pe.bad.length, pe.neutral], [true, 0, 0, 6]);
+  // fiche provisoire : les matchups fiables avec le seuil, puis les meilleurs et pires de 100 à 999 parties (prov)
+  const pr = {}; const ap = (o, oppWins, g) => { pr[A.pairKey('Jinx', o)] = 'Jinx' < o ? [g - oppWins, g] : [oppWins, g]; };
+  ap('Ashe', 1100, 2000); ap('Vayne', 300, 500); ap('Xayah', 260, 400); ap('Sivir', 90, 200);
+  const pp = A.picks('Jinx', pr);
+  assert.strictEqual(pp.final, false);
+  assert.deepStrictEqual(pp.good.map(x => [x.id, !!x.prov]), [['Ashe', false], ['Xayah', true]]);
+  assert.deepStrictEqual(pp.bad.map(x => [x.id, !!x.prov]), [['Sivir', true]]);
 }
 console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');

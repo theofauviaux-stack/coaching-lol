@@ -6,7 +6,8 @@
 //   arrivent dans settings.matchups.pairs : { "A|B": [victoires de A, parties] } (A avant B dans l'ordre alphabétique).
 const AdcMemo = (() => {
   const MIN_GAMES = 1000; // un matchup est fiable à partir de ce nombre de parties
-  const PICKS = 5; // 5 meilleurs et 5 pires picks contre chaque champion
+  const PICKS = 5; // fiche provisoire : 5 meilleurs et 5 pires des matchups de 100 à 999 parties
+  const GOOD_ABOVE = 5100, BAD_BELOW = 4900; // bons picks au-dessus de 51 %, mauvais en dessous de 49 % (centièmes)
   const PROV_MIN = 100; // en attendant : picks provisoires, à partir de 100 parties par matchup
   const FULL = 6; // la fiche d'un ADC est définitive quand ses 6 matchups les plus joués ont MIN_GAMES parties
 
@@ -65,7 +66,8 @@ const AdcMemo = (() => {
   // 5105 (centièmes) → « 51,1 % »
   const pct = h => { const t = Math.round(h / 10); return Math.floor(t / 10) + ',' + (t % 10) + ' %'; };
 
-  // Les n meilleurs et les n pires picks contre l'ADC id, parmi les ADC, d'après les totaux.
+  // Bons et mauvais picks contre le champion id, d'après les totaux (1.6.47) : tous les matchups fiables au-dessus
+  // de 51 % (bons) ou en dessous de 49 % (mauvais), du plus marqué au moins marqué.
   // h : taux de victoire du pick contre lui, en centièmes.
   // - Définitif (final) quand ses FULL matchups les plus joués ont MIN_GAMES parties : seuls ces matchups comptent.
   // - Avant : picks provisoires parmi les matchups d'au moins PROV_MIN parties, qui changent au fil des parties.
@@ -86,13 +88,23 @@ const AdcMemo = (() => {
     const tops = byGames.slice(0, FULL).map(x => x.games);
     const eligible = all.filter(x => x.games >= MIN_GAMES);
     const final = eligible.length >= FULL;
-    const pool = final ? eligible : all.filter(x => x.games >= PROV_MIN);
-    const k = Math.min(n, Math.floor(pool.length / 2)); // jamais le même pick dans les deux listes
-    // classement au % de victoire réel (à égalité, le plus joué d'abord), parmi les matchups assez joués
-    const good = pool.slice().sort((a, b) => b.h - a.h || b.games - a.games).slice(0, k);
+    const desc = (a, b) => b.h - a.h || b.games - a.games, asc = (a, b) => a.h - b.h || b.games - a.games;
+    // matchups fiables (1 000 parties ou plus) : tous ceux au-dessus de 51 % sont bons, tous ceux en dessous de 49 %
+    // mauvais, les autres neutres (pas affichés)
+    const good = eligible.filter(x => x.h > GOOD_ABOVE).sort(desc);
+    const bad = eligible.filter(x => x.h < BAD_BELOW).sort(asc);
+    const neutral = eligible.length - good.length - bad.length;
+    // fiche provisoire : en plus, comme avant, les n meilleurs et n pires des matchups de 100 à 999 parties (prov)
+    const provPool = final ? [] : all.filter(x => x.games >= PROV_MIN && x.games < MIN_GAMES);
+    const k = Math.min(n, Math.floor(provPool.length / 2)); // jamais le même pick dans les deux listes
+    const pg = provPool.slice().sort(desc).slice(0, k);
+    const pb = provPool.filter(x => !pg.includes(x)).sort(asc).slice(0, k);
+    const ready = final || eligible.length > 0 || k > 0;
     return {
-      good,
-      bad: pool.filter(x => !good.includes(x)).sort((a, b) => a.h - b.h || b.games - a.games).slice(0, k), // jamais un bon pick
+      good: good.concat(pg.map(x => Object.assign({ prov: true }, x))),
+      bad: bad.concat(pb.map(x => Object.assign({ prov: true }, x))),
+      neutral,
+      ready,
       final,
       load: Math.floor(tops.reduce((s, g) => s + Math.min(g, MIN_GAMES), 0) / (FULL * MIN_GAMES) * 100),
       tops,
@@ -118,7 +130,7 @@ const AdcMemo = (() => {
     return { pos, ids, pairs: R.pairs || {}, duels: R.games || 0, champs: R.champs || {} };
   }
 
-  const api = { PICKS, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
+  const api = { PICKS, GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();
