@@ -73,6 +73,13 @@ const AdcMemo = (() => {
   // load : chargement en % (ses FULL matchups les plus joués, chacun compté jusqu'à MIN_GAMES parties) ;
   // tops : leurs nombres de parties ; duels : toutes ses parties contre un ADC ; top : son matchup le plus joué.
   // ids : adversaires possibles (par défaut les ADC de la liste ; pour un autre poste, ses champions courants).
+  // Victoires d'avance d'un pick (victoires moins défaites) et ce que le hasard seul peut produire sur ce nombre de
+  // parties (2 √parties, environ 95 %) : « sûr » quand l'avance atteint cette marge.
+  function edge(wins, games) {
+    const net = 2 * wins - games, margin = Math.round(2 * Math.sqrt(games));
+    return { net, margin, sure: games > 0 && Math.abs(net) >= margin };
+  }
+
   function picks(id, pairs, ids) {
     if (!pairs) return null;
     const all = [];
@@ -81,7 +88,7 @@ const AdcMemo = (() => {
       const t = pairs[pairKey(id, oid)];
       if (!t || !(t[1] > 0)) continue;
       const idWins = id < oid ? t[0] : t[1] - t[0];
-      all.push({ id: oid, h: Math.round((t[1] - idWins) / t[1] * 10000), games: t[1] });
+      all.push(Object.assign({ id: oid, h: Math.round((t[1] - idWins) / t[1] * 10000), games: t[1] }, edge(t[1] - idWins, t[1])));
     }
     const byGames = all.slice().sort((a, b) => b.games - a.games);
     const tops = byGames.slice(0, FULL).map(x => x.games);
@@ -127,7 +134,7 @@ const AdcMemo = (() => {
     return { pos, ids, pairs: R.pairs || {}, duels: R.games || 0, champs: R.champs || {} };
   }
 
-  const api = { GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
+  const api = { edge, GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

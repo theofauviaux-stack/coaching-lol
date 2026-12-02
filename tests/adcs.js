@@ -70,4 +70,19 @@ assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
   assert.deepStrictEqual(pp.good.map(x => [x.id, !!x.prov]), [['Xayah', true], ['Vayne', true], ['Ashe', false]], 'une seule liste triée au % réel, provisoires marqués');
   assert.deepStrictEqual(pp.bad.map(x => [x.id, !!x.prov]), [['Sivir', true]]);
 }
+// victoires d'avance et badge « sûr » (1.6.49) : l'avance doit dépasser 2 √parties
+{
+  const A = require('../renderer/adcs.js');
+  const x = (w, g) => { const e = A.edge(w, g); return [e.net, e.margin, e.sure]; };
+  assert.deepStrictEqual(x(510, 1000), [20, 63, false], '51 % sur 1 000 : +20, le hasard fait ± 63');
+  assert.deepStrictEqual(x(2040, 4000), [80, 126, false], '51 % sur 4 000 : +80, ± 126');
+  assert.deepStrictEqual(x(5100, 10000), [200, 200, true], '51 % sur 10 000 : +200, tout juste sûr');
+  assert.deepStrictEqual(x(540, 1000), [80, 63, true], '54 % sur 1 000 : sûr');
+  assert.deepStrictEqual(x(180, 300), [60, 35, true], '60 % sur 300 : sûr');
+  assert.deepStrictEqual(x(460, 1000), [-80, 63, true], '46 % sur 1 000 : mauvais pick sûr');
+  // dans une fiche : chaque pick porte son avance
+  const pk = A.picks('Jinx', { [A.pairKey('Jinx', 'Ashe')]: [540, 1000], [A.pairKey('Jinx', 'Vayne')]: [520, 1000] }, ['Ashe', 'Vayne']);
+  assert.deepStrictEqual(pk.good.map(e => [e.id, e.net, e.sure]), [['Ashe', 80, true]]);
+  assert.deepStrictEqual(pk.bad.map(e => [e.id, e.net, e.sure]), [['Vayne', -40, false]]);
+}
 console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');
