@@ -509,7 +509,7 @@ async function bookingAction({ action, id, start }) {
 // ---------------------------------------------------------------- synchro Riot (silencieuse, ordinateur du coach)
 async function runSync(playerIds) {
   const key = getSecret('apiKey');
-  if (syncing || polling || !key) return;
+  if (syncing || polling || !key || maintenanceOn()) return; // maintenance : l'API Riot sert aux fiches mémoire
   syncing = true;
   const client = new RiotClient(key, { base: RIOT_BASE });
   const players = store.data.players.filter(p => !playerIds || playerIds.includes(p.id));
@@ -548,7 +548,7 @@ async function runSync(playerIds) {
 let polling = false;
 async function pollRanks() {
   const key = getSecret('apiKey');
-  if (!key || syncing || polling || !store.data.players.length) return;
+  if (!key || syncing || polling || !store.data.players.length || maintenanceOn()) return;
   polling = true;
   const client = new RiotClient(key, { delayMs: 300, base: RIOT_BASE });
   const newGames = [];
@@ -587,7 +587,7 @@ const champName = id => { const c = id && store.data.settings.champs && store.da
 
 async function pollLive() {
   const key = getSecret('apiKey');
-  if (!canEdit() || !key || live.checking) return;
+  if (!canEdit() || !key || live.checking || maintenanceOn()) return;
   live.checking = true;
   const client = new RiotClient(key, { delayMs: 250, base: RIOT_BASE });
   const found = new Map();
@@ -823,7 +823,7 @@ async function pushMoments() {
       if (!player) continue;
       const k = g.playerId + '/' + g.matchId;
       let m = readMoments(g.playerId, g.matchId);
-      if (!m && !g.custom && getSecret('apiKey') && player.puuid && computed < 10) {
+      if (!m && !g.custom && getSecret('apiKey') && player.puuid && computed < 10 && !maintenanceOn()) {
         computed++;
         try { m = await computeMoments(player, g.matchId); } catch (e) { /* partie indisponible chez Riot */ }
       }
@@ -2398,6 +2398,46 @@ function matchupsView() {
 }
 // Avancement de la fiche mémoire, écrit toutes les 10 min dans « Analyses pour Claude » (lu par la notification
 // quotidienne sur le téléphone du coach). Pas de clé ni de donnée de joueur : seulement des totaux.
+// ---------------------------------------------------------------- maintenance (1.6.39)
+// Tant que les 25 fiches mémoire ADC ne sont pas définitives, l'ordinateur du coach n'utilise l'API Riot que pour
+// les matchups : pas de synchro des joueurs, ni de rangs, ni d'« En direct ». L'EUW passe à pleine vitesse et la
+// limite par jour est levée. Les joueurs n'ont plus que Entraînement et Cours. Fin automatique quand les 25 fiches
+// sont définitives, au bout de MAINT_DAYS jours au plus, ou quand le coach l'arrête (Paramètres).
+const MAINT_DAYS = 14;
+const maintenanceOn = () => !!(store.data.settings.maintenance && store.data.settings.maintenance.on);
+function adcAllFinal(sm) {
+  const L = AdcMemo.lane(sm, 'BOTTOM');
+  return !!(sm && sm.pairs) && L.ids.every(id => { const pk = AdcMemo.picks(id, L.pairs, 3, L.ids); return pk && pk.final; });
+}
+function applyMaintenanceSpeed() {
+  if (!matchups) return;
+  const on = maintenanceOn();
+  matchups.delays.euw = on ? matchupsMod.DELAYS.kr : matchupsMod.DELAYS.euw;
+  matchups.quota = on ? Infinity : matchupsMod.QUOTA;
+}
+function setMaintenance(on, why) {
+  const s = store.data.settings;
+  const was = maintenanceOn();
+  s.maintenance = on ? { on: true, since: Date.now() } : Object.assign({}, s.maintenance || {}, { on: false, end: Date.now(), why });
+  s.maintenanceStarted = true;
+  store.save();
+  applyMaintenanceSpeed();
+  schedulePush(FAST ? 300 : 3000);
+  if (was && !on) {
+    if (why !== 'coach') try { new Notification({ title: 'Maintenance terminée', body: why === 'fini' ? 'Les 25 fiches mémoire ADC sont définitives. Les synchros des joueurs reprennent.' : 'Maintenance arrêtée après ' + MAINT_DAYS + ' jours. Les synchros des joueurs reprennent.' }).show(); } catch (e) { /* pas de notification */ }
+    if (getSecret('apiKey') && store.data.players.length) setTimeout(() => runSync(), FAST ? 500 : 5000);
+  }
+}
+// au démarrage et à chaque résumé des matchups
+function checkMaintenance(sm) {
+  if (!isCoachMachine()) return;
+  const s = store.data.settings;
+  if (!s.maintenanceStarted && !s.matchupsOff && getSecret('apiKey') && !adcAllFinal(sm || s.matchups)) setMaintenance(true);
+  if (!maintenanceOn()) return;
+  if (adcAllFinal(sm || s.matchups)) setMaintenance(false, 'fini');
+  else if (Date.now() - (s.maintenance.since || 0) > MAINT_DAYS * 86400e3) setMaintenance(false, 'delai');
+}
+
 function memoProgress(sm) {
   const roles = AdcMemo.ROLES.map(([label, pos]) => {
     const L = AdcMemo.lane(sm, pos);
@@ -2434,12 +2474,14 @@ function startMatchups() {
       onSummary: sm => {
         store.data.settings.matchups = sm;
         writeMemoProgress(sm);
+        checkMaintenance(sm);
         store.save();
         if (Date.now() - matchupsPushAt > (FAST ? 2000 : 3600e3)) { matchupsPushAt = Date.now(); schedulePush(FAST ? 300 : 30000); }
         if (session && canEdit()) refreshView();
       }
     });
   }
+  applyMaintenanceSpeed();
   matchups.start();
 }
 function stopMatchups() { if (matchups) matchups.stop(); }
@@ -2755,6 +2797,13 @@ function registerIpc() {
   handle('drill:start', q => drillStart(q || {}));
   handle('drill:stop', () => drillStop());
   handle('drill:undo', () => drillUndo());
+  handle('maintenance:set', on => {
+    requireEdit();
+    if (!isCoachMachine()) throw new Error('La maintenance se règle sur l\'ordinateur du coach.');
+    setMaintenance(!!on, 'coach');
+    if (!on && getSecret('apiKey') && store.data.players.length) setTimeout(() => runSync(), FAST ? 500 : 3000);
+    return { ok: true, message: on ? 'Maintenance relancée : synchros des joueurs arrêtées jusqu\'aux 25 fiches ADC définitives.' : 'Maintenance terminée : les synchros des joueurs reprennent.', data: viewData() };
+  });
   handle('matchups:toggle', on => {
     requireEdit();
     store.data.settings.matchupsOff = !on;
@@ -2931,6 +2980,7 @@ app.whenReady().then(async () => {
       }
       return require(process.env.COACHING_LOL_TEST)({ app, win, store, fs, path });
     }
+    checkMaintenance(); // maintenance des fiches mémoire ADC (avant la première synchro)
     if (getSecret('apiKey') && store.data.players.length) setTimeout(() => runSync(), 3000);
     setTimeout(pollRanks, 20000);
     setInterval(pollRanks, 5 * 60 * 1000);

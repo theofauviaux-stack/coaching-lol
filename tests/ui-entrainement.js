@@ -67,6 +67,16 @@ module.exports = async function ({ app, win, fs, path }) {
       out.memo.recherche.apres = (await tiles()).length;
       await click('#page .am-inline [data-action="memo-sort"][data-v="nom"]');
       out.memo.parNom = (await tiles()).map(r => r.nom);
+      // maintenance vue par un joueur : seulement Entraînement et Cours
+      await js(`state.data.settings.maintenance = { on: true, since: Date.now() }; state.page = 'parties'; render(); 0`);
+      await wait(300);
+      out.maint = { parties: await js(`document.querySelector('#page').innerText.replace(/\\s+/g, ' ').slice(0, 400)`) };
+      await shot('e0-maintenance');
+      await js(`state.page = 'cours'; render(); 0`); await wait(200);
+      out.maint.cours = await js(`!document.querySelector('.maint-page')`);
+      await js(`state.page = 'entrainement'; render(); 0`); await wait(200);
+      out.maint.entrainement = await js(`!document.querySelector('.maint-page')`);
+      await js(`delete state.data.settings.maintenance; state.page = 'accueil'; render(); 0`); await wait(300);
       out.memo.fenetre = await js(`!$('#modal').classList.contains('hidden')`);
       await click('[data-action="go"][data-page="entrainement"]');
       out.cartes = await js(`[...document.querySelectorAll('.dr-card .dr-head b')].map(b => b.textContent.trim())`);

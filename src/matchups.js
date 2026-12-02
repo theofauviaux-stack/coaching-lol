@@ -319,6 +319,7 @@ class Collector {
     while (this.on) {
       try {
         if (this.busy(region)) { await this.sleep(5000); continue; } // synchro des joueurs en cours : on lui laisse la place
+        c.delayMs = this.delays[region]; // vitesse modifiable en cours de route (maintenance : EUW à pleine vitesse)
         const r = await this.step(region, c);
         if (r === 'quota') await this.sleep(60e3);
         else if (r === 'vide') await this.sleep(30e3);
@@ -355,4 +356,4 @@ class Collector {
   }
 }
 
-module.exports = { Collector, REGIONS, REGION_LABEL, WINDOW_DAYS, QUOTA, PER_PLAYER, LANES, PAIR_MIN, botDuel, laneDuels, makeAdcOf, makeChampOf, dayOf, windowDays, bloomIdx, bloomHas, bloomPut };
+module.exports = { Collector, REGIONS, REGION_LABEL, WINDOW_DAYS, QUOTA, DELAYS, PER_PLAYER, LANES, PAIR_MIN, botDuel, laneDuels, makeAdcOf, makeChampOf, dayOf, windowDays, bloomIdx, bloomHas, bloomPut };

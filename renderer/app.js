@@ -238,7 +238,10 @@ function render() {
   renderSidebar();
   renderTopbar();
   const focus = rememberFocus();
-  const html = `<div class="wrap">${PAGES[state.page]()}</div>`;
+  // maintenance des fiches mémoire ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
+  const maint = maintenance();
+  const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
+  const html = `<div class="wrap">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
   const view = [state.page, state.playerId, state.settingsTab].join('|');
   if (!state.shown || state.shown.view !== view || !$('#page .wrap')) {
     $('#page').innerHTML = html; // nouvelle page : on la crée (petite animation d'entrée)
@@ -2038,6 +2041,41 @@ function quotaNote(mu) {
   return ` (limite du jour atteinte : ${Number(mu.quota || 0).toLocaleString('fr-FR')} parties lues ; reprise à ${t.getHours()} h)`;
 }
 
+// ---------------------------------------------------------------- maintenance (fiches mémoire ADC)
+const MAINT_OPEN = ['entrainement', 'cours']; // pages qui n'utilisent pas l'API Riot
+const maintenance = () => { const m = (D().settings || {}).maintenance; return m && m.on ? m : null; };
+function adcProgress() {
+  const mu = (D().settings || {}).matchups;
+  const L = AdcMemo.lane(mu && mu.pairs ? mu : null, 'BOTTOM');
+  const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, 3, L.ids) })).filter(x => x.pk);
+  const done = rows.filter(x => x.pk.final).length;
+  const load = rows.length ? Math.round(rows.reduce((t, x) => t + (x.pk.final ? 100 : x.pk.load), 0) / rows.length) : 0;
+  const late = rows.filter(x => !x.pk.final).sort((a, b) => a.pk.load - b.pk.load).slice(0, 3);
+  return { done, total: AdcMemo.LIST.length, load, late, duels: mu ? mu.games : 0 };
+}
+function maintGauge() {
+  const p = adcProgress();
+  const name = id => { const ci = champInfo(id); return ci ? ci[1] : (AdcMemo.byId(id) || { name: id }).name; };
+  return `<div class="maint-gauge"><div class="am-lbar"><i style="width:${p.load}%"></i></div><span><b>${p.done} / ${p.total}</b> fiches ADC définitives · chargement ${p.load} %</span></div>
+    ${p.late.length ? `<div class="muted small">Les plus en retard : ${p.late.map(x => `${esc(name(x.id))} (${x.pk.load} %)`).join(', ')}.</div>` : ''}`;
+}
+function pageMaintenance() {
+  const m = maintenance();
+  return `<div class="maint-page">
+    <div class="maint-ico">${icon('clock', 30)}</div>
+    <h1>Maintenance en cours</h1>
+    <p>Le coach termine le chargement des fiches mémoire ADC : en attendant, l'app ne récupère plus tes parties. <b>Entraînement</b> et <b>Cours</b> restent ouverts.</p>
+    ${maintGauge()}
+    <div class="actions" style="justify-content:center"><button class="btn primary" data-action="go" data-page="entrainement">${icon('play', 15)} Entraînement</button><button class="btn" data-action="go" data-page="cours">${icon('book', 15)} Cours</button></div>
+    <div class="muted small">Depuis le ${esc(new Date(m.since).toLocaleDateString('fr-FR'))}. Ça se termine tout seul quand les 25 fiches sont définitives (${MAINT_MAX_DAYS} jours au plus).</div>
+  </div>`;
+}
+const MAINT_MAX_DAYS = 14;
+function maintBanner() {
+  const p = adcProgress();
+  return `<div class="maint-banner">${icon('clock', 16)}<span><b>Maintenance</b> · synchros des joueurs, rangs et « En direct » arrêtés pour finir les fiches mémoire ADC : <b>${p.done} / ${p.total}</b> définitives, chargement ${p.load} %. Les joueurs n'ont que Entraînement et Cours.</span><button class="btn" data-action="maint-set" data-on="0">Terminer la maintenance</button></div>`;
+}
+
 function matchupsSection() {
   const v = D().matchupsView;
   if (!v) return '';
@@ -2047,12 +2085,13 @@ function matchupsSection() {
   const errs = st ? st.regions.filter(r => r.error) : [];
   const line = !v.key ? '<span class="dot err"></span>Il faut une clé API Riot (ci-dessus) pour calculer les matchups.'
     : v.off ? '<span class="dot"></span>En pause : la fiche mémoire garde les derniers matchups calculés.'
-      : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues sur ${nb(st.quota)}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.matches)} parties (${nb(mu.games)} duels d'ADC${['TOP', 'JUNGLE', 'MIDDLE', 'UTILITY'].map(k => mu.roles && mu.roles[k] ? `, ${nb(mu.roles[k].games)} ${{ TOP: 'au top', JUNGLE: 'en jungle', MIDDLE: 'au mid', UTILITY: 'de supports' }[k]}` : '').join('')}), mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}` : ''}.`;
+      : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues${st.quota && isFinite(st.quota) ? ' sur ' + nb(st.quota) : ' (pas de limite pendant la maintenance)'}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.matches)} parties (${nb(mu.games)} duels d'ADC${['TOP', 'JUNGLE', 'MIDDLE', 'UTILITY'].map(k => mu.roles && mu.roles[k] ? `, ${nb(mu.roles[k].games)} ${{ TOP: 'au top', JUNGLE: 'en jungle', MIDDLE: 'au mid', UTILITY: 'de supports' }[k]}` : '').join('')}), mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}` : ''}.`;
   return `<div class="section"><h3>${icon('book', 17)} Matchups (fiche mémoire)</h3>
-    <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel de poste (top, jungle, mid, ADC bot, support). Les joueurs reçoivent le résultat par le serveur. L'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
+    <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel de poste (top, jungle, mid, ADC bot, support). Les joueurs reçoivent le résultat par le serveur. Hors maintenance, l'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
     <div class="status-line" style="margin-top:10px">${line}</div>
+    ${maintenance() ? `<div class="maint-box">${maintGauge()}<div class="muted small">Maintenance en cours : synchros des joueurs, rangs et « En direct » arrêtés, EUW à pleine vitesse et pas de limite par jour, jusqu'aux 25 fiches ADC définitives (${MAINT_MAX_DAYS} jours au plus).</div></div>` : ''}
     ${errs.length && !v.off ? `<div class="muted small" style="margin-top:6px">${errs.map(r => esc(r.label + ' : ' + r.error)).join('<br>')}</div>` : ''}
-    <div class="actions" style="justify-content:flex-start">${v.off ? `<button class="btn" data-action="matchups-toggle" data-on="1">${icon('play', 15)} Reprendre</button>` : `<button class="btn" data-action="matchups-toggle" data-on="0">Mettre en pause</button>`}</div></div>`;
+    <div class="actions" style="justify-content:flex-start">${v.off ? `<button class="btn" data-action="matchups-toggle" data-on="1">${icon('play', 15)} Reprendre</button>` : `<button class="btn" data-action="matchups-toggle" data-on="0">Mettre en pause</button>`}${maintenance() ? `<button class="btn" data-action="maint-set" data-on="0">Terminer la maintenance</button>` : v.key && !v.off && adcProgress().done < AdcMemo.LIST.length ? `<button class="btn" data-action="maint-set" data-on="1">Relancer la maintenance</button>` : ''}</div></div>`;
 }
 
 function settingsGeneral() {
@@ -2351,6 +2390,7 @@ document.addEventListener('click', async e => {
     case 'upd-open': state.updMsg = ''; openModal(updModal()); $('#modal-box').style.width = 'min(560px, 94vw)'; pollUpd(); break;
     case 'adc-memo': openMemo(); break;
     case 'matchups-toggle': apply(await window.api.toggleMatchups(el.dataset.on === '1')); break;
+    case 'maint-set': apply(await window.api.setMaintenance(el.dataset.on === '1')); break;
     case 'drill-undo': apply(await window.api.undoDrillHit()); break;
     case 'memo-sort': state.memoSort = el.dataset.v; memoAgain(); break;
     case 'memo-role': state.memoRole = el.dataset.v; state.memoRef = null; if (state.memoSort !== 'nom') state.memoSort = null; memoAgain(); break;

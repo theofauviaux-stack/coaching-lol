@@ -101,11 +101,17 @@ function launch(dataDir, cloudUrl, riotUrl) {
   assert.ok(cg > 10 && cw / cg > 0.25 && cw / cg < 0.55, 'Caitlyn (équipe 200) gagne environ 2 fois sur 5 : ' + cw + '/' + cg);
 
   // Paramètres : état, pause, reprise
-  assert.ok(/Matchups \(fiche mémoire\)/.test(r.parametres) && /En cours · aujourd'hui \d+ parties lues sur 60 000/.test(r.parametres), r.parametres);
+  assert.ok(/Matchups \(fiche mémoire\)/.test(r.parametres) && /En cours · aujourd'hui \d+ parties lues \(pas de limite pendant la maintenance\)/.test(r.parametres) && /0 \/ 25 fiches ADC définitives/.test(r.parametres), r.parametres);
   assert.ok(/30 derniers jours : [\d  ]+ parties \([\d  ]+ duels d'ADC[^)]*\), mis à jour/.test(r.parametres), r.parametres);
   assert.ok(/En pause : la fiche mémoire garde les derniers matchups calculés/.test(r.pause) && /Reprendre/.test(r.pause), r.pause);
   assert.strictEqual(r.arreteeVraiment, true, 'la pause arrête vraiment la collecte');
   assert.ok(/En cours/.test(r.reprise) && /Mettre en pause/.test(r.reprise), r.reprise);
+  // maintenance : lancée seule (fiches ADC pas finies), bandeau chez le coach, terminée par le bouton
+  assert.ok(r.maint.avant && r.maint.avant.on && r.maint.avant.since > 0, JSON.stringify(r.maint.avant));
+  assert.ok(/Maintenance · synchros des joueurs, rangs et « En direct » arrêtés/.test(r.maint.bandeau) && /Terminer la maintenance/.test(r.maint.bandeau), r.maint.bandeau);
+  assert.ok(/parties lues sur 60 000/.test(r.maint.apres) && /Relancer la maintenance/.test(r.maint.apres) && !/Maintenance en cours/.test(r.maint.apres), r.maint.apres);
+  assert.strictEqual(r.maint.bandeauApres, false);
+  assert.strictEqual(r.maint.vitesse, 60000, 'limite par jour remise');
 
   // fiche mémoire : bandeau avec les chiffres, Jinx pas encore à 1 000 parties
   assert.ok(/duels d'ADC analysés sur \d+ parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\)/.test(r.fiche.join(' ')), JSON.stringify(r.fiche));

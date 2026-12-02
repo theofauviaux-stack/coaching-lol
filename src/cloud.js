@@ -171,7 +171,7 @@ function buildSnapshot(data, coachCode) {
   const s = data.settings || {};
   return {
     coachCode: coachCode || '',
-    settings: { objectives: s.objectives || {}, cards: s.cards || [], axes: s.axes || [], matchups: s.matchups || null },
+    settings: { objectives: s.objectives || {}, cards: s.cards || [], axes: s.axes || [], matchups: s.matchups || null, maintenance: s.maintenance || null },
     players: (data.players || []).map(p => {
       const { puuid, status, statusText, smurfs, ...rest } = p; // eslint-disable-line no-unused-vars
       return rest;

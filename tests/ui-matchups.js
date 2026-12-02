@@ -31,6 +31,15 @@ module.exports = async function ({ app, win, fs, path }) {
     await js(`document.querySelector('[data-action="matchups-toggle"]').click(); 0`);
     await until(`state.data.matchupsView && !state.data.matchupsView.off`);
     out.reprise = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
+    // maintenance (fiches ADC pas finies) : bandeau chez le coach, puis on la termine
+    out.maint = { avant: await js(`state.data.settings.maintenance`), bandeau: await js(`(document.querySelector('.maint-banner') || {}).innerText || ''`) };
+    await shot('m1b-maintenance');
+    await js(`document.querySelector('#page .section [data-action="maint-set"][data-on="0"]').click(); 0`);
+    await until(`state.data.settings.maintenance && !state.data.settings.maintenance.on`);
+    await wait(400);
+    out.maint.apres = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
+    out.maint.bandeauApres = await js(`!!document.querySelector('.maint-banner')`);
+    out.maint.vitesse = await js(`(async () => (await window.api.toggleMatchups(true)).data.matchupsView.status.quota)()`);
     // fiche mémoire sur l'accueil
     await js(`state.page = 'accueil'; render(); 0`);
     await until(`!!document.querySelector('#page [data-action="adc-memo"]')`);
