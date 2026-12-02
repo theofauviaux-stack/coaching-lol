@@ -707,7 +707,11 @@ function adcMemoBody() {
   }).join('');
 
   // fiche de l'ADC choisi
-  const pick = (p, good) => `<button class="am-pick" ${list.some(x => x.a.id === p.id) ? `data-action="memo-ref" data-id="${esc(p.id)}"` : 'disabled'} data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(ref) + ' (' + nb(p.games) + ' parties). Avec ce nombre de parties, on est presque sûr qu\'il gagne ' + (good ? 'au moins ' + AdcMemo.pct(p.lo) : 'au plus ' + AdcMemo.pct(p.hi)) + ' : c\'est ce % qui sert au classement.' + (list.some(x => x.a.id === p.id) ? ' Clic : ouvrir sa fiche.' : ''))}">${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span><b>${esc(nameOf(p.id))}</b><small>${nb(p.games)} parties</small></span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em></button>`;
+  // classement lisible : rang, % sûr (celui qui classe, en gros), puis le % réel et les parties
+  const pick = (p, good, i) => {
+    const sure = good ? p.lo : p.hi;
+    return `<button class="am-pick" ${list.some(x => x.a.id === p.id) ? `data-action="memo-ref" data-id="${esc(p.id)}"` : 'disabled'} data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(ref) + ' (' + nb(p.games) + ' parties). Vu ce nombre de parties, on est presque sûr (à 95 %) qu\'il gagne ' + (good ? 'au moins ' : 'au plus ') + AdcMemo.pct(sure) + ' : c\'est ce % qui classe les picks.' + (list.some(x => x.a.id === p.id) ? ' Clic : ouvrir sa fiche.' : ''))}"><i class="am-rk">${i + 1}</i>${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span><b>${esc(nameOf(p.id))}</b><small>${nb(p.games)} parties</small></span><em class="${good ? 'ok' : 'red'}"><small>${good ? 'au moins' : 'au plus'}</small>${AdcMemo.pct(sure)}<small>réel ${AdcMemo.pct(p.h)}</small></em></button>`;
+  };
   let detail = `<div class="am-detail am-empty">${icon('search', 22)}<b>Clique sur un ${who}</b><span>${adc ? "Sa range (et ce qui la change) et ses bons et mauvais picks s'affichent ici ; les écarts de range apparaissent sur les autres icônes." : "Ses bons et mauvais picks (adversaires directs au même poste) s'affichent ici."}</span></div>`;
   if (ref) {
     const it = list.find(x => x.a.id === ref);
@@ -723,8 +727,8 @@ function adcMemoBody() {
     const rank = r ? `<div class="am-rank">Plus de range que <b>${less}</b> ADC, moins que <b>${more}</b>.</div>` : '';
     const prov = pk && !pk.final ? ' prov' : '';
     const picks = !mu ? `<div class="am-none">Matchups en cours de calcul.</div>`
-      : pk.good.length ? `<div class="am-cols"><div><h4 class="ok">${icon('up', 14)} Bons picks contre ${esc(n)}</h4><div class="am-picks${prov}">${pk.good.map(p => pick(p, true)).join('')}</div></div>
-          <div><h4 class="red">${icon('down', 14)} Mauvais picks contre ${esc(n)}</h4><div class="am-picks${prov}">${pk.bad.map(p => pick(p, false)).join('')}</div></div></div>`
+      : pk.good.length ? `<div class="am-rule">Classés par le % dont on est sûr vu le nombre de parties : un % sur peu de parties compte moins.</div><div class="am-cols"><div><h4 class="ok">${icon('up', 14)} Bons picks contre ${esc(n)}</h4><div class="am-picks${prov}">${pk.good.map((p, i) => pick(p, true, i)).join('')}</div></div>
+          <div><h4 class="red">${icon('down', 14)} Mauvais picks contre ${esc(n)}</h4><div class="am-picks${prov}">${pk.bad.map((p, i) => pick(p, false, i)).join('')}</div></div></div>`
       : `<div class="am-none">${!pk.top ? 'En attente : aucun duel contre un autre ADC pour l\'instant.' : `En attente : pas encore ${nb(AdcMemo.PROV_MIN)} parties sur deux de ses matchups (le plus joué en a ${nb(pk.top)}).`}</div>`;
     const tip = pk && (pk.final ? `Définitif : ses ${AdcMemo.FULL} matchups les plus joués ont chacun au moins ${nb(AdcMemo.MIN_GAMES)} parties.`
       : `La fiche de ${n} devient définitive quand ses ${AdcMemo.FULL} matchups les plus joués ont chacun ${nb(AdcMemo.MIN_GAMES)} parties. Pour l'instant : ${pk.tops.length ? pk.tops.map(nb).join(', ') : 'aucun'}.`);

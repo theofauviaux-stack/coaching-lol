@@ -983,13 +983,16 @@ a.an-time { color: var(--accent); font-weight: 700; cursor: pointer; text-decora
 .am-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 560px) { .am-cols { grid-template-columns: 1fr; } }
 .am-cols h4 { margin: 0 0 7px; font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
-.am-pick { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 9px; font: inherit; font-size: 13.5px; white-space: nowrap; color: var(--text); background: var(--panel-2); border: 1px solid transparent; border-radius: 9px; padding: 6px 10px; cursor: pointer; text-align: left; width: 100%; }
+.am-pick { display: grid; grid-template-columns: 14px 26px minmax(0, 1fr) auto; align-items: center; gap: 9px; font: inherit; font-size: 13.5px; white-space: nowrap; color: var(--text); background: var(--panel-2); border: 1px solid transparent; border-radius: 9px; padding: 6px 10px; cursor: pointer; text-align: left; width: 100%; }
 .am-pick:not([disabled]):hover { border-color: var(--line-2); }
 .am-pick[disabled] { cursor: default; opacity: 1; }
 .am-pick small { display: block; color: var(--faint); font-size: 11px; }
 .am-pick > span b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .am-pick > span { overflow: hidden; text-overflow: ellipsis; }
-.am-pick em { font-style: normal; font-size: 14px; font-weight: 800; }
+.am-pick em { font-style: normal; font-size: 15px; font-weight: 800; text-align: right; line-height: 1.1; }
+.am-pick em small { display: block; font-size: 10px; font-weight: 600; color: var(--faint); }
+.am-rk { font-style: normal; font-size: 11px; font-weight: 700; color: var(--faint); text-align: center; }
+.am-rule { font-size: 11.5px; color: var(--faint); margin: -2px 0 2px; }
 .am-ico { width: 26px; height: 26px; border-radius: 99px; }
 .am-none { grid-column: 1 / -1; color: var(--faint); font-size: 12.5px; }
 .am-link { border: 0; background: none; padding: 0; color: var(--muted); font: inherit; cursor: pointer; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px; }
