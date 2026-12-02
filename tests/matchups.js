@@ -225,5 +225,29 @@ const fakeFetch = async url => {
   assert.strictEqual(A.lane(mu, 'BOTTOM').ids.length, 25);
   assert.deepStrictEqual([A.posOf('Mid'), A.posOf('Support'), A.posOf('?')], ['MIDDLE', 'UTILITY', 'BOTTOM']);
 }
-  console.log('✅ Matchups par l\'API Riot (duels bot et autres postes, Diamant+, parties vues une fois, 30 jours, quota, picks) : OK');
+  // ------------------------------------------------------------------ ciblage des ADC rares (1.6.40)
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mu-cible-'));
+  let r = 0.1;
+  const col = new M.Collector({ dir, client: () => null, adcOf, now: () => NOW, rnd: () => r });
+  const g = created => game(created, [part(222, 100, true, 'BOTTOM', { puuid: 'P-jinx' }), part(51, 200, false, 'BOTTOM', { puuid: 'P-cait' })]);
+  col.add('T_1', g(NOW - 3600e3), 'euw');
+  assert.deepStrictEqual(col.prio, {}, 'sans cible : personne en priorité');
+  col.setTargets(['Caitlyn']);
+  col.add('T_2', g(NOW - 3600e3), 'euw');
+  col.add('T_3', g(NOW - 3600e3), 'euw');
+  assert.deepStrictEqual(col.prio.euw, ['P-cait'], 'le joueur de l\'ADC ciblé, une seule fois');
+  (async () => {
+    col.queues.euw = [{ puuid: 'P-hasard' }]; col.state.euw = { refilled: NOW };
+    r = 0.9; // au-dessus de la part ciblée : joueur au hasard
+    assert.strictEqual(await col.nextPlayer('euw', {}), 'P-hasard');
+    r = 0.1;
+    assert.strictEqual(await col.nextPlayer('euw', {}), 'P-cait');
+    assert.strictEqual(col.status().targeted, 1);
+    assert.deepStrictEqual(col.status().targets, ['Caitlyn']);
+    col.setTargets([]);
+    assert.deepStrictEqual(col.prio, {}, 'plus de cible : file vidée');
+  })().catch(e => { console.error(e); process.exit(1); });
+}
+console.log('✅ Matchups par l\'API Riot (duels bot et autres postes, Diamant+, parties vues une fois, 30 jours, quota, picks) : OK');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -2438,6 +2438,17 @@ function checkMaintenance(sm) {
   else if (Date.now() - (s.maintenance.since || 0) > MAINT_DAYS * 86400e3) setMaintenance(false, 'delai');
 }
 
+// ADC rares (moins de RARE_SHARE des duels bot) : ciblés seulement quand tous les autres ADC sont définitifs.
+const RARE_SHARE = 0.03;
+function rareTargets(sm) {
+  if (!sm || !sm.pairs || !sm.games) return [];
+  const L = AdcMemo.lane(sm, 'BOTTOM');
+  const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, 3, L.ids) }));
+  const rare = x => !x.pk || x.pk.duels / sm.games < RARE_SHARE;
+  if (rows.some(x => !rare(x) && !x.pk.final)) return []; // les ADC joués d'abord
+  return rows.filter(x => rare(x) && !(x.pk && x.pk.final)).map(x => x.id);
+}
+
 function memoProgress(sm) {
   const roles = AdcMemo.ROLES.map(([label, pos]) => {
     const L = AdcMemo.lane(sm, pos);
@@ -2475,6 +2486,7 @@ function startMatchups() {
         store.data.settings.matchups = sm;
         writeMemoProgress(sm);
         checkMaintenance(sm);
+        if (matchups) matchups.setTargets(rareTargets(sm));
         store.save();
         if (Date.now() - matchupsPushAt > (FAST ? 2000 : 3600e3)) { matchupsPushAt = Date.now(); schedulePush(FAST ? 300 : 30000); }
         if (session && canEdit()) refreshView();

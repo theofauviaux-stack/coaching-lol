@@ -22,6 +22,8 @@ const DAY_MS = 86400000;
 const PER_PLAYER = 20;
 const QUOTA = 60000; // parties lues par jour (jour UTC), toutes régions
 const DELAYS = { euw: 2600, kr: 1300, na: 1300 };
+const TARGET_SHARE = 0.5; // ADC rares : la moitié des joueurs lus viennent du ciblage
+const PRIO_MAX = 500; // joueurs en attente par région
 const PAIR_MIN = 20; // hors bot : matchups gardés dans le résumé à partir de 20 parties
 const DIAMOND_PAGES = 5; // pages tirées au hasard par division Diamant (environ 205 joueurs par page)
 
@@ -107,6 +109,13 @@ class Collector {
     this.client = opts.client;
     this.adcOf = opts.adcOf;
     this.champOf = opts.champOf || null; // sans lui, seulement le bot (anciens tests)
+    // Ciblage des ADC rares (fin de chargement) : les joueurs vus sur un ADC ciblé passent en priorité,
+    // pour TARGET_SHARE des joueurs lus ; le reste reste au hasard parmi les Diamant+.
+    this.targets = new Set();
+    this.prio = {}; // région → [puuid]
+    this.prioSeen = new Set();
+    this.targetShare = opts.targetShare !== undefined ? opts.targetShare : TARGET_SHARE;
+    this.targeted = {}; // région → joueurs ciblés lus
     this.now = opts.now || Date.now;
     this.sleep = opts.sleep || (ms => new Promise(r => setTimeout(r, ms)));
     this.rnd = opts.rnd || Math.random;
@@ -189,6 +198,14 @@ class Collector {
     const x = this.data.days[day] || (this.data.days[day] = { n: 0, c: 0, p: {} });
     x.n++;
     this.data.regions[region] = (this.data.regions[region] || 0) + 1;
+    if (this.targets.size && Array.isArray(m.info.participants)) {
+      for (const p of m.info.participants) {
+        if (p.teamPosition !== 'BOTTOM' || !p.puuid || this.prioSeen.has(p.puuid) || !this.targets.has(this.adcOf(p))) continue;
+        this.prioSeen.add(p.puuid);
+        const q = this.prio[region] || (this.prio[region] = []);
+        if (q.length < PRIO_MAX) q.push(p.puuid);
+      }
+    }
     if (this.champOf) {
       for (const d of laneDuels(m, this.champOf)) {
         const r = (x.r = x.r || {})[d.role] || (x.r[d.role] = { c: 0, p: {} });
@@ -244,8 +261,15 @@ class Collector {
     const s = this.summary();
     return {
       on: this.on, today: this.countToday(), quota: this.quota, matches: s.matches, games: s.games, at: this.lastSummaryAt || null,
+      targets: [...this.targets], targeted: Object.values(this.targeted).reduce((a, b) => a + b, 0), waiting: Object.values(this.prio).reduce((a, q) => a + q.length, 0),
       regions: this.regions.map(r => ({ id: r, label: REGION_LABEL[r] || r, error: (this.state[r] || {}).error || '', players: (this.queues[r] || []).length }))
     };
+  }
+
+  // ADC ciblés (ids) ; vide = plus de ciblage
+  setTargets(ids) {
+    this.targets = new Set(ids || []);
+    if (!this.targets.size) { this.prio = {}; }
   }
 
   // ------------------------------------------------------------ joueurs Diamant+
@@ -277,6 +301,11 @@ class Collector {
 
   async nextPlayer(region, c) {
     const st = this.state[region];
+    const q = this.prio[region];
+    if (q && q.length && this.targets.size && this.rnd() < this.targetShare) {
+      this.targeted[region] = (this.targeted[region] || 0) + 1;
+      return q.shift();
+    }
     if (!(this.queues[region] || []).length || this.now() - (st.refilled || 0) > 12 * 3600e3) await this.refill(region, c);
     const e = (this.queues[region] || []).pop();
     if (!e) return null;
@@ -356,4 +385,4 @@ class Collector {
   }
 }
 
-module.exports = { Collector, REGIONS, REGION_LABEL, WINDOW_DAYS, QUOTA, DELAYS, PER_PLAYER, LANES, PAIR_MIN, botDuel, laneDuels, makeAdcOf, makeChampOf, dayOf, windowDays, bloomIdx, bloomHas, bloomPut };
+module.exports = { Collector, REGIONS, REGION_LABEL, WINDOW_DAYS, QUOTA, DELAYS, TARGET_SHARE, PER_PLAYER, LANES, PAIR_MIN, botDuel, laneDuels, makeAdcOf, makeChampOf, dayOf, windowDays, bloomIdx, bloomHas, bloomPut };
