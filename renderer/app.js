@@ -648,7 +648,7 @@ function accueilJoueur() {
 }
 
 // ======================================================================== FICHE MÉMOIRE ADC
-const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Fiche mémoire</b><span>Pour chaque poste, les 3 meilleurs et les 3 pires picks contre chaque champion ; la range d'auto des ADC.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
+const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Fiche mémoire</b><span>Pour chaque poste, les 5 meilleurs et les 5 pires picks contre chaque champion ; la range d'auto des ADC.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
 
 // Fiche ouverte en fenêtre (coach) ou affichée sur l'accueil du joueur
 const memoAgain = () => { if (memoIsOpen()) openMemo(); else render(); };
@@ -683,7 +683,7 @@ function adcMemoBody() {
   const refR = ref ? rangeOf(ref) : null;
   const q = plain(state.memoQ);
   const champG = id => (L.champs && L.champs[id]) || 0;
-  const all = L.ids.map(id => ({ a: AdcMemo.byId(id) || { id, note: '' }, r: rangeOf(id), n: nameOf(id), g: champG(id), pk: AdcMemo.picks(id, L.pairs, 3, L.ids) }))
+  const all = L.ids.map(id => ({ a: AdcMemo.byId(id) || { id, note: '' }, r: rangeOf(id), n: nameOf(id), g: champG(id), pk: AdcMemo.picks(id, L.pairs, AdcMemo.PICKS, L.ids) }))
     .sort((x, y) => (sort === 'range' ? (y.r || 0) - (x.r || 0) : sort === 'jeu' ? y.g - x.g : 0) || x.n.localeCompare(y.n, 'fr'));
   // hors ADC : seulement les fiches complètes (définitives), pas de picks provisoires
   const list = adc ? all : all.filter(x => x.pk && x.pk.final);
@@ -707,11 +707,8 @@ function adcMemoBody() {
   }).join('');
 
   // fiche de l'ADC choisi
-  // classement lisible : rang, % sûr (celui qui classe, en gros), puis le % réel et les parties
-  const pick = (p, good, i) => {
-    const sure = good ? p.lo : p.hi;
-    return `<button class="am-pick" ${list.some(x => x.a.id === p.id) ? `data-action="memo-ref" data-id="${esc(p.id)}"` : 'disabled'} data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(ref) + ' (' + nb(p.games) + ' parties). Vu ce nombre de parties, on est presque sûr (à 95 %) qu\'il gagne ' + (good ? 'au moins ' : 'au plus ') + AdcMemo.pct(sure) + ' : c\'est ce % qui classe les picks.' + (list.some(x => x.a.id === p.id) ? ' Clic : ouvrir sa fiche.' : ''))}"><i class="am-rk">${i + 1}</i>${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span><b>${esc(nameOf(p.id))}</b><small>${nb(p.games)} parties</small></span><em class="${good ? 'ok' : 'red'}"><small>${good ? 'au moins' : 'au plus'}</small>${AdcMemo.pct(sure)}<small>réel ${AdcMemo.pct(p.h)}</small></em></button>`;
-  };
+  // rang, icône, nom, parties, % de victoire réel du pick contre le champion choisi
+  const pick = (p, good, i) => `<button class="am-pick" ${list.some(x => x.a.id === p.id) ? `data-action="memo-ref" data-id="${esc(p.id)}"` : 'disabled'} data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(ref) + ' (' + nb(p.games) + ' parties).' + (list.some(x => x.a.id === p.id) ? ' Clic : ouvrir sa fiche.' : ''))}"><i class="am-rk">${i + 1}</i>${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}<span><b>${esc(nameOf(p.id))}</b><small>${nb(p.games)} parties</small></span><em class="${good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em></button>`;
   let detail = `<div class="am-detail am-empty">${icon('search', 22)}<b>Clique sur un ${who}</b><span>${adc ? "Sa range (et ce qui la change) et ses bons et mauvais picks s'affichent ici ; les écarts de range apparaissent sur les autres icônes." : "Ses bons et mauvais picks (adversaires directs au même poste) s'affichent ici."}</span></div>`;
   if (ref) {
     const it = list.find(x => x.a.id === ref);
@@ -727,7 +724,7 @@ function adcMemoBody() {
     const rank = r ? `<div class="am-rank">Plus de range que <b>${less}</b> ADC, moins que <b>${more}</b>.</div>` : '';
     const prov = pk && !pk.final ? ' prov' : '';
     const picks = !mu ? `<div class="am-none">Matchups en cours de calcul.</div>`
-      : pk.good.length ? `<div class="am-rule">Classés par le % dont on est sûr vu le nombre de parties : un % sur peu de parties compte moins.</div><div class="am-cols"><div><h4 class="ok">${icon('up', 14)} Bons picks contre ${esc(n)}</h4><div class="am-picks${prov}">${pk.good.map((p, i) => pick(p, true, i)).join('')}</div></div>
+      : pk.good.length ? `<div class="am-cols"><div><h4 class="ok">${icon('up', 14)} Bons picks contre ${esc(n)}</h4><div class="am-picks${prov}">${pk.good.map((p, i) => pick(p, true, i)).join('')}</div></div>
           <div><h4 class="red">${icon('down', 14)} Mauvais picks contre ${esc(n)}</h4><div class="am-picks${prov}">${pk.bad.map((p, i) => pick(p, false, i)).join('')}</div></div></div>`
       : `<div class="am-none">${!pk.top ? 'En attente : aucun duel contre un autre ADC pour l\'instant.' : `En attente : pas encore ${nb(AdcMemo.PROV_MIN)} parties sur deux de ses matchups (le plus joué en a ${nb(pk.top)}).`}</div>`;
     const tip = pk && (pk.final ? `Définitif : ses ${AdcMemo.FULL} matchups les plus joués ont chacun au moins ${nb(AdcMemo.MIN_GAMES)} parties.`
@@ -755,7 +752,7 @@ function adcMemoBody() {
       <div class="am-grid">${tiles || `<div class="am-none">${q ? `Aucun ${who} ne correspond à « ${esc(state.memoQ)} ».` : 'Aucune fiche complète à ce poste pour l\'instant.'}</div>`}</div>
       ${detail}
     </div>
-    <div class="am-foot">${adc ? `Pastille sur l'icône : <span class="am-dot ok"></span> matchups définitifs, <span class="am-dot prov"></span> provisoires, <span class="am-dot wait"></span> en attente. ` : ''}${adc ? `Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. En vert, la range des autos boostées par un sort pendant plusieurs autos (au rang max du sort ; survol pour le détail). Les sorts qui ne boostent qu'une seule auto (headshot de Caitlyn, cible marquée d'Aphelios) sont signalés à part, en pointillé, sans compter dans la barre. ` : `Champions affichés : au moins ${nb(AdcMemo.CHAMP_MIN)} parties à ce poste et présents dans au moins ${Math.round(AdcMemo.CHAMP_SHARE * 100)} % des duels. `}Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel ${adc ? "d'ADC bot" : 'entre les deux joueurs du même poste'}. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties.${adc ? '' : ` Hors ADC, une fiche ne s'affiche qu'une fois complète : ses ${AdcMemo.FULL} matchups les plus joués à ${nb(AdcMemo.MIN_GAMES)} parties chacun.`} ${adc ? `En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun.` : ''} Le % est le taux de victoire du pick contre le ${who} choisi. Le classement équilibre % et nombre de parties : chaque pick est classé par le % dont on est presque sûr (à 95 %) vu son nombre de parties, au moins ce % pour les bons picks, au plus ce % pour les mauvais (survol d'un pick pour le voir).</div>`;
+    <div class="am-foot">${adc ? `Pastille sur l'icône : <span class="am-dot ok"></span> matchups définitifs, <span class="am-dot prov"></span> provisoires, <span class="am-dot wait"></span> en attente. ` : ''}${adc ? `Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. En vert, la range des autos boostées par un sort pendant plusieurs autos (au rang max du sort ; survol pour le détail). Les sorts qui ne boostent qu'une seule auto (headshot de Caitlyn, cible marquée d'Aphelios) sont signalés à part, en pointillé, sans compter dans la barre. ` : `Champions affichés : au moins ${nb(AdcMemo.CHAMP_MIN)} parties à ce poste et présents dans au moins ${Math.round(AdcMemo.CHAMP_SHARE * 100)} % des duels. `}Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel ${adc ? "d'ADC bot" : 'entre les deux joueurs du même poste'}. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties.${adc ? '' : ` Hors ADC, une fiche ne s'affiche qu'une fois complète : ses ${AdcMemo.FULL} matchups les plus joués à ${nb(AdcMemo.MIN_GAMES)} parties chacun.`} ${adc ? `En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun.` : ''} Le % est le taux de victoire du pick contre le ${who} choisi. Les ${AdcMemo.PICKS} meilleurs et les ${AdcMemo.PICKS} pires picks sont classés par ce % réel, parmi les matchups d'au moins ${nb(AdcMemo.MIN_GAMES)} parties (${nb(AdcMemo.PROV_MIN)} pour une fiche provisoire).</div>`;
 }
 
 // ======================================================================== TABLEAU DE BORD
@@ -2051,7 +2048,7 @@ const maintenance = () => { const m = (D().settings || {}).maintenance; return m
 function adcProgress() {
   const mu = (D().settings || {}).matchups;
   const L = AdcMemo.lane(mu && mu.pairs ? mu : null, 'BOTTOM');
-  const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, 3, L.ids) })).filter(x => x.pk);
+  const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, AdcMemo.PICKS, L.ids) })).filter(x => x.pk);
   const done = rows.filter(x => x.pk.final).length;
   const load = rows.length ? Math.round(rows.reduce((t, x) => t + (x.pk.final ? 100 : x.pk.load), 0) / rows.length) : 0;
   const late = rows.filter(x => !x.pk.final).sort((a, b) => a.pk.load - b.pk.load).slice(0, 3);
