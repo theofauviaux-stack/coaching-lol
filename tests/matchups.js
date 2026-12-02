@@ -143,9 +143,9 @@ const fakeFetch = async url => {
   set('Jinx', 'Nilah', 300, 500); // Nilah 40 %, mais 500 parties : ne compte pas
   const pk = A.picks('Jinx', pairs);
   // seuils : Kog'Maw (50,7 %) et Twitch (50,5 %) neutres ; mauvais en dessous de 49 %, du pire au moins pire
-  assert.deepStrictEqual(pk.good.map(p => p.id), []);
+  assert.deepStrictEqual(pk.good.map(p => [p.id, !!p.fill]), [['KogMaw', true], ['Twitch', true]], 'aucun au-dessus de 51 % : complété par les neutres');
   assert.deepStrictEqual(pk.bad.map(p => p.id), ['Samira', 'Caitlyn', 'Ezreal', 'Xayah']);
-  assert.strictEqual(pk.neutral, 2);
+  assert.strictEqual(pk.neutral, 0);
   assert.strictEqual(pk.bad[0].h, 4333);
   assert.strictEqual(pk.bad[1].games, 10000);
   assert.strictEqual(pk.top, 10000);
@@ -161,7 +161,7 @@ const fakeFetch = async url => {
   add('Vayne', 'Nilah', 10, 50); // 50 parties : pas encore pris en compte
   const pv = A.picks('Vayne', tot);
   assert.strictEqual(pv.final, false);
-  assert.deepStrictEqual([pv.good.map(p => p.id), pv.bad.map(p => p.id)], [['Caitlyn'], ['Samira']], 'trois matchups à 100 parties : un pick provisoire de chaque côté');
+  assert.deepStrictEqual([pv.good.map(p => p.id), pv.bad.map(p => p.id)], [['Caitlyn', 'Twitch'], ['Samira']], 'trois matchups à 100 parties : Twitch (50 %) complète les bons');
   assert.ok(pv.good[0].prov && pv.ready);
   assert.deepStrictEqual(pv.tops, [500, 300, 200, 50]);
   assert.strictEqual(pv.load, 17, '(500 + 300 + 200 + 50) / 6 000');
@@ -171,7 +171,7 @@ const fakeFetch = async url => {
   assert.deepStrictEqual([A.picks('Vayne', tot).final, A.picks('Vayne', tot).load], [false, 29]);
   // du point de vue de Twitch : il gagne 50,5 % contre Jinx
   const tw = A.picks('Twitch', pairs);
-  assert.deepStrictEqual([tw.eligible, tw.good.length, tw.neutral, tw.top, tw.ready], [1, 0, 1, 10000, true], 'un seul matchup à 1 000 parties, neutre');
+  assert.deepStrictEqual([tw.eligible, tw.good.length, tw.neutral, tw.top, tw.ready], [1, 1, 0, 10000, true], 'un seul matchup à 1 000 parties, neutre : il complète les bons');
   assert.strictEqual(A.picks('Jinx', null), null, 'pas encore de totaux');
   const peu = A.picks('Nilah', pairs);
   assert.deepStrictEqual([peu.good.length, peu.top], [0, 500]);

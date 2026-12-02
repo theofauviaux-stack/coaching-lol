@@ -61,14 +61,15 @@ assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
   // aucun vrai contre : liste vide
   const even = {}; ['Caitlyn', 'Ezreal', 'Ashe', 'Vayne', 'Xayah', 'Sivir'].forEach(o => { even[A.pairKey('Jinx', o)] = [1000, 2000]; });
   const pe = A.picks('Jinx', even);
-  assert.deepStrictEqual([pe.final, pe.good.length, pe.bad.length, pe.neutral], [true, 0, 0, 6]);
+  assert.deepStrictEqual([pe.final, pe.good.length, pe.bad.length, pe.neutral], [true, 3, 3, 0], 'au moins 3 de chaque côté, complétés par les neutres');
+  assert.ok(pe.good.concat(pe.bad).every(x => x.fill));
   // fiche provisoire : les matchups fiables avec le seuil, puis les meilleurs et pires de 100 à 999 parties (prov)
   const pr = {}; const ap = (o, oppWins, g) => { pr[A.pairKey('Jinx', o)] = 'Jinx' < o ? [g - oppWins, g] : [oppWins, g]; };
   ap('Ashe', 1100, 2000); ap('Vayne', 300, 500); ap('Xayah', 260, 400); ap('Sivir', 90, 200);
   const pp = A.picks('Jinx', pr);
   assert.strictEqual(pp.final, false);
   assert.deepStrictEqual(pp.good.map(x => [x.id, !!x.prov]), [['Xayah', true], ['Vayne', true], ['Ashe', false]], 'une seule liste triée au % réel, provisoires marqués');
-  assert.deepStrictEqual(pp.bad.map(x => [x.id, !!x.prov]), [['Sivir', true]]);
+  assert.deepStrictEqual(pp.bad.map(x => [x.id, !!x.prov]), [['Sivir', true]], 'plus de neutres pour compléter');
 }
 // victoires d'avance et badge « sûr » (1.6.49) : l'avance doit dépasser 2 √parties
 {
@@ -84,5 +85,12 @@ assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
   const pk = A.picks('Jinx', { [A.pairKey('Jinx', 'Ashe')]: [540, 1000], [A.pairKey('Jinx', 'Vayne')]: [520, 1000] }, ['Ashe', 'Vayne']);
   assert.deepStrictEqual(pk.good.map(e => [e.id, e.net, e.sure]), [['Ashe', 80, true]]);
   assert.deepStrictEqual(pk.bad.map(e => [e.id, e.net, e.sure]), [['Vayne', -40, false]]);
+  // complément par les neutres : Jinx a 2 bons picks, le 3e est le neutre le plus haut (fill)
+  const c3 = {}; const ac = (o, pct) => { c3[A.pairKey('Jinx', o)] = 'Jinx' < o ? [2000 - pct * 20, 2000] : [pct * 20, 2000]; };
+  ac('Ashe', 55); ac('Caitlyn', 53); ac('Ezreal', 50.5); ac('Vayne', 50); ac('Xayah', 49.5); ac('Sivir', 45); ac('Samira', 44);
+  const p3 = A.picks('Jinx', c3);
+  assert.deepStrictEqual(p3.good.map(e => [e.id, !!e.fill]), [['Ashe', false], ['Caitlyn', false], ['Ezreal', true]]);
+  assert.deepStrictEqual(p3.bad.map(e => [e.id, !!e.fill]), [['Samira', false], ['Sivir', false], ['Xayah', true]]);
+  assert.strictEqual(p3.neutral, 1, 'Vayne 50 % : pas affiché');
 }
 console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');

@@ -6,6 +6,7 @@
 //   arrivent dans settings.matchups.pairs : { "A|B": [victoires de A, parties] } (A avant B dans l'ordre alphabétique).
 const AdcMemo = (() => {
   const MIN_GAMES = 1000; // un matchup est fiable à partir de ce nombre de parties
+  const MIN_LIST = 3; // au moins 3 bons et 3 mauvais picks (complétés par les neutres les plus proches)
   const GOOD_ABOVE = 5100, BAD_BELOW = 4900; // bons picks au-dessus de 51 %, mauvais en dessous de 49 % (centièmes)
   const PROV_MIN = 100; // en attendant : picks provisoires, à partir de 100 parties par matchup
   const FULL = 6; // la fiche d'un ADC est définitive quand ses 6 matchups les plus joués ont MIN_GAMES parties
@@ -102,7 +103,15 @@ const AdcMemo = (() => {
     const pool = eligible.concat(provPool).map(x => x.games < MIN_GAMES ? Object.assign({ prov: true }, x) : x);
     const good = pool.filter(x => x.h > GOOD_ABOVE).sort(desc);
     const bad = pool.filter(x => x.h < BAD_BELOW).sort(asc);
-    const neutral = pool.length - good.length - bad.length;
+    // au moins MIN_LIST picks de chaque côté : on complète avec les neutres (49 à 51 %) les plus proches, marqués fill
+    let rest = pool.filter(x => !good.includes(x) && !bad.includes(x));
+    const fillGood = rest.slice().sort(desc).slice(0, Math.max(0, MIN_LIST - good.length));
+    rest = rest.filter(x => !fillGood.includes(x));
+    const fillBad = rest.slice().sort(asc).slice(0, Math.max(0, MIN_LIST - bad.length));
+    rest = rest.filter(x => !fillBad.includes(x));
+    good.push(...fillGood.map(x => Object.assign({ fill: true }, x)));
+    bad.push(...fillBad.map(x => Object.assign({ fill: true }, x)));
+    const neutral = rest.length;
     const ready = final || eligible.length > 0 || provPool.length >= 2;
     return {
       good: ready ? good : [],
@@ -134,7 +143,7 @@ const AdcMemo = (() => {
     return { pos, ids, pairs: R.pairs || {}, duels: R.games || 0, champs: R.champs || {} };
   }
 
-  const api = { edge, GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
+  const api = { edge, MIN_LIST, GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();
