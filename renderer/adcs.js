@@ -6,7 +6,6 @@
 //   arrivent dans settings.matchups.pairs : { "A|B": [victoires de A, parties] } (A avant B dans l'ordre alphabétique).
 const AdcMemo = (() => {
   const MIN_GAMES = 1000; // un matchup est fiable à partir de ce nombre de parties
-  const PICKS = 5; // fiche provisoire : 5 meilleurs et 5 pires des matchups de 100 à 999 parties
   const GOOD_ABOVE = 5100, BAD_BELOW = 4900; // bons picks au-dessus de 51 %, mauvais en dessous de 49 % (centièmes)
   const PROV_MIN = 100; // en attendant : picks provisoires, à partir de 100 parties par matchup
   const FULL = 6; // la fiche d'un ADC est définitive quand ses 6 matchups les plus joués ont MIN_GAMES parties
@@ -74,7 +73,7 @@ const AdcMemo = (() => {
   // load : chargement en % (ses FULL matchups les plus joués, chacun compté jusqu'à MIN_GAMES parties) ;
   // tops : leurs nombres de parties ; duels : toutes ses parties contre un ADC ; top : son matchup le plus joué.
   // ids : adversaires possibles (par défaut les ADC de la liste ; pour un autre poste, ses champions courants).
-  function picks(id, pairs, n = PICKS, ids) {
+  function picks(id, pairs, ids) {
     if (!pairs) return null;
     const all = [];
     for (const oid of ids || LIST.map(a => a.id)) {
@@ -89,21 +88,19 @@ const AdcMemo = (() => {
     const eligible = all.filter(x => x.games >= MIN_GAMES);
     const final = eligible.length >= FULL;
     const desc = (a, b) => b.h - a.h || b.games - a.games, asc = (a, b) => a.h - b.h || b.games - a.games;
-    // matchups fiables (1 000 parties ou plus) : tous ceux au-dessus de 51 % sont bons, tous ceux en dessous de 49 %
-    // mauvais, les autres neutres (pas affichés)
-    const good = eligible.filter(x => x.h > GOOD_ABOVE).sort(desc);
-    const bad = eligible.filter(x => x.h < BAD_BELOW).sort(asc);
-    const neutral = eligible.length - good.length - bad.length;
-    // fiche provisoire : en plus, comme avant, les n meilleurs et n pires des matchups de 100 à 999 parties (prov)
+    // Fiche définitive : seulement les matchups fiables (1 000 parties ou plus). Fiche provisoire : aussi ceux de
+    // 100 à 999 parties, marqués prov. Dans les deux cas, mêmes seuils : bons au-dessus de 51 %, mauvais en dessous
+    // de 49 %, les autres neutres (pas affichés) ; une seule liste par côté, triée au % réel.
     const provPool = final ? [] : all.filter(x => x.games >= PROV_MIN && x.games < MIN_GAMES);
-    const k = Math.min(n, Math.floor(provPool.length / 2)); // jamais le même pick dans les deux listes
-    const pg = provPool.slice().sort(desc).slice(0, k);
-    const pb = provPool.filter(x => !pg.includes(x)).sort(asc).slice(0, k);
-    const ready = final || eligible.length > 0 || k > 0;
+    const pool = eligible.concat(provPool).map(x => x.games < MIN_GAMES ? Object.assign({ prov: true }, x) : x);
+    const good = pool.filter(x => x.h > GOOD_ABOVE).sort(desc);
+    const bad = pool.filter(x => x.h < BAD_BELOW).sort(asc);
+    const neutral = pool.length - good.length - bad.length;
+    const ready = final || eligible.length > 0 || provPool.length >= 2;
     return {
-      good: good.concat(pg.map(x => Object.assign({ prov: true }, x))),
-      bad: bad.concat(pb.map(x => Object.assign({ prov: true }, x))),
-      neutral,
+      good: ready ? good : [],
+      bad: ready ? bad : [],
+      neutral: ready ? neutral : 0,
       ready,
       final,
       load: Math.floor(tops.reduce((s, g) => s + Math.min(g, MIN_GAMES), 0) / (FULL * MIN_GAMES) * 100),
@@ -130,7 +127,7 @@ const AdcMemo = (() => {
     return { pos, ids, pairs: R.pairs || {}, duels: R.games || 0, champs: R.champs || {} };
   }
 
-  const api = { PICKS, GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
+  const api = { GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

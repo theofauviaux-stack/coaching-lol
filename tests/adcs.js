@@ -67,7 +67,7 @@ assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
   ap('Ashe', 1100, 2000); ap('Vayne', 300, 500); ap('Xayah', 260, 400); ap('Sivir', 90, 200);
   const pp = A.picks('Jinx', pr);
   assert.strictEqual(pp.final, false);
-  assert.deepStrictEqual(pp.good.map(x => [x.id, !!x.prov]), [['Ashe', false], ['Xayah', true]]);
+  assert.deepStrictEqual(pp.good.map(x => [x.id, !!x.prov]), [['Xayah', true], ['Vayne', true], ['Ashe', false]], 'une seule liste triée au % réel, provisoires marqués');
   assert.deepStrictEqual(pp.bad.map(x => [x.id, !!x.prov]), [['Sivir', true]]);
 }
 console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');

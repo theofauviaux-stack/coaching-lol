@@ -2407,7 +2407,7 @@ const MAINT_DAYS = 14;
 const maintenanceOn = () => !!(store.data.settings.maintenance && store.data.settings.maintenance.on);
 function adcAllFinal(sm) {
   const L = AdcMemo.lane(sm, 'BOTTOM');
-  return !!(sm && sm.pairs) && L.ids.every(id => { const pk = AdcMemo.picks(id, L.pairs, AdcMemo.PICKS, L.ids); return pk && pk.final; });
+  return !!(sm && sm.pairs) && L.ids.every(id => { const pk = AdcMemo.picks(id, L.pairs, L.ids); return pk && pk.final; });
 }
 function applyMaintenanceSpeed() {
   if (!matchups) return;
@@ -2443,7 +2443,7 @@ const RARE_SHARE = 0.03;
 function rareTargets(sm) {
   if (!sm || !sm.pairs || !sm.games) return [];
   const L = AdcMemo.lane(sm, 'BOTTOM');
-  const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, AdcMemo.PICKS, L.ids) }));
+  const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, L.ids) }));
   const rare = x => !x.pk || x.pk.duels / sm.games < RARE_SHARE;
   if (rows.some(x => !rare(x) && !x.pk.final)) return []; // les ADC joués d'abord
   return rows.filter(x => rare(x) && !(x.pk && x.pk.final)).map(x => x.id);
@@ -2452,7 +2452,7 @@ function rareTargets(sm) {
 function memoProgress(sm) {
   const roles = AdcMemo.ROLES.map(([label, pos]) => {
     const L = AdcMemo.lane(sm, pos);
-    const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, AdcMemo.PICKS, L.ids) })).filter(x => x.pk);
+    const rows = L.ids.map(id => ({ id, pk: AdcMemo.picks(id, L.pairs, L.ids) })).filter(x => x.pk);
     const done = rows.filter(x => x.pk.final);
     const best = rows.filter(x => !x.pk.final).sort((a, b) => b.pk.load - a.pk.load)[0];
     const load = rows.length ? Math.round(rows.reduce((t, x) => t + (x.pk.final ? 100 : x.pk.load), 0) / rows.length) : 0;

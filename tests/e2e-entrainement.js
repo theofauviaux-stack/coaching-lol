@@ -132,6 +132,10 @@ function launch(phase, dataDir, url, lolUrl) {
   duel('Jinx', 'Lucian', 500, 1000); // Lucian 50 %
   duel('Jinx', 'Draven', 530, 1000); // Draven 47 %
   duel('Jinx', 'Nilah', 360, 900); // moins de 1 000 parties : ne compte pas
+  // Ezreal, fiche provisoire : Jinx fiable, Zeri et Samira provisoires, Miss Fortune neutre
+  duel('Ezreal', 'Zeri', 300, 684); // Zeri 56,1 %
+  duel('Ezreal', 'Samira', 99, 187); // Samira 47,1 %
+  duel('Ezreal', 'MissFortune', 233, 466); // Miss Fortune 50 %
   d.settings.matchups = { v: 1, at: Date.now() - 5 * 60000, from: '2026-11-02', to: '2026-12-01', matches: 123456, games: 48900, regions: ['EUW', 'Corée', 'Amérique du Nord'], pairs,
     // mid (1.6.37) : Ahri définitive contre 6 mids, Zed et Yasuo plus rares, Teemo trop peu joué pour la fiche
     roles: { MIDDLE: { games: 20000, champs: { Ahri: 9000, Syndra: 3000, Orianna: 2500, Viktor: 2000, Sylas: 1500, Taliyah: 1200, Zed: 1000, Yasuo: 400, Teemo: 150 },
@@ -189,9 +193,10 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(jx.charge, 'Définitif · 54 900 duels');
   assert.ok(/1 auto à 1 300 headshot/.test(memo.fiches.Caitlyn.ext), memo.fiches.Caitlyn.ext);
   const ez = memo.fiches.Ezreal;
-  assert.strictEqual(ez.bons, '1 Jinx 10 000 parties 55,0 %', 'provisoire : son seul matchup fiable, au-dessus de 51 %');
-  assert.strictEqual(ez.mauvais, 'Aucun pick en dessous de 49 %.');
-  assert.strictEqual(ez.charge, 'Provisoire · chargement 16 % · 10 000 duels');
+  assert.strictEqual(ez.bons, '1 Zeri 684 parties 56,1 % provisoire 2 Jinx 10 000 parties 55,0 %', 'une seule liste triée au % réel, provisoires marqués');
+  assert.strictEqual(ez.mauvais, '1 Samira 187 parties 47,1 % provisoire', 'mêmes seuils pour les provisoires');
+  assert.strictEqual(ez.neutres, '1 pick entre 49 et 51 % (neutre) : pas affiché.', 'Miss Fortune 50 % : pas dans les mauvais');
+  assert.strictEqual(ez.charge, 'Provisoire · chargement 38 % · 11 337 duels');
   assert.ok(/le plus joué en a 900\)/.test(memo.fiches.Nilah.reste), memo.fiches.Nilah.reste);
   assert.ok(/48 900 duels d'ADC analysés sur 123 456 parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\), du 02\/11\/2026 au 01\/12\/2026, mis à jour il y a \d+ min\. Fiches définitives : 1 ADC sur 25 ; les autres sont provisoires et se complètent au fil des parties\./.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
   assert.ok(!/LoLalytics/i.test(memo.infos.join(' ')), 'plus de LoLalytics');

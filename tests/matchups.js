@@ -221,8 +221,8 @@ const fakeFetch = async url => {
   const L = A.lane(mu, 'TOP');
   assert.deepStrictEqual(L.ids, ['Aatrox', 'Jax', 'Gwen'], '1 % de 10 000 = 100 parties minimum');
   assert.strictEqual(L.duels, 10000);
-  const pk = A.picks('Aatrox', L.pairs, 3, L.ids);
-  assert.deepStrictEqual(pk.good.map(x => [x.id, x.h]), [], 'Gwen : 100 parties, un seul matchup provisoire (pas affiché seul)');
+  const pk = A.picks('Aatrox', L.pairs, L.ids);
+  assert.deepStrictEqual(pk.good.map(x => [x.id, x.h, !!x.prov]), [['Gwen', 6000, true]], 'fiche provisoire : Gwen (100 parties) comptée, marquée provisoire');
   assert.deepStrictEqual(pk.bad.map(x => [x.id, x.h]), [['Jax', 4000]]);
   assert.deepStrictEqual(A.lane(mu, 'JUNGLE').ids, []);
   assert.strictEqual(A.lane(mu, 'BOTTOM').ids.length, 25);

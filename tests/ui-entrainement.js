@@ -46,7 +46,10 @@ module.exports = async function ({ app, win, fs, path }) {
       };
       out.memo = { lignes: await tiles(), vide: await js(`document.querySelector('#page .am-inline .am-detail').innerText.replace(/\\s+/g, ' ')`), infos: await js(`[...document.querySelectorAll('#page .am-inline .dr-info, #page .am-inline .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
       await shot('e0-fiche-memoire');
-      out.memo.fiches = { Ezreal: await fiche('Ezreal'), Nilah: await fiche('Nilah'), Caitlyn: await fiche('Caitlyn'), Jinx: await fiche('Jinx') };
+      const ez = await fiche('Ezreal');
+      await js(`document.querySelector('#page .am-inline .am-detail .am-cols').scrollIntoView({ block: 'center' }); 0`);
+      await shot('e0-fiche-memoire-ezreal');
+      out.memo.fiches = { Ezreal: ez, Nilah: await fiche('Nilah'), Caitlyn: await fiche('Caitlyn'), Jinx: await fiche('Jinx') };
       out.memo.jinx = await tiles();
       out.memo.aide = await js(`document.querySelector('#page .am-inline .am-tools').innerText.replace(/\\s+/g, ' ')`);
       out.memo.legende = await js(`document.querySelector('#page .am-detail .am-legend').innerText.replace(/\\s+/g, ' ')`);

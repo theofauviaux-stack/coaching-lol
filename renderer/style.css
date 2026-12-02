@@ -1003,6 +1003,7 @@ i.am-dface, i.am-ico { display: block; background: var(--panel-2); }
 .am-load.ok .am-lbar i { background: var(--accent); }
 .am-load.ok span { color: var(--muted); }
 .am-pick.prov { opacity: .62; }
+.am-pick em small.am-prov { display: block; font-size: 10px; font-weight: 600; color: var(--amber); line-height: 1.1; }
 .am-cols h4 { flex-wrap: wrap; row-gap: 1px; }
 .am-cols h4 small { flex-basis: 100%; padding-left: 20px; font-weight: 500; color: var(--faint); font-size: 11px; }
 .am-neutral { font-size: 11.5px; color: var(--faint); margin-top: 8px; }
