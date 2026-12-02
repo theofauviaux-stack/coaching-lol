@@ -18,6 +18,12 @@ on:
 permissions:
   contents: write
 
+# une publication à la fois : si GitHub déclenche en retard l'envoi sur main alors que la version a déjà été
+# lancée à la main, la seconde attend la première, voit la version publiée et ne fait rien
+concurrency:
+  group: publier-une-version
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -110,6 +116,11 @@ jobs:
           ID: ${{ needs.release.outputs.id }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION est déjà publiée (autre lancement) : ce brouillon est supprimé."
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$ID"
+            exit 0
+          fi
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$ID" -F draft=false -f make_latest=true -q '.tag_name + " publiée : " + .html_url'
           # autres brouillons de la même version (anciennes tentatives) : supprimés
           for other in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" -q ".[] | select(.draft and .tag_name == \"v$VERSION\" and .id != $ID) | .id"); do
