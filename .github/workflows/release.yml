@@ -90,13 +90,15 @@ jobs:
           ID: ${{ needs.release.outputs.id }}
         run: |
           cd fichiers
+          # noms sans espace, comme electron-builder les déposait (latest-mac.yml pointe vers Coaching-LoL-…)
+          for f in *' '*; do [ -e "$f" ] && mv "$f" "$(printf '%s' "$f" | tr ' ' '-')"; done
           # liens de téléchargement fixes (toujours la dernière version)
           for f in Coaching-LoL-*-universal.dmg; do [ -e "$f" ] && cp "$f" Coaching-LoL-Mac.dmg; done
           for f in Coaching-LoL-Setup-*.exe; do [ -e "$f" ] && cp "$f" Coaching-LoL-Windows.exe; done
           ls -la
           [ -e latest.yml ] && [ -e latest-mac.yml ] && [ -e Coaching-LoL-Mac.dmg ] && [ -e Coaching-LoL-Windows.exe ] || { echo "Il manque Mac ou Windows."; exit 1; }
           for f in *; do
-            name=$(printf '%s' "$f" | tr ' ' '.')
+            name="$f"
             enc=$(node -p "encodeURIComponent(process.argv[1])" "$name")
             curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
               --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$ID/assets?name=$enc" -o /dev/null
