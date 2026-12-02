@@ -71,6 +71,15 @@ const AdcMemo = (() => {
   // load : chargement en % (ses FULL matchups les plus joués, chacun compté jusqu'à MIN_GAMES parties) ;
   // tops : leurs nombres de parties ; duels : toutes ses parties contre un ADC ; top : son matchup le plus joué.
   // ids : adversaires possibles (par défaut les ADC de la liste ; pour un autre poste, ses champions courants).
+  // Intervalle de Wilson à 95 % du % de victoire (wins sur games), en centièmes de % (comme h)
+  const Z = 1.96;
+  function wilson(wins, games) {
+    if (!(games > 0)) return { lo: 0, hi: 10000 };
+    const p = wins / games, z2 = Z * Z / games;
+    const c = (p + z2 / 2) / (1 + z2), half = Z * Math.sqrt(p * (1 - p) / games + z2 / (4 * games)) / (1 + z2);
+    return { lo: Math.round((c - half) * 10000), hi: Math.round((c + half) * 10000) };
+  }
+
   function picks(id, pairs, n = 3, ids) {
     if (!pairs) return null;
     const all = [];
@@ -79,7 +88,8 @@ const AdcMemo = (() => {
       const t = pairs[pairKey(id, oid)];
       if (!t || !(t[1] > 0)) continue;
       const idWins = id < oid ? t[0] : t[1] - t[0];
-      all.push({ id: oid, h: Math.round((t[1] - idWins) / t[1] * 10000), games: t[1] });
+      const w = wilson(t[1] - idWins, t[1]);
+      all.push({ id: oid, h: Math.round((t[1] - idWins) / t[1] * 10000), games: t[1], lo: w.lo, hi: w.hi });
     }
     const byGames = all.slice().sort((a, b) => b.games - a.games);
     const tops = byGames.slice(0, FULL).map(x => x.games);
@@ -87,9 +97,12 @@ const AdcMemo = (() => {
     const final = eligible.length >= FULL;
     const pool = final ? eligible : all.filter(x => x.games >= PROV_MIN);
     const k = Math.min(n, Math.floor(pool.length / 2)); // jamais le même pick dans les deux listes
+    const good = pool.slice().sort((a, b) => b.lo - a.lo || b.games - a.games).slice(0, k);
     return {
-      good: pool.slice().sort((a, b) => b.h - a.h || b.games - a.games).slice(0, k),
-      bad: pool.slice().sort((a, b) => a.h - b.h || b.games - a.games).slice(0, k),
+      // équilibre % / parties : bons picks classés par le % dont on est presque sûr (borne basse), mauvais par la
+      // borne haute ; un petit écart sur peu de parties ne passe plus devant un écart semblable sur beaucoup
+      good,
+      bad: pool.filter(x => !good.includes(x)).sort((a, b) => a.hi - b.hi || b.games - a.games).slice(0, k), // jamais un bon pick
       final,
       load: Math.floor(tops.reduce((s, g) => s + Math.min(g, MIN_GAMES), 0) / (FULL * MIN_GAMES) * 100),
       tops,
@@ -115,7 +128,7 @@ const AdcMemo = (() => {
     return { pos, ids, pairs: R.pairs || {}, duels: R.games || 0, champs: R.champs || {} };
   }
 
-  const api = { LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
+  const api = { wilson, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

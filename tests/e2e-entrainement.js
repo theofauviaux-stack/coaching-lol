@@ -159,8 +159,8 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(mid.placeholder, 'Chercher un champion…');
   assert.strictEqual(mid.ahri.info, '9 000 parties à ce poste, présent dans 45 % des duels.');
   assert.ok(/Bons picks contre Ahri.*Mauvais picks contre Ahri/.test(mid.ahri.titres), mid.ahri.titres);
-  assert.strictEqual(mid.ahri.bons, 'Orianna 2 500 parties 54,0 % Taliyah 1 200 parties 53,3 % Sylas 1 500 parties 48,7 %');
-  assert.strictEqual(mid.ahri.mauvais, 'Zed 1 000 parties 45,0 % Viktor 2 000 parties 48,0 % Syndra 3 000 parties 48,3 %');
+  assert.strictEqual(mid.ahri.bons, 'Orianna 2 500 parties 54,0 % Taliyah 1 200 parties 53,3 % Syndra 3 000 parties 48,3 %', 'Syndra (48,3 % sur 3 000) plus sûre que Sylas (48,7 % sur 1 500)');
+  assert.strictEqual(mid.ahri.mauvais, 'Zed 1 000 parties 45,0 % Viktor 2 000 parties 48,0 % Sylas 1 500 parties 48,7 %');
   assert.strictEqual(mid.ahri.charge, 'Définitif · 11 200 duels');
   assert.ok(/20 000 duels au mid analysés/.test(mid.info) && /Fiches complètes : 1 champion sur 8 assez joués à ce poste ; les autres s'afficheront une fois complètes \(la plus avancée : Syndra, 16 %\)\./.test(mid.info), mid.info);
   assert.ok(/Les fiches en jungle s'affichent seulement quand elles sont complètes : 6 matchups à 1 000 parties chacun\. Les duels de ce poste se comptent depuis la version 1\.6\.37 sur l'ordinateur du coach : 0 pour l'instant\./.test(mid.jungle) && /Aucune fiche complète à ce poste/.test(mid.jungle), mid.jungle);

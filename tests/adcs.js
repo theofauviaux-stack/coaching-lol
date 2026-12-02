@@ -44,4 +44,18 @@ assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
   for (const id of Object.keys(A.EXTRA)) assert.ok(A.byId(id), 'ADC connu : ' + id);
   for (const l of Object.values(A.EXTRA)) for (const x of l) assert.ok(x.t && /\.$/.test(x.d) && (x.add > 0 || x.abs > 0), x.t);
 }
+// équilibre % / parties (1.6.44) : 53 % sur 15 000 parties passe devant 54 % sur 1 000
+{
+  const A = require('../renderer/adcs.js');
+  assert.deepStrictEqual(A.wilson(540, 1000), { lo: 5090, hi: 5707 });
+  assert.strictEqual(A.wilson(7950, 15000).lo, 5220);
+  // Jinx contre : Caitlyn 54 % sur 1 000, Ezreal 53 % sur 15 000, Ashe 58 % sur 1 200, et 3 autres perdants
+  const pairs = {}; const add = (o, oppWins, g) => { pairs[A.pairKey('Jinx', o)] = 'Jinx' < o ? [g - oppWins, g] : [oppWins, g]; };
+  add('Caitlyn', 540, 1000); add('Ezreal', 7950, 15000); add('Ashe', 696, 1200);
+  add('Vayne', 4600, 10000); add('Xayah', 450, 1000); add('Sivir', 4700, 10000);
+  const pk = A.picks('Jinx', pairs);
+  assert.deepStrictEqual(pk.good.map(x => x.id), ['Ashe', 'Ezreal', 'Caitlyn'], 'gros écart sur peu de parties devant, puis le plus sûr');
+  assert.deepStrictEqual(pk.bad.map(x => x.id), ['Vayne', 'Sivir', 'Xayah'], '45 % sur 1 000 moins sûr que 46-47 % sur 10 000');
+  for (const x of pk.bad) assert.ok(!pk.good.includes(x), 'jamais dans les deux listes');
+}
 console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');
