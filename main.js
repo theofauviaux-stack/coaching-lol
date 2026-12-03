@@ -2399,9 +2399,9 @@ function matchupsView() {
 // Avancement des Counterpicks, écrit toutes les 10 min dans « Analyses pour Claude » (lu par la notification
 // quotidienne sur le téléphone du coach). Pas de clé ni de donnée de joueur : seulement des totaux.
 // ---------------------------------------------------------------- maintenance (1.6.39)
-// Tant que les 25 fiches ADC des Counterpicks ne sont pas définitives, l'ordinateur du coach n'utilise l'API Riot que pour
+// Tant que les fiches ADC des Counterpicks (une par ADC de la liste) ne sont pas définitives, l'ordinateur du coach n'utilise l'API Riot que pour
 // les matchups : pas de synchro des joueurs, ni de rangs, ni d'« En direct ». L'EUW passe à pleine vitesse et la
-// limite par jour est levée. Les joueurs n'ont plus que Entraînement et Cours. Fin automatique quand les 25 fiches
+// limite par jour est levée. Les joueurs n'ont plus que Entraînement et Cours. Fin automatique quand toutes les fiches
 // sont définitives, au bout de MAINT_DAYS jours au plus, ou quand le coach l'arrête (Paramètres).
 const MAINT_DAYS = 14;
 const maintenanceOn = () => !!(store.data.settings.maintenance && store.data.settings.maintenance.on);
@@ -2424,7 +2424,7 @@ function setMaintenance(on, why) {
   applyMaintenanceSpeed();
   schedulePush(FAST ? 300 : 3000);
   if (was && !on) {
-    if (why !== 'coach') try { new Notification({ title: 'Maintenance terminée', body: why === 'fini' ? 'Les 25 fiches ADC des Counterpicks sont définitives. Les synchros des joueurs reprennent.' : 'Maintenance arrêtée après ' + MAINT_DAYS + ' jours. Les synchros des joueurs reprennent.' }).show(); } catch (e) { /* pas de notification */ }
+    if (why !== 'coach') try { new Notification({ title: 'Maintenance terminée', body: why === 'fini' ? 'Les ' + AdcMemo.LIST.length + ' fiches ADC des Counterpicks sont définitives. Les synchros des joueurs reprennent.' : 'Maintenance arrêtée après ' + MAINT_DAYS + ' jours. Les synchros des joueurs reprennent.' }).show(); } catch (e) { /* pas de notification */ }
     if (getSecret('apiKey') && store.data.players.length) setTimeout(() => runSync(), FAST ? 500 : 5000);
   }
 }
@@ -2814,7 +2814,7 @@ function registerIpc() {
     if (!isCoachMachine()) throw new Error('La maintenance se règle sur l\'ordinateur du coach.');
     setMaintenance(!!on, 'coach');
     if (!on && getSecret('apiKey') && store.data.players.length) setTimeout(() => runSync(), FAST ? 500 : 3000);
-    return { ok: true, message: on ? 'Maintenance relancée : synchros des joueurs arrêtées jusqu\'aux 25 fiches ADC définitives.' : 'Maintenance terminée : les synchros des joueurs reprennent.', data: viewData() };
+    return { ok: true, message: on ? 'Maintenance relancée : synchros des joueurs arrêtées jusqu\'aux ' + AdcMemo.LIST.length + ' fiches ADC définitives.' : 'Maintenance terminée : les synchros des joueurs reprennent.', data: viewData() };
   });
   handle('matchups:toggle', on => {
     requireEdit();

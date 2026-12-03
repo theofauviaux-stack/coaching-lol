@@ -1,10 +1,11 @@
-// Counterpicks ADC : liste des 25 ADC, notes de range, arrondis, clés des matchups.
+// Counterpicks ADC : liste des 24 ADC (Senna passée en support en 1.6.54), notes de range, arrondis, clés des matchups.
 // (Le choix des picks d'après les totaux de l'API Riot est testé dans tests/matchups.js.)
 const assert = require('assert');
 const A = require('../renderer/adcs');
 
 const ids = A.LIST.map(a => a.id);
-assert.strictEqual(A.LIST.length, 25, '25 ADC bot');
+assert.strictEqual(A.LIST.length, 24, '24 ADC bot');
+assert.ok(!A.byId('Senna'), 'Senna : support, plus dans les ADC');
 assert.strictEqual(new Set(ids).size, ids.length, 'pas de doublon');
 for (const a of A.LIST) {
   assert.ok(/^[A-Za-z]+$/.test(a.id), 'id Data Dragon : ' + a.id);

@@ -28,7 +28,6 @@ const AdcMemo = (() => {
     ['MissFortune', 'Miss Fortune', ''],
     ['Nilah', 'Nilah', "Melee."],
     ['Samira', 'Samira', ''],
-    ['Senna', 'Senna', ''],
     ['Sivir', 'Sivir', ''],
     ['Smolder', 'Smolder', ''],
     ['Tristana', 'Tristana', ''],
@@ -50,7 +49,6 @@ const AdcMemo = (() => {
     KogMaw: [{ t: 'W', add: 210, d: 'Bio-Arcane Barrage : +130 / 150 / 170 / 190 / 210 de range pendant 8 s, selon le rang du W.' }],
     Twitch: [{ t: 'R', add: 300, d: 'Spray and Pray : +300 de range pendant 6 s.' }],
     Tristana: [{ t: 'passif, level 18', add: 168, d: 'Draw a Bead : de +0 au level 1 à +168 au level 18.' }],
-    Senna: [{ t: 'passif, 100 âmes', add: 100, d: 'Absolution : +20 de range toutes les 20 âmes, sans limite (ici 100 âmes).' }],
     Caitlyn: [{ t: 'headshot, piège (W) ou filet (E)', abs: 1300, one: true, d: 'Sur une cible prise dans son piège (W) ou touchée par son filet (E) : headshot à 1 300 de range.' }],
     Aphelios: [{ t: 'Calibrum', add: 100, d: 'Calibrum (arme verte) en arme principale : +100 de range.' },
       { t: 'cible marquée', abs: 1800, one: true, d: 'Cible marquée par Calibrum : sa prochaine auto sur elle part à 1 800 de range.' }],
@@ -132,7 +130,7 @@ const AdcMemo = (() => {
   const posOf = role => (ROLES.find(r => r[0] === role) || ROLES[3])[1];
   const CHAMP_MIN = 50; // hors bot : un champion compte à son poste à partir de 50 parties
   const CHAMP_SHARE = 0.01; // … et s'il est dans au moins 1 % des duels du poste
-  // Données d'un poste : { pos, ids, pairs, duels, champs } ; ids = champions de la fiche (bot : les 25 ADC ;
+  // Données d'un poste : { pos, ids, pairs, duels, champs } ; ids = champions de la fiche (bot : les ADC de la liste ;
   // autres postes : les champions assez joués à ce poste, du plus joué au moins joué).
   function lane(mu, pos) {
     if (pos === 'BOTTOM') return { pos, ids: LIST.map(a => a.id), pairs: mu ? mu.pairs : null, duels: mu ? mu.games : 0, champs: null };

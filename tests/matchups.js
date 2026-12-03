@@ -225,7 +225,7 @@ const fakeFetch = async url => {
   assert.deepStrictEqual(pk.good.map(x => [x.id, x.h, !!x.prov]), [['Gwen', 6000, true]], 'fiche provisoire : Gwen (100 parties) comptée, marquée provisoire');
   assert.deepStrictEqual(pk.bad.map(x => [x.id, x.h]), [['Jax', 4000]]);
   assert.deepStrictEqual(A.lane(mu, 'JUNGLE').ids, []);
-  assert.strictEqual(A.lane(mu, 'BOTTOM').ids.length, 25);
+  assert.strictEqual(A.lane(mu, 'BOTTOM').ids.length, 24);
   assert.deepStrictEqual([A.posOf('Mid'), A.posOf('Support'), A.posOf('?')], ['MIDDLE', 'UTILITY', 'BOTTOM']);
 }
   // ------------------------------------------------------------------ ciblage des ADC rares (1.6.40)

@@ -37,7 +37,7 @@ module.exports = async function ({ app, win, fs, path }) {
       await click('#page .am-inline [data-action="memo-role"][data-v="Jungle"]');
       out.mid.jungle = await js(`document.querySelector('#page .am-inline').innerText.replace(/\\s+/g, ' ').slice(0, 600)`);
       await click('#page .am-inline [data-action="memo-role"][data-v="ADC"]');
-      await until(`document.querySelectorAll('#page .am-inline .am-tile').length === 25`);
+      await until(`document.querySelectorAll('#page .am-inline .am-tile').length === 24`);
       // grille d'icônes, puis la fiche de l'ADC cliqué
       const tiles = () => js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => ({ id: t.dataset.id, nom: t.querySelector('b').textContent, range: t.querySelector('.am-tr').textContent, diff: (t.querySelector('.am-diff') || {}).textContent || '', pastille: ((t.querySelector('.am-dot') || {}).className || '').replace('am-dot', '').trim(), img: !!t.querySelector('img') }))`);
       const fiche = async id => {

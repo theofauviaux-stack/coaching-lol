@@ -2071,7 +2071,7 @@ function pageMaintenance() {
     <p>Le coach termine le chargement des Counterpicks ADC : en attendant, l'app ne récupère plus tes parties. <b>Entraînement</b> et <b>Cours</b> restent ouverts.</p>
     ${maintGauge()}
     <div class="actions" style="justify-content:center"><button class="btn primary" data-action="go" data-page="entrainement">${icon('play', 15)} Entraînement</button><button class="btn" data-action="go" data-page="cours">${icon('book', 15)} Cours</button></div>
-    <div class="muted small">Depuis le ${esc(new Date(m.since).toLocaleDateString('fr-FR'))}. Ça se termine tout seul quand les 25 fiches sont définitives (${MAINT_MAX_DAYS} jours au plus).</div>
+    <div class="muted small">Depuis le ${esc(new Date(m.since).toLocaleDateString('fr-FR'))}. Ça se termine tout seul quand les ${AdcMemo.LIST.length} fiches sont définitives (${MAINT_MAX_DAYS} jours au plus).</div>
   </div>`;
 }
 const MAINT_MAX_DAYS = 14;
@@ -2094,7 +2094,7 @@ function matchupsSection() {
     <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel de poste (top, jungle, mid, ADC bot, support). Les joueurs reçoivent le résultat par le serveur. Hors maintenance, l'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
     <div class="status-line" style="margin-top:10px">${line}</div>
     ${st && st.targets && st.targets.length ? `<div class="muted small" style="margin-top:6px">${icon('search', 13)} Ciblage des ADC rares : ${st.targets.map(id => esc((champInfo(id) || [0, id])[1])).join(', ')}. Les ADC plus joués sont tous définitifs : la moitié des joueurs lus sont maintenant des joueurs vus sur ces ADC (${nb(st.targeted)} lus, ${nb(st.waiting)} en attente).</div>` : ''}
-    ${maintenance() ? `<div class="maint-box">${maintGauge()}<div class="muted small">Maintenance en cours : synchros des joueurs, rangs et « En direct » arrêtés, EUW à pleine vitesse et pas de limite par jour, jusqu'aux 25 fiches ADC définitives (${MAINT_MAX_DAYS} jours au plus).</div></div>` : ''}
+    ${maintenance() ? `<div class="maint-box">${maintGauge()}<div class="muted small">Maintenance en cours : synchros des joueurs, rangs et « En direct » arrêtés, EUW à pleine vitesse et pas de limite par jour, jusqu'aux ${AdcMemo.LIST.length} fiches ADC définitives (${MAINT_MAX_DAYS} jours au plus).</div></div>` : ''}
     ${errs.length && !v.off ? `<div class="muted small" style="margin-top:6px">${errs.map(r => esc(r.label + ' : ' + r.error)).join('<br>')}</div>` : ''}
     <div class="actions" style="justify-content:flex-start">${v.off ? `<button class="btn" data-action="matchups-toggle" data-on="1">${icon('play', 15)} Reprendre</button>` : `<button class="btn" data-action="matchups-toggle" data-on="0">Mettre en pause</button>`}${maintenance() ? `<button class="btn" data-action="maint-set" data-on="0">Terminer la maintenance</button>` : v.key && !v.off && adcProgress().done < AdcMemo.LIST.length ? `<button class="btn" data-action="maint-set" data-on="1">Relancer la maintenance</button>` : ''}</div></div>`;
 }
