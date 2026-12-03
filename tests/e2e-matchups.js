@@ -116,7 +116,7 @@ function launch(dataDir, cloudUrl, riotUrl) {
   // Counterpicks : bandeau avec les chiffres, Jinx pas encore à 1 000 parties
   assert.ok(/duels d'ADC analysés sur \d+ parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\)/.test(r.fiche.join(' ')), JSON.stringify(r.fiche));
   assert.ok(/En attente : pas encore 100 parties sur deux de ses matchups \(le plus joué en a \d+\)|Provisoire/.test(r.jinx), r.jinx);
-  assert.ok(/Provisoire · chargement \d+ % · [\d  ]+ duels/.test(r.chargeJinx), r.chargeJinx);
+  assert.ok(/(Provisoire|En attente) · \d+ % · [\d  ]+ duels/.test(r.chargeJinx), r.chargeJinx);
   assert.ok(/Fiches définitives : 0 ADC sur 24 ; les autres sont provisoires/.test(r.fiche.join(' ')), JSON.stringify(r.fiche));
 
   assert.ok(r.ficheOuverte && r.chargeJinx2 !== r.chargeJinx, 'la fiche ouverte se met à jour : ' + r.chargeJinx + ' → ' + r.chargeJinx2);

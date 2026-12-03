@@ -163,9 +163,9 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(mid.onglet, 'Mid •');
   assert.deepStrictEqual(mid.tuiles, ['Ahri:45 %'], 'hors ADC : seulement les fiches complètes');
   assert.ok(!mid.range && !mid.ahri.range, 'pas de range hors ADC');
-  assert.strictEqual(mid.tri, 'Les plus joués');
+  assert.strictEqual(mid.tri, 'les plus joués');
   assert.strictEqual(mid.placeholder, 'Chercher un champion…');
-  assert.strictEqual(mid.ahri.info, '9 000 parties à ce poste, présent dans 45 % des duels.');
+  assert.strictEqual(mid.ahri.info, '9 000 parties à ce poste sur 20 000 duels au mid.');
   assert.ok(/Bons picks contre Ahri.*Mauvais picks contre Ahri/.test(mid.ahri.titres), mid.ahri.titres);
   assert.strictEqual(mid.ahri.bons, '1 Orianna 54,0 % 2 500 parties · +200 sûr 2 Taliyah 53,3 % 1 200 parties · +80 sûr');
   assert.strictEqual(mid.ahri.mauvais, '1 Zed 45,0 % 1 000 parties · −100 sûr 2 Viktor 48,0 % 2 000 parties · −80 à confirmer 3 Syndra 48,3 % 3 000 parties · −100 à confirmer 4 Sylas 48,7 % 1 500 parties · −40 à confirmer');
@@ -197,7 +197,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(ez.bons, '1 Zeri 56,1 % 684 parties · +84 sûr 2 Jinx 55,0 % 10 000 parties · +1 000 sûr 3 Miss Fortune 50,0 % 466 parties · 0 neutre', 'une seule liste triée au % réel, provisoires marqués');
   assert.strictEqual(ez.mauvais, '1 Samira 47,1 % 187 parties · −11 à confirmer', 'mêmes seuils pour les provisoires');
   assert.strictEqual(ez.neutres, '', 'Miss Fortune 50 % complète les bons (badge neutre), jamais dans les mauvais');
-  assert.strictEqual(ez.charge, 'Provisoire · chargement 38 % · 11 337 duels');
+  assert.strictEqual(ez.charge, 'Provisoire · 38 % · 11 337 duels');
   assert.ok(/le plus joué en a 900\)/.test(memo.fiches.Nilah.reste), memo.fiches.Nilah.reste);
   assert.ok(/48 900 duels d'ADC analysés sur 123 456 parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\), du 02\/11\/2026 au 01\/12\/2026, mis à jour il y a \d+ min\. Fiches définitives : 1 ADC sur 24 ; les autres sont provisoires et se complètent au fil des parties\./.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
   assert.ok(!/LoLalytics/i.test(memo.infos.join(' ')), 'plus de LoLalytics');

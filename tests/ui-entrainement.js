@@ -30,7 +30,7 @@ module.exports = async function ({ app, win, fs, path }) {
       // poste du joueur (Mid) par défaut : pas de range, champions du mid du plus joué au moins joué
       out.mid = { onglet: await js(`(document.querySelector('#page .am-roles button.on') || {}).textContent`), tuiles: (await js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => t.dataset.id + ':' + t.querySelector('.am-tr').textContent)`)), range: await js(`!!document.querySelector('#page .am-inline .am-range, #page .am-inline .am-diff')`), tri: await js(`document.querySelector('#page .am-inline [data-action="memo-sort"]').textContent`), placeholder: await js(`document.querySelector('#page [data-input="memoq"]').placeholder`) };
       await click('#page .am-inline .am-tile[data-id="Ahri"]');
-      out.mid.ahri = await js(`(() => { const d = document.querySelector('#page .am-detail'); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { info: d.querySelector('.am-rank').innerText.replace(/\\s+/g, ' '), neutres: (d.querySelector('.am-neutral') || {}).innerText || '', bons: col[0], mauvais: col[1], charge: d.querySelector('.am-load span').innerText.replace(/\\s+/g, ' '), range: !!d.querySelector('.am-range'), titres: d.querySelector('.am-cols').innerText.replace(/\\s+/g, ' ') }; })()`);
+      out.mid.ahri = await js(`(() => { const d = document.querySelector('#page .am-detail'); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { info: d.querySelector('.am-rank').innerText.replace(/\\s+/g, ' '), neutres: (d.querySelector('.am-neutral') || {}).innerText || '', bons: col[0], mauvais: col[1], charge: (d.querySelector('.am-load').innerText + ' · ' + d.querySelector('.am-duels').innerText).replace(/\\s+/g, ' '), range: !!d.querySelector('.am-range'), titres: d.querySelector('.am-cols').innerText.replace(/\\s+/g, ' ') }; })()`);
       out.mid.info = await js(`document.querySelector('#page .am-inline .dr-info').innerText.replace(/\\s+/g, ' ')`);
       await js(`document.querySelector('#page .am-inline .am-tools').scrollIntoView({ block: 'start' }); 0`);
       await shot('e0-fiche-memoire-mid');
@@ -39,10 +39,10 @@ module.exports = async function ({ app, win, fs, path }) {
       await click('#page .am-inline [data-action="memo-role"][data-v="ADC"]');
       await until(`document.querySelectorAll('#page .am-inline .am-tile').length === 24`);
       // grille d'icônes, puis la fiche de l'ADC cliqué
-      const tiles = () => js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => ({ id: t.dataset.id, nom: t.querySelector('b').textContent, range: t.querySelector('.am-tr').textContent, diff: (t.querySelector('.am-diff') || {}).textContent || '', pastille: ((t.querySelector('.am-dot') || {}).className || '').replace('am-dot', '').trim(), img: !!t.querySelector('img') }))`);
+      const tiles = () => js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => ({ id: t.dataset.id, nom: t.querySelector('b').textContent, range: t.querySelector('.am-tr').textContent, diff: (t.querySelector('.am-diff') || {}).textContent || '', pastille: t.dataset.st || '', img: !!t.querySelector('img') }))`);
       const fiche = async id => {
         if (!(await js(`!!document.querySelector('#page .am-inline .am-detail[data-id="${id}"]')`))) await click(`#page .am-inline .am-tile[data-id="${id}"]`);
-        return js(`(() => { const d = document.querySelector('#page .am-inline .am-detail'); const t = sel => ((d.querySelector(sel) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: d.dataset.id, nom: t('h3'), range: t('.am-range > b'), ext: t('.am-ext'), rang: t('.am-rank'), bons: col[0] || '', mauvais: col[1] || '', titres: t('.am-cols'), reste: t('.am-none'), neutres: t('.am-neutral'), charge: t('.am-load span') }; })()`);
+        return js(`(() => { const d = document.querySelector('#page .am-inline .am-detail'); const t = sel => ((d.querySelector(sel) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: d.dataset.id, nom: t('h3'), range: t('.am-rnum'), ext: t('.am-ext'), rang: t('.am-rank'), bons: col[0] || '', mauvais: col[1] || '', titres: t('.am-cols'), reste: t('.am-none'), neutres: t('.am-neutral'), charge: t('.am-load') + ' · ' + t('.am-duels') }; })()`);
       };
       out.memo = { lignes: await tiles(), vide: await js(`document.querySelector('#page .am-inline .am-detail').innerText.replace(/\\s+/g, ' ')`), infos: await js(`[...document.querySelectorAll('#page .am-inline .dr-info, #page .am-inline .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
       await shot('e0-fiche-memoire');
@@ -51,7 +51,7 @@ module.exports = async function ({ app, win, fs, path }) {
       await shot('e0-fiche-memoire-ezreal');
       out.memo.fiches = { Ezreal: ez, Nilah: await fiche('Nilah'), Caitlyn: await fiche('Caitlyn'), Jinx: await fiche('Jinx') };
       out.memo.jinx = await tiles();
-      out.memo.aide = await js(`document.querySelector('#page .am-inline .am-tools').innerText.replace(/\\s+/g, ' ')`);
+      out.memo.aide = await js(`document.querySelector('#page .am-inline .am-help').innerText.replace(/\\s+/g, ' ')`);
       out.memo.legende = await js(`document.querySelector('#page .am-detail .am-legend').innerText.replace(/\\s+/g, ' ')`);
       await js(`document.querySelector('#page .am-inline .am-split').scrollIntoView({ block: 'start' }); 0`);
       await shot('e0-fiche-memoire-jinx');
