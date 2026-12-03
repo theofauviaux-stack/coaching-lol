@@ -965,9 +965,10 @@ h2.am-title { margin: 0; font: 800 28px/1.1 Manrope, sans-serif; letter-spacing:
 .am-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 3px 9px; min-width: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s; }
 .am-tile:hover { border-color: var(--line-2); transform: translateY(-1px); }
 .am-tile.sel { border-color: var(--accent); background: var(--accent-dim); box-shadow: 0 0 0 4px rgba(195, 236, 127, .07); }
-.am-ring { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; border: 2px solid var(--line-2); box-sizing: border-box; }
+.am-ring { display: block; width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--line-2); box-sizing: border-box; overflow: hidden; background: var(--panel-2); }
 .am-ring.ok { border-color: var(--accent); } .am-ring.prov { border-color: var(--amber); } .am-ring.wait { border-color: var(--line-2); border-style: dashed; }
-.am-tface { width: 44px; height: 44px; border-radius: 50%; display: block; background: var(--panel-2); }
+/* le portrait remplit tout l'anneau ; object-view-box rogne le cadre sombre des icônes Riot */
+.am-tface { width: 100%; height: 100%; border-radius: 50%; display: block; background: var(--panel-2); object-fit: cover; object-view-box: inset(8%); }
 .am-tile b { font-size: 12px; letter-spacing: -.01em; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .am-tr { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .am-diff { font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -982,11 +983,11 @@ h2.am-title { margin: 0; font: 800 28px/1.1 Manrope, sans-serif; letter-spacing:
 .am-eye svg { width: 56px; height: 56px; opacity: .9; }
 .am-dhead { display: flex; align-items: center; gap: 18px; }
 .am-port { position: relative; width: 96px; height: 96px; flex: none; }
-.am-port svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.am-port svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
 .am-port circle { fill: none; stroke-width: 4; }
 .am-port .trk { stroke: var(--line); } .am-port .val { stroke: var(--amber); stroke-linecap: round; transition: stroke-dasharray .5s var(--ease); }
 .am-port.ok .val { stroke: var(--accent); } .am-port.wait .val, .am-port.none .val { stroke: var(--faint); }
-.am-dface { position: absolute; inset: 10px; width: 76px; height: 76px; border-radius: 50%; }
+.am-dface { position: absolute; inset: 5px; width: 86px; height: 86px; border-radius: 50%; object-fit: cover; object-view-box: inset(8%); background: var(--panel-2); }
 .am-hname { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
 .am-dhead h3 { margin: 0; font: 800 30px/1.05 Manrope, sans-serif; letter-spacing: -.02em; color: var(--text); }
 .am-note { color: var(--muted); font-size: 12.5px; }
@@ -1031,7 +1032,7 @@ h2.am-title { margin: 0; font: 800 28px/1.1 Manrope, sans-serif; letter-spacing:
 .am-pbar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 .am-pbar.red i { background: var(--red); } .am-pbar.fill i { background: var(--faint); }
 .am-rk { position: absolute; left: -6px; top: -6px; z-index: 1; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 3px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line-2); font: 700 10px/14px Manrope, sans-serif; font-style: normal; color: var(--muted); text-align: center; }
-.am-ico { width: 34px; height: 34px; border-radius: 50%; display: block; }
+.am-ico { width: 34px; height: 34px; border-radius: 50%; display: block; object-fit: cover; object-view-box: inset(8%); }
 .am-pick.prov { opacity: .62; }
 .am-pick .am-badge { font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; padding: 3px 8px; border-radius: 99px; white-space: nowrap; letter-spacing: .02em; }
 .am-badge.sure.ok { background: var(--accent-dim); color: var(--accent); }
