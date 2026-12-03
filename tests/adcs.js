@@ -1,4 +1,4 @@
-// Fiche mémoire ADC : liste des 25 ADC, notes de range, arrondis, clés des matchups.
+// Counterpicks ADC : liste des 25 ADC, notes de range, arrondis, clés des matchups.
 // (Le choix des picks d'après les totaux de l'API Riot est testé dans tests/matchups.js.)
 const assert = require('assert');
 const A = require('../renderer/adcs');
@@ -93,4 +93,4 @@ assert.strictEqual(A.picks('Caitlyn', pairs).top, 1000);
   assert.deepStrictEqual(p3.bad.map(e => [e.id, !!e.fill]), [['Samira', false], ['Sivir', false], ['Xayah', true]]);
   assert.strictEqual(p3.neutral, 1, 'Vayne 50 % : pas affiché');
 }
-console.log('✅ Fiche mémoire ADC (liste, notes, arrondis, clés des matchups) : OK');
+console.log('✅ Counterpicks ADC (liste, notes, arrondis, clés des matchups) : OK');

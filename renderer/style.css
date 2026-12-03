@@ -933,7 +933,7 @@ a.an-time { color: var(--accent); font-weight: 700; cursor: pointer; text-decora
 .excard .drill-go { margin: 4px 0 8px; }
 .cs-stop { display: flex; flex-direction: column; gap: 8px; }
 .cs-stop .cs-big b.red { color: var(--red); } .cs-stop .cs-big b.ok { color: var(--accent); }
-/* fiche mémoire ADC */
+/* Counterpicks (ex-fiche mémoire ADC) */
 .am-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
 .am-tools .small b { color: var(--text); }
 .am-range { display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 10px; }
@@ -1012,7 +1012,7 @@ i.am-dface, i.am-ico { display: block; background: var(--panel-2); }
 .am-cols h4 small { flex-basis: 100%; padding-left: 20px; font-weight: 500; color: var(--faint); font-size: 11px; }
 .am-neutral { font-size: 11.5px; color: var(--faint); margin-top: 8px; }
 
-/* maintenance des fiches mémoire ADC (1.6.39) */
+/* maintenance des Counterpicks ADC (1.6.39) */
 .maint-page { max-width: 560px; margin: 60px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .maint-page h1 { margin: 0; font: 800 26px Manrope, sans-serif; }
 .maint-page p { margin: 0; color: var(--muted); line-height: 1.55; }

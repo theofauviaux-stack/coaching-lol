@@ -509,7 +509,7 @@ async function bookingAction({ action, id, start }) {
 // ---------------------------------------------------------------- synchro Riot (silencieuse, ordinateur du coach)
 async function runSync(playerIds) {
   const key = getSecret('apiKey');
-  if (syncing || polling || !key || maintenanceOn()) return; // maintenance : l'API Riot sert aux fiches mémoire
+  if (syncing || polling || !key || maintenanceOn()) return; // maintenance : l'API Riot sert aux Counterpicks
   syncing = true;
   const client = new RiotClient(key, { base: RIOT_BASE });
   const players = store.data.players.filter(p => !playerIds || playerIds.includes(p.id));
@@ -2346,7 +2346,7 @@ async function refreshDDragon() {
     const s = store.data.settings;
     if (v && (v !== s.ddVersion || !s.champs || !s.champKeys || !s.spellKeys || !s.perkIcons || !s.items || !s.ranges)) {
       // noms français des champions (l'API Riot donne « MonkeyKing », « JarvanIV »… : on affiche « Wukong », « Jarvan IV »)
-      // et range d'auto de chaque champion (fiche mémoire ADC)
+      // et range d'auto de chaque champion (Counterpicks ADC)
       try {
         const cj = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/champion.json`)).json();
         const champs = {};
@@ -2386,7 +2386,7 @@ async function refreshDDragon() {
 }
 
 // ---------------------------------------------------------------- matchups ADC (API Riot, ordinateur du coach)
-// La fiche mémoire ADC : l'app du coach lit en fond des parties classées de joueurs Diamant+ (EUW, Corée,
+// Les Counterpicks (ex-fiche mémoire) : l'app du coach lit en fond des parties classées de joueurs Diamant+ (EUW, Corée,
 // Amérique du Nord, 30 derniers jours) et compte victoire ou défaite de chaque duel d'ADC bot (src/matchups.js).
 // Le résumé va dans settings.matchups, envoyé aux joueurs avec le reste (au plus une fois par heure).
 let matchups = null;
@@ -2396,10 +2396,10 @@ function matchupsView() {
   if (!isCoachMachine()) return null;
   return { off: !!store.data.settings.matchupsOff, key: !!getSecret('apiKey'), status: matchups ? matchups.status() : null };
 }
-// Avancement de la fiche mémoire, écrit toutes les 10 min dans « Analyses pour Claude » (lu par la notification
+// Avancement des Counterpicks, écrit toutes les 10 min dans « Analyses pour Claude » (lu par la notification
 // quotidienne sur le téléphone du coach). Pas de clé ni de donnée de joueur : seulement des totaux.
 // ---------------------------------------------------------------- maintenance (1.6.39)
-// Tant que les 25 fiches mémoire ADC ne sont pas définitives, l'ordinateur du coach n'utilise l'API Riot que pour
+// Tant que les 25 fiches ADC des Counterpicks ne sont pas définitives, l'ordinateur du coach n'utilise l'API Riot que pour
 // les matchups : pas de synchro des joueurs, ni de rangs, ni d'« En direct ». L'EUW passe à pleine vitesse et la
 // limite par jour est levée. Les joueurs n'ont plus que Entraînement et Cours. Fin automatique quand les 25 fiches
 // sont définitives, au bout de MAINT_DAYS jours au plus, ou quand le coach l'arrête (Paramètres).
@@ -2424,7 +2424,7 @@ function setMaintenance(on, why) {
   applyMaintenanceSpeed();
   schedulePush(FAST ? 300 : 3000);
   if (was && !on) {
-    if (why !== 'coach') try { new Notification({ title: 'Maintenance terminée', body: why === 'fini' ? 'Les 25 fiches mémoire ADC sont définitives. Les synchros des joueurs reprennent.' : 'Maintenance arrêtée après ' + MAINT_DAYS + ' jours. Les synchros des joueurs reprennent.' }).show(); } catch (e) { /* pas de notification */ }
+    if (why !== 'coach') try { new Notification({ title: 'Maintenance terminée', body: why === 'fini' ? 'Les 25 fiches ADC des Counterpicks sont définitives. Les synchros des joueurs reprennent.' : 'Maintenance arrêtée après ' + MAINT_DAYS + ' jours. Les synchros des joueurs reprennent.' }).show(); } catch (e) { /* pas de notification */ }
     if (getSecret('apiKey') && store.data.players.length) setTimeout(() => runSync(), FAST ? 500 : 5000);
   }
 }
@@ -2481,7 +2481,7 @@ function startMatchups() {
       summaryEvery: FAST ? 1500 : 10 * 60e3,
       busy: region => region === 'euw' && (syncing || polling), // l'EUW laisse la place aux synchros des joueurs
       progressEvery: FAST ? 400 : 30000,
-      onProgress: () => { if (session && canEdit()) refreshView(); }, // fiche mémoire et Paramètres suivent le chargement
+      onProgress: () => { if (session && canEdit()) refreshView(); }, // Counterpicks et Paramètres suivent le chargement
       onSummary: sm => {
         store.data.settings.matchups = sm;
         writeMemoProgress(sm);
@@ -2992,7 +2992,7 @@ app.whenReady().then(async () => {
       }
       return require(process.env.COACHING_LOL_TEST)({ app, win, store, fs, path });
     }
-    checkMaintenance(); // maintenance des fiches mémoire ADC (avant la première synchro)
+    checkMaintenance(); // maintenance des Counterpicks ADC (avant la première synchro)
     if (getSecret('apiKey') && store.data.players.length) setTimeout(() => runSync(), 3000);
     setTimeout(pollRanks, 20000);
     setInterval(pollRanks, 5 * 60 * 1000);

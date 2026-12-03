@@ -1,5 +1,5 @@
 'use strict';
-// Fiche mémoire ADC (Accueil) : la range d'auto de chaque ADC bot et ses matchups contre les autres ADC.
+// Counterpicks (ex-fiche mémoire ADC, Accueil) : la range d'auto de chaque ADC bot et ses matchups contre les autres ADC.
 // - La range vient de Data Dragon (champion.json, stats.attackrange), relue à chaque patch par refreshDDragon (main.js).
 // - Les matchups sont calculés par l'app du coach avec l'API Riot (src/matchups.js) : parties classées solo de joueurs
 //   Diamant+ (EUW, Corée, Amérique du Nord), 30 derniers jours, victoire ou défaite de chaque duel d'ADC bot. Les totaux
@@ -127,7 +127,7 @@ const AdcMemo = (() => {
     };
   }
 
-  // Postes de la fiche mémoire : rôle du joueur dans l'app → teamPosition de Riot
+  // Postes des Counterpicks : rôle du joueur dans l'app → teamPosition de Riot
   const ROLES = [['Top', 'TOP'], ['Jungle', 'JUNGLE'], ['Mid', 'MIDDLE'], ['ADC', 'BOTTOM'], ['Support', 'UTILITY']];
   const posOf = role => (ROLES.find(r => r[0] === role) || ROLES[3])[1];
   const CHAMP_MIN = 50; // hors bot : un champion compte à son poste à partir de 50 parties

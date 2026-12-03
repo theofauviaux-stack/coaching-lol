@@ -1,5 +1,5 @@
 'use strict';
-// Matchups calculés par l'app du coach avec l'API Riot (fiche mémoire, par poste).
+// Matchups calculés par l'app du coach avec l'API Riot (Counterpicks, par poste).
 // Parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord), 30 derniers jours. Pour chaque partie,
 // on ne garde que les duels de chaque poste (les deux joueurs du même teamPosition) et le gagnant.
 // Bot (BOTTOM) : seulement les ADC de la liste, totaux dans p (comme avant la 1.6.37) ; autres postes (TOP, JUNGLE,

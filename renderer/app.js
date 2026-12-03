@@ -238,7 +238,7 @@ function render() {
   renderSidebar();
   renderTopbar();
   const focus = rememberFocus();
-  // maintenance des fiches mémoire ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
+  // maintenance des Counterpicks ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
   const maint = maintenance();
   const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
   const html = `<div class="wrap">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
@@ -607,7 +607,7 @@ function accueilCoach() {
   return `<h1>Bonjour coach</h1>
     <div class="sub">${n ? n + ' joueur' + (n > 1 ? 's' : '') + ' suivi' + (n > 1 ? 's' : '') + '. Les parties arrivent automatiquement.' : 'Ajoute ton premier joueur pour commencer.'}</div>
     ${bkNote}<div class="rows">${rows}${add}</div>
-    <h2>${icon('book', 18)} Fiches mémoire</h2>
+    <h2>${icon('book', 18)} Counterpicks</h2>
     <div class="rows">${memoRow()}</div>`;
 }
 
@@ -643,12 +643,12 @@ function accueilJoueur() {
     </div>
     ${ficheReminder(p)}
     ${booking}
-    <h2>${icon('book', 18)} Fiche mémoire</h2>
+    <h2>${icon('book', 18)} Counterpicks</h2>
     <div class="am-inline">${adcMemoBody()}</div>`;
 }
 
-// ======================================================================== FICHE MÉMOIRE ADC
-const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Fiche mémoire</b><span>Pour chaque poste, les picks au-dessus de 51 % et en dessous de 49 % contre chaque champion ; la range d'auto des ADC.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
+// ======================================================================== COUNTERPICKS (ex-fiche mémoire ADC)
+const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="tile">${icon('book', 20)}</div><div class="t"><b>Counterpicks</b><span>Pour chaque poste, les picks au-dessus de 51 % et en dessous de 49 % contre chaque champion ; la range d'auto des ADC.</span></div><div class="go">${icon('arrow', 18)}</div></div>`;
 
 // Fiche ouverte en fenêtre (coach) ou affichée sur l'accueil du joueur
 const memoAgain = () => { if (memoIsOpen()) openMemo(); else render(); };
@@ -660,7 +660,7 @@ function openMemo() {
 
 // Fenêtre (accueil du coach) ; chez le joueur, le corps est affiché directement sur l'accueil.
 function adcMemo() {
-  return `<div class="mo-head"><h2>${icon('book', 17)} Fiche mémoire</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>${adcMemoBody()}`;
+  return `<div class="mo-head"><h2>${icon('book', 17)} Counterpicks</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>${adcMemoBody()}`;
 }
 
 function adcMemoBody() {
@@ -2037,7 +2037,7 @@ function settingsJoueur(p) {
       <div class="actions" style="justify-content:flex-start"><button class="btn danger" data-action="delete-player" data-id="${p.id}">${icon('trash', 15)} Supprimer ${esc(p.riotId)}</button></div></div>`;
 }
 
-// Matchups de chaque poste : collecte en fond avec la clé Riot (fiche mémoire)
+// Matchups de chaque poste : collecte en fond avec la clé Riot (Counterpicks)
 // Limite de parties lues par jour atteinte : la collecte reprend à minuit UTC (heure locale affichée).
 function quotaNote(mu) {
   if (!mu || !mu.full || mu.full !== new Date().toISOString().slice(0, 10)) return '';
@@ -2045,7 +2045,7 @@ function quotaNote(mu) {
   return ` (limite du jour atteinte : ${Number(mu.quota || 0).toLocaleString('fr-FR')} parties lues ; reprise à ${t.getHours()} h)`;
 }
 
-// ---------------------------------------------------------------- maintenance (fiches mémoire ADC)
+// ---------------------------------------------------------------- maintenance (Counterpicks ADC)
 const MAINT_OPEN = ['entrainement', 'cours']; // pages qui n'utilisent pas l'API Riot
 const maintenance = () => { const m = (D().settings || {}).maintenance; return m && m.on ? m : null; };
 function adcProgress() {
@@ -2068,7 +2068,7 @@ function pageMaintenance() {
   return `<div class="maint-page">
     <div class="maint-ico">${icon('clock', 30)}</div>
     <h1>Maintenance en cours</h1>
-    <p>Le coach termine le chargement des fiches mémoire ADC : en attendant, l'app ne récupère plus tes parties. <b>Entraînement</b> et <b>Cours</b> restent ouverts.</p>
+    <p>Le coach termine le chargement des Counterpicks ADC : en attendant, l'app ne récupère plus tes parties. <b>Entraînement</b> et <b>Cours</b> restent ouverts.</p>
     ${maintGauge()}
     <div class="actions" style="justify-content:center"><button class="btn primary" data-action="go" data-page="entrainement">${icon('play', 15)} Entraînement</button><button class="btn" data-action="go" data-page="cours">${icon('book', 15)} Cours</button></div>
     <div class="muted small">Depuis le ${esc(new Date(m.since).toLocaleDateString('fr-FR'))}. Ça se termine tout seul quand les 25 fiches sont définitives (${MAINT_MAX_DAYS} jours au plus).</div>
@@ -2077,7 +2077,7 @@ function pageMaintenance() {
 const MAINT_MAX_DAYS = 14;
 function maintBanner() {
   const p = adcProgress();
-  return `<div class="maint-banner">${icon('clock', 16)}<span><b>Maintenance</b> · synchros des joueurs, rangs et « En direct » arrêtés pour finir les fiches mémoire ADC : <b>${p.done} / ${p.total}</b> définitives, chargement ${p.load} %. Les joueurs n'ont que Entraînement et Cours.</span><button class="btn" data-action="maint-set" data-on="0">Terminer la maintenance</button></div>`;
+  return `<div class="maint-banner">${icon('clock', 16)}<span><b>Maintenance</b> · synchros des joueurs, rangs et « En direct » arrêtés pour finir les Counterpicks ADC : <b>${p.done} / ${p.total}</b> définitives, chargement ${p.load} %. Les joueurs n'ont que Entraînement et Cours.</span><button class="btn" data-action="maint-set" data-on="0">Terminer la maintenance</button></div>`;
 }
 
 function matchupsSection() {
@@ -2088,9 +2088,9 @@ function matchupsSection() {
   const nb = n => Number(n || 0).toLocaleString('fr-FR');
   const errs = st ? st.regions.filter(r => r.error) : [];
   const line = !v.key ? '<span class="dot err"></span>Il faut une clé API Riot (ci-dessus) pour calculer les matchups.'
-    : v.off ? '<span class="dot"></span>En pause : la fiche mémoire garde les derniers matchups calculés.'
+    : v.off ? '<span class="dot"></span>En pause : les Counterpicks gardent les derniers matchups calculés.'
       : `<span class="dot ${errs.length ? 'err' : 'on'}"></span>En cours${st ? ` · aujourd'hui ${nb(st.today)} parties lues${st.quota && isFinite(st.quota) ? ' sur ' + nb(st.quota) : ' (pas de limite pendant la maintenance)'}` : ''}${mu ? ` · 30 derniers jours : ${nb(mu.matches)} parties (${nb(mu.games)} duels d'ADC${['TOP', 'JUNGLE', 'MIDDLE', 'UTILITY'].map(k => mu.roles && mu.roles[k] ? `, ${nb(mu.roles[k].games)} ${{ TOP: 'au top', JUNGLE: 'en jungle', MIDDLE: 'au mid', UTILITY: 'de supports' }[k]}` : '').join('')}), mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}` : ''}.`;
-  return `<div class="section"><h3>${icon('book', 17)} Matchups (fiche mémoire)</h3>
+  return `<div class="section"><h3>${icon('book', 17)} Matchups (Counterpicks)</h3>
     <div class="muted small">L'app lit en fond, avec ta clé Riot, des parties classées de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours, et compte victoire ou défaite de chaque duel de poste (top, jungle, mid, ADC bot, support). Les joueurs reçoivent le résultat par le serveur. Hors maintenance, l'EUW tourne à mi-vitesse pour ne pas ralentir les synchros de tes joueurs ; l'app doit rester ouverte.</div>
     <div class="status-line" style="margin-top:10px">${line}</div>
     ${st && st.targets && st.targets.length ? `<div class="muted small" style="margin-top:6px">${icon('search', 13)} Ciblage des ADC rares : ${st.targets.map(id => esc((champInfo(id) || [0, id])[1])).join(', ')}. Les ADC plus joués sont tous définitifs : la moitié des joueurs lus sont maintenant des joueurs vus sur ces ADC (${nb(st.targeted)} lus, ${nb(st.waiting)} en attente).</div>` : ''}
@@ -2979,7 +2979,7 @@ window.api.onLiveResult(r => { if (isCoach()) showResult(r); }); // jamais chez 
 window.api.onData(d => {
   state.data = d;
   analysisLiveUpdate();
-  if (memoIsOpen()) openMemo(); // fiche mémoire ADC ouverte : elle suit le chargement des matchups
+  if (memoIsOpen()) openMemo(); // Counterpicks ouverts : ils suivent le chargement des matchups
   if (isTyping() || !$('#modal').classList.contains('hidden')) { state.pending = true; if (!$('#app').classList.contains('hidden')) renderSidebar(); return; }
   render();
 });

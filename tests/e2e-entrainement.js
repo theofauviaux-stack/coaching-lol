@@ -157,8 +157,8 @@ function launch(phase, dataDir, url, lolUrl) {
   const rc = JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-coach2.json'), 'utf8'));
   assert.ok(!rj.exception, rj.exception);
   assert.ok(!rc.exception, rc.exception);
-  // fiche mémoire ADC : 25 ADC, ranges de Data Dragon triées, matchups de Jinx, écarts de range
-  // fiche mémoire du poste du joueur (Mid) : pas de range ; champions du mid (Teemo sous 1 % des duels : absent)
+  // Counterpicks ADC : 25 ADC, ranges de Data Dragon triées, matchups de Jinx, écarts de range
+  // Counterpicks du poste du joueur (Mid) : pas de range ; champions du mid (Teemo sous 1 % des duels : absent)
   const mid = rj.mid;
   assert.strictEqual(mid.onglet, 'Mid •');
   assert.deepStrictEqual(mid.tuiles, ['Ahri:45 %'], 'hors ADC : seulement les fiches complètes');
@@ -209,13 +209,13 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(/Aucun ADC ne correspond à « zzz »/.test(memo.recherche.rien), memo.recherche.rien);
   assert.strictEqual(memo.recherche.apres, 25);
   assert.deepStrictEqual([memo.parNom[0], memo.parNom[24]], ['Aphelios', 'Zeri']);
-  // accueil du joueur : plus de liens vers les pages ; stats, réservation puis fiche mémoire affichée sur la page
+  // accueil du joueur : plus de liens vers les pages ; stats, réservation puis Counterpicks affichée sur la page
   assert.deepStrictEqual(rj.accueil.stats, ['Rang actuel', 'Victoires (20 dernières)', 'Forme récente', 'Prochaine séance']);
   assert.deepStrictEqual(rj.accueil.liens, [], 'plus de liens Tableau de bord, Parties, Séances, Mes objectifs');
-  assert.deepStrictEqual(rj.accueil.titres.filter(t => t !== 'Fiches à remplir'), ['Réserver un coaching', 'Fiche mémoire']);
+  assert.deepStrictEqual(rj.accueil.titres.filter(t => t !== 'Fiches à remplir'), ['Réserver un coaching', 'Counterpicks']);
   assert.ok(rj.accueil.ficheSurPage && !rj.accueil.boutonFiche && rj.memo.fenetre === false, 'fiche sur la page, pas en fenêtre');
   assert.strictEqual(rj.memo.lignes.length, 25);
-  assert.ok(/Fiche mémoire/.test(rc.memoCoach || ''), 'fiche sur l\'accueil du coach : ' + rc.memoCoach);
+  assert.ok(/Counterpicks/.test(rc.memoCoach || ''), 'Counterpicks sur l\'accueil du coach : ' + rc.memoCoach);
   // page Entraînement
   assert.deepStrictEqual(rj.cartes, ['Farm 10 minutes', 'Full clear chronométré', 'Duel de cartes (Twisted Fate)', 'Tennis de Mundo', '1v1 de lane']);
   assert.ok(/CS à 10 min ≥ 80/.test(rj.cibleFarm), 'cible de la séance : ' + rj.cibleFarm);

@@ -22,7 +22,7 @@ module.exports = async function ({ app, win, fs, path }) {
     } else if (process.env.PHASE === 'joueur') {
       await type('7391');
       await until(`state.data.session && state.data.session.role === 'joueur'`);
-      // fiche mémoire ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
+      // Counterpicks ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
       await until(`!!(state.data.settings.ranges && state.data.settings.ranges.caitlyn)`, 40000);
       // accueil du joueur : stats, réservation, puis la fiche affichée directement (pas de fenêtre)
       out.accueil = await js(`({ titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), stats: [...document.querySelectorAll('#page .stats-strip .k')].map(k => k.textContent.trim()), liens: [...document.querySelectorAll('#page .row-link[data-action="go"]')].map(r => r.dataset.page), boutonFiche: !!document.querySelector('#page [data-action="adc-memo"]'), ficheSurPage: !!document.querySelector('#page .am-inline .am-grid') })`);

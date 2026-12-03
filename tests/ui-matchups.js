@@ -17,7 +17,7 @@ module.exports = async function ({ app, win, fs, path }) {
     // Paramètres › Général : état de la collecte, pause, reprise
     await js(`state.page = 'parametres'; state.settingsTab = 'general'; render(); 0`);
     await until(`!!document.querySelector('[data-action="matchups-toggle"]')`);
-    const section = `[...document.querySelectorAll('#page .section')].find(x => /Matchups \\(fiche mémoire\\)/.test(x.innerText))`;
+    const section = `[...document.querySelectorAll('#page .section')].find(x => /Matchups \\(Counterpicks\\)/.test(x.innerText))`;
     out.parametres = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
     await js(`${section}.scrollIntoView(); 0`);
     await shot('m1-parametres');
@@ -40,7 +40,7 @@ module.exports = async function ({ app, win, fs, path }) {
     out.maint.apres = await js(`${section}.innerText.replace(/\\s+/g, ' ')`);
     out.maint.bandeauApres = await js(`!!document.querySelector('.maint-banner')`);
     out.maint.vitesse = await js(`(async () => (await window.api.toggleMatchups(true)).data.matchupsView.status.quota)()`);
-    // fiche mémoire sur l'accueil
+    // Counterpicks sur l'accueil
     await js(`state.page = 'accueil'; render(); 0`);
     await until(`!!document.querySelector('#page [data-action="adc-memo"]')`);
     await js(`document.querySelector('#page [data-action="adc-memo"]').click(); 0`);
