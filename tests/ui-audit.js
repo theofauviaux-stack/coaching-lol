@@ -200,6 +200,10 @@ module.exports = async function ({ app, win, fs, path }) {
                 const ok = await js(`!!document.querySelector('#w-${w.id} .cs-adc-h img')`);
                 if (!ok) r.sansImage.push(nm);
               }
+              // les icônes doivent vraiment s'afficher (Kai'Sa et Vel'Koz étaient en 404 avant la 1.6.57)
+              await js(`Promise.all([...document.querySelectorAll('#w-${w.id} img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 8000); })))`);
+              r.iconesCassees = await js(`[...document.querySelectorAll('#w-${w.id} .cs-champ')].filter(b => { const i = b.querySelector('img'); return !i || !i.naturalWidth; }).map(b => b.innerText.trim())`);
+              if (r.iconesCassees.length) pb(where, 'icônes non affichées : ' + r.iconesCassees.join(', '));
               await shotEl(W(w.id), `w-${w.id}`);
             } else if (w.w === 'roam') {
               const n = await js(`document.querySelectorAll('#w-${w.id} [data-action="c-roam"]').length`);

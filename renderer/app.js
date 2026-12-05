@@ -72,7 +72,18 @@ const gameName = p => String(p ? p.riotId : '').split('#')[0];
 const initials = s => String(s || '?').replace(/[^A-Za-zÀ-ÿ0-9 ]/g, ' ').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
 // champions : noms français et images Data Dragon
-const champInfo = c => (D() && D().settings.champs && D().settings.champs[String(c || '').toLowerCase()]) || null;
+// un champion par son id Riot (« Kaisa ») ou par son nom (« Kai'Sa », « Wukong », « Nunu & Willump ») : sans accents, espaces ni apostrophes
+const champNorm = c => String(c || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const champByName = new WeakMap();
+const champInfo = c => {
+  const m = D() && D().settings.champs;
+  if (!m || !c) return null;
+  const k = String(c).toLowerCase();
+  if (m[k]) return m[k];
+  let idx = champByName.get(m);
+  if (!idx) { idx = {}; for (const v of Object.values(m)) { idx[champNorm(v[0])] = v; idx[champNorm(v[1])] = v; } champByName.set(m, idx); }
+  return idx[champNorm(c)] || null;
+};
 const champImg = c => {
   const v = D() && D().settings.ddVersion;
   if (!v || !c) return '';
