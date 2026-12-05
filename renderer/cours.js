@@ -345,9 +345,9 @@ const Cours = (() => {
       const a = Courses.ADCS.find(x => x.name === s.pick);
       const card = a ? `<div class="cs-adc">
           <div class="cs-adc-h">${img(a.name, 'cs-cimg big')}<div><b>${esc(a.name)}</b><div class="row" style="gap:6px;margin-top:4px"><span class="chip ${P[a.profile].k}">${esc(P[a.profile].t)}</span><span class="chip ${a.roam <= 1 ? 'accent' : a.roam === 2 ? 'amber' : 'red'}">${esc(Courses.ROAM_LABEL[a.roam])}</span></div></div></div>
-          <h3>Ton gameplan en lane</h3><ul class="cs-list">${P[a.profile].plan.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-          <h3>Spécifique à ${esc(a.name)}</h3><p class="cs-p">${esc(a.note)}</p></div>` : '<div class="cs-adc empty">Choisis un ADC pour voir ton gameplan en lane.</div>';
-      return `${wHead('players', 'Ton ADC')}<div class="chips" style="margin-bottom:10px">${chips}</div><div class="cs-adcwrap"><div class="cs-champs">${grid}</div>${card}</div>`;
+          <h3>${b.forAdc ? 'Le plan de lane de ton support' : 'Ton gameplan en lane'}</h3><ul class="cs-list">${P[a.profile].plan.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+          <h3>Spécifique à ${esc(a.name)}</h3><p class="cs-p">${esc(a.note)}</p></div>` : `<div class="cs-adc empty">${b.forAdc ? 'Choisis ton champion pour voir le plan de lane de ton support.' : 'Choisis un ADC pour voir ton gameplan en lane.'}</div>`;
+      return `${b.home ? '' : wHead('players', 'Ton ADC')}<div class="chips" style="margin-bottom:10px">${chips}</div><div class="cs-adcwrap"><div class="cs-champs">${grid}</div>${card}</div>`;
     },
 
     // ---------------------------------------------------------------- roam ou pas (cours support)
@@ -649,5 +649,30 @@ const Cours = (() => {
     return Courses.LIST.filter(c => { const s = status(p, c); return s.assigned && !s.done; }).length;
   }
 
-  return { page, click, input, change, badge, status, advice };
+  // « Lire ton ADC » (cours Support Season 16) sur l'accueil des joueurs support et ADC (1.6.58).
+  // Un ADC voit d'abord la fiche de son champion le plus joué sur ses 30 dernières parties au poste.
+  function homeAdc(p) {
+    if (!p || !['Support', 'ADC'].includes(p.role)) return '';
+    const forAdc = p.role === 'ADC';
+    const b = { id: 'home-adc', w: 'adc', home: true, forAdc };
+    const s = W(b.id);
+    if (s.pick === undefined) {
+      s.pick = null;
+      if (forAdc) {
+        const n = {};
+        for (const g of roleGames(p).slice(-30)) if (g.champion) n[g.champion] = (n[g.champion] || 0) + 1;
+        const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        for (const [id] of Object.entries(n).sort((x, y) => y[1] - x[1])) {
+          const ci = champInfo(id);
+          const a = Courses.ADCS.find(x => norm(x.name) === norm(ci ? ci[1] : id) || norm(x.name) === norm(id));
+          if (a) { s.pick = a.name; break; }
+        }
+      }
+    }
+    return `<h2>${icon('players', 18)} Lire ton ADC</h2>
+      <div class="sub cs-home-sub">${forAdc ? 'Ce que ton support doit jouer selon ton champion : le plan à caler avec lui pendant le loading screen.' : 'Ton gameplan en lane dépend de ton ADC : choisis-le pendant le loading screen.'} Tiré du cours Support Season 16.</div>
+      <div class="cs-w cs-w-adc cs-home" id="w-${b.id}">${WIDGETS.adc(b)}</div>`;
+  }
+
+  return { page, click, input, change, badge, status, advice, homeAdc };
 })();

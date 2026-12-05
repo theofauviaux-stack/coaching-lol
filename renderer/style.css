@@ -783,6 +783,9 @@ a.an-time { color: var(--accent); font-weight: 700; cursor: pointer; text-decora
 .cs-adc { padding: 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); animation: rise .25s var(--ease); }
 .cs-adc.empty { color: var(--muted); font-size: 13px; border-style: dashed; text-align: center; padding: 40px 14px; }
 .cs-adc-h { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+/* « Lire ton ADC » sur l'accueil des supports et des ADC */
+.cs-home { margin: 10px 0 0; background: var(--panel); border-color: var(--line); border-radius: 16px; padding: 16px 18px; }
+.cs-home-sub { margin: -6px 0 0; font-size: 13px; }
 .cs-adc-h b { font: 700 17px Manrope, sans-serif; }
 .cs-adc h3 { margin: 12px 0 6px; }
 .cs-verdict { display: flex; gap: 11px; padding: 12px 14px; border-radius: 10px; animation: rise .25s var(--ease); }

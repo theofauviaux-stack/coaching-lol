@@ -214,6 +214,17 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.deepStrictEqual(rj.accueil.stats, ['Rang actuel', 'Victoires (20 dernières)', 'Forme récente', 'Prochaine séance']);
   assert.deepStrictEqual(rj.accueil.liens, [], 'plus de liens Tableau de bord, Parties, Séances, Mes objectifs');
   assert.deepStrictEqual(rj.accueil.titres.filter(t => t !== 'Fiches à remplir'), ['Réserver un coaching', 'Counterpicks']);
+  // « Lire ton ADC » sur l'accueil : pas pour un mid ; un ADC voit son champion le plus joué (Kai'Sa), un support choisit son ADC
+  console.log('Lire ton ADC :', JSON.stringify(rj.lire));
+  assert.ok(!rj.lire.mid.titres.includes('Lire ton ADC'), rj.lire.mid.titres.join(' | '));
+  assert.ok(rj.lire.adc.titres.includes('Lire ton ADC'), rj.lire.adc.titres.join(' | '));
+  assert.strictEqual(rj.lire.adc.choisi, "Kai'Sa");
+  assert.strictEqual(rj.lire.adc.plan, 'Le plan de lane de ton support');
+  assert.ok(rj.lire.adc.icones >= 30, String(rj.lire.adc.icones));
+  assert.strictEqual(rj.lire.adcDraven.choisi, 'Draven');
+  assert.ok(rj.lire.support.titres.includes('Lire ton ADC'));
+  assert.strictEqual(rj.lire.support.choisi, 'Draven');
+  assert.strictEqual(rj.lire.support.plan, 'Ton gameplan en lane');
   assert.ok(rj.accueil.ficheSurPage && !rj.accueil.boutonFiche && rj.memo.fenetre === false, 'fiche sur la page, pas en fenêtre');
   assert.strictEqual(rj.memo.lignes.length, 24);
   assert.ok(/Counterpicks/.test(rc.memoCoach || ''), 'Counterpicks sur l\'accueil du coach : ' + rc.memoCoach);

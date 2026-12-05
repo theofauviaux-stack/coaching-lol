@@ -654,7 +654,8 @@ function accueilJoueur() {
     </div>
     ${ficheReminder(p)}
     ${booking}
-    <div class="am-inline">${adcMemoBody()}</div>`;
+    <div class="am-inline">${adcMemoBody()}</div>
+    ${Cours.homeAdc(p)}`;
 }
 
 // ======================================================================== COUNTERPICKS (ex-fiche mémoire ADC)

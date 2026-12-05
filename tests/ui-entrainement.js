@@ -58,6 +58,18 @@ module.exports = async function ({ app, win, fs, path }) {
       // un clic sur un pick ouvre sa fiche
       await click('#page .am-detail .am-pick[data-id="Twitch"]');
       out.memo.viaPick = await js(`document.querySelector('#page .am-detail').dataset.id`);
+      // « Lire ton ADC » : seulement sur l'accueil des supports et des ADC ; un ADC voit son champion le plus joué
+      const lire = () => js(`(() => { const w = document.querySelector('#w-home-adc'); return { titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), choisi: w && ((w.querySelector('.cs-adc-h b') || {}).textContent || ''), plan: w && ((w.querySelector('.cs-adc h3') || w.querySelector('.cs-adc.empty') || {}).textContent || ''), icones: w ? [...w.querySelectorAll('.cs-champ')].length : 0 }; })()`);
+      out.lire = { mid: await lire() };
+      await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', win: i % 2 === 0, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
+      out.lire.adc = await lire();
+      await js(`document.querySelector('#w-home-adc').scrollIntoView({ block: 'center' }); 0`);
+      await shot('e0-lire-ton-adc');
+      await click('#w-home-adc [data-action="c-adc"][data-v="Draven"]');
+      out.lire.adcDraven = await lire();
+      await js(`(() => { const p = player(); p.role = 'Support'; render(); return 0; })()`);
+      out.lire.support = await lire();
+      await js(`(() => { const p = player(); p.role = 'Mid'; D().games = D().games.filter(g => g.test !== 'lire'); render(); return 0; })()`);
       await click('#page .am-inline .am-tile[data-id="Jinx"]');
       // barre de recherche (sans accents ni majuscules), en gardant le focus
       const typeQ = async v => { await js(`(() => { const i = document.querySelector('#page [data-input="memoq"]'); i.focus(); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`); await wait(300); };
