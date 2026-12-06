@@ -87,9 +87,12 @@ function compute(entries, { limit = 20, now = Date.now(), role = '' } = {}) {
     if (solo >= 3 && solo3 >= 3 && solo3 / solo >= 0.3) sentences.push(pct(solo3, solo) + ' % de tes morts seul sont face à 3 ennemis ou plus : regarde davantage la minimap.');
   }
   if (games >= 5 && lost >= 4 && absent / lost >= 0.5) {
-    const plural = (k, w) => k + ' ' + w + (k > 1 ? 's' : '');
-    const comp = [compTowers ? plural(compTowers, 'tower') : '', compKills ? plural(compKills, 'kill') : ''].filter(Boolean).join(' et ');
-    const txt = 'Tu es absent sur ' + pct(absent, lost) + ' % des objectifs perdus par ton équipe' + (comp ? ', mais tu compenses par ' + comp + ' au même moment.' : ', sans tower ni kill au même moment.');
+    // 1.6.63 : la compensation en % de ces absences (une tower ou un kill à moins d'une minute de l'objectif perdu)
+    const c = pct(compensated, absent);
+    const txt = 'Tu es absent sur ' + pct(absent, lost) + ' % des objectifs perdus par ton équipe ; '
+      + (c >= 100 ? 'tu compenses à chaque fois par une tower ou un kill au même moment.'
+        : c > 0 ? 'tu compenses dans ' + c + ' % de ces cas (une tower ou un kill au même moment).'
+        : 'tu ne compenses jamais (ni tower ni kill au même moment).');
     const i = sentences.findIndex(x => /objectif perdu|3 ennemis/.test(x)); // avant les circonstances moins parlantes
     if (i >= 0) sentences.splice(i, 0, txt); else sentences.push(txt);
   }
