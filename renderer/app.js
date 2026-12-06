@@ -253,7 +253,7 @@ function render() {
   // maintenance des Counterpicks ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
   const maint = maintenance();
   const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
-  const dashWide = state.page === 'accueil' && !isCoach() && !maint; // accueil du joueur : toute la largeur
+  const dashWide = ((state.page === 'accueil' && !isCoach()) || state.page === 'dashboard') && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
   const html = `<div class="wrap${dashWide ? ' wide' : ''}">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
   const view = [state.page, state.playerId, state.settingsTab].join('|');
   if (!state.shown || state.shown.view !== view || !$('#page .wrap')) {
@@ -1041,7 +1041,8 @@ function pageDashboard() {
       <div class="val ${r.ok === false ? 'bad' : ''}">${Stats.fmt(r.value, r.format)}</div>
       <div class="obj">${r.obj.value === null ? 'Pas d\'objectif' : `Objectif ${r.obj.sens} ${Stats.fmt(r.obj.value, r.format)} ${r.ok ? icon('check', 13, 'ok') : icon('alert', 13, 'warn')}`}</div>
       ${r.lpFrom ? `<div class="tiny faint" style="margin-top:4px">${r.lpFrom.sinceAdded ? 'depuis l\'ajout du profil' : 'depuis le'} (${esc(dateFr(r.lpFrom.from))})</div>` : ''}
-      ${pr === null ? '' : `<div class="bar ${r.ok === false ? 'bad' : ''}"><i style="width:${pr}%"></i></div>`}</div>`;
+      ${pr === null ? '' : `<div class="bar ${r.ok === false ? 'bad' : ''}"><i style="width:${pr}%"></i></div>`}
+      ${r.series && r.series.filter(v => v !== null && v !== undefined).length > 1 ? `<span class="kpi-sp">${Charts.sparkline(r.series, r.ok === false ? '#dcb67a' : '#c3ec7f', 84, 28)}</span>` : ''}</div>`;
   }).join('');
 
   // courbe principale, partie par partie
@@ -1060,7 +1061,7 @@ function pageDashboard() {
   const chart = Charts.lineChart({ points: pts, target: obj, fmt: axisFmt(f), marker: mk, markerLabel: 'début du coaching', bounds: f === 'pct' ? [0, 1] : null });
 
   const form = roleGames(p).slice(-10);
-  const formHtml = form.length ? `<div class="form">${form.map(g => `<div class="g ${g.win ? 'w' : 'l'}" data-action="game" data-id="${esc(g.matchId)}" data-tip="${esc(gameTip(g))}">${img(g.champion, '')}<div class="c">${champ(g.champion)}</div></div>`).join('')}</div>` : '<div class="muted">Aucune partie au rôle pour l\'instant.</div>';
+  const formTiles = form.slice().reverse().map(g => `<button class="db-g ${g.win ? 'w' : 'l'}" data-action="game" data-id="${esc(g.matchId)}" data-tip="${esc(gameTip(g))}">${splashImg(g.champion, gameSkin(g), 'db-gbg')}${img(g.champion, 'db-gico') || '<i class="db-gico"></i>'}<b>${g.lpDelta === null || g.lpDelta === undefined ? (g.win ? 'Victoire' : 'Défaite') : (g.lpEstimated ? '≈ ' : '') + Stats.fmt(g.lpDelta, 'diff') + ' LP'}</b><span>${esc(champLabel(g.champion))}</span></button>`).join('');
 
   const table = rows.filter(r => r.label !== 'Parties jouées').map(r => {
     const pr = r.progress === null ? null : r.progress * 10;
@@ -1074,31 +1075,41 @@ function pageDashboard() {
       <td>${Charts.sparkline(r.series)}</td></tr>`;
   }).join('');
 
-  const group = (list, title) => list.length ? `<table class="table"><tr><th class="l">${title}</th><th>Parties</th><th>Victoires</th><th>KDA</th><th>CS/min</th><th>Écart or 15</th></tr>
-    ${list.map(c => `<tr><td class="l">${img(c.name)}${champ(c.name)}</td><td>${c.games}</td><td class="${c.winrate >= 0.55 ? 'ok' : c.winrate < 0.45 ? 'red' : ''}">${Stats.fmt(c.winrate, 'pct')}</td>
-      <td>${Stats.fmt(c.kda, 'dec2')}</td><td>${Stats.fmt(c.csmin, 'dec2')}</td><td>${Stats.fmt(c.gd15, 'diff')}</td></tr>`).join('')}</table>` : '<div class="muted">—</div>';
+  const champRows = (list, opp) => list.length ? list.map(c => `<div class="db-crow">${splashImg(c.name, opp ? 0 : favSkin(c.name, p), 'db-cbg')}${img(c.name, 'db-cico') || '<i class="db-cico"></i>'}
+      <div class="t"><b>${esc(champLabel(c.name))}</b><span>${c.games} partie${c.games > 1 ? 's' : ''}</span></div>
+      <div class="db-cst"><span><b class="${c.winrate >= 0.55 ? 'ok' : c.winrate < 0.45 ? 'red' : ''}">${Stats.fmt(c.winrate, 'pct').replace('%', ' %')}</b>victoires</span><span><b>${Stats.fmt(c.kda, 'dec1')}</b>KDA</span><span><b>${Stats.fmt(c.csmin, 'dec1')}</b>CS/min</span><span><b>${Stats.fmt(c.gd15, 'diff')}</b>gold à 15</span></div></div>`).join('') : '<div class="muted">—</div>';
+  const card = html => (html ? `<section class="dash-card db-sec">${html}</section>` : '');
 
-  return `<div class="row" style="align-items:flex-start">
-      <div><h1>${esc(p.riotId)}</h1>
-        <div class="row" style="margin-bottom:24px"><span class="chip">${esc(p.role)}</span>${rk ? `<span class="chip accent">${icon('trophy', 13)} ${esc(rk.label)}</span>` : ''}
+  // 1.6.62 : dans la DA de l'accueil (champion le plus joué en grand, cartes, skins joués)
+  const champs = Stats.groupBy(gs, 'champion');
+  const main = champs[0] ? champs[0].name : null;
+  return `<div class="dash db">
+    <section class="dash-hero db-hero">${main ? splashImg(main, favSkin(main, p), 'dash-splash') : ''}
+      <div class="dash-id">${main ? `<span class="dash-port">${img(main, 'dash-face') || '<i class="dash-face"></i>'}</span>` : ''}
+        <div><h1 class="db-name">${esc(p.riotId)}</h1><div class="row db-chips"><span class="chip">${esc(p.role)}</span>${rk ? `<span class="chip accent">${icon('trophy', 13)} ${esc(rk.label)}</span>` : ''}
           ${lpTotal === null ? '' : `<span class="chip ${lpTotal > 0 ? 'accent' : lpTotal < 0 ? 'red' : ''}" data-tip="Rang actuel comparé au rang relevé à l'ajout du profil (${esc(dateTimeFr(snaps[0].date))})">${icon(lpTotal >= 0 ? 'up' : 'down', 13)} ${Stats.fmt(lpTotal, 'diff')} LP depuis l'ajout du profil</span>`}
           ${p.rankTarget ? `<span class="chip">${icon('target', 13)} ${esc(p.rankTarget)}</span>` : ''}<span class="muted small">${gs.length} partie${gs.length > 1 ? 's' : ''} prise${gs.length > 1 ? 's' : ''} en compte${/^Récupération/.test(p.statusText || '') ? ' · historique en cours de chargement' : ''}</span></div></div>
-      <span class="spacer"></span>${periodSeg(p)}</div>
-    <div class="kpis">${kpis}</div>
-    <h2>Évolution partie par partie</h2>
-    <div class="chart-card"><div class="head"><div class="chips">${cards.filter(metricOf).map(l => `<button class="${state.metric === l ? 'on' : ''}" data-action="metric" data-metric="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
-      ${chart}
-      <div class="legend"><span><i style="background:var(--accent)"></i>Victoire</span><span><i style="background:var(--red)"></i>Défaite</span>${obj === null ? '' : '<span><i style="background:var(--red);border-radius:2px;height:2px;width:12px"></i>Objectif</span>'}${mk > 0 ? '<span><i style="background:var(--violet)"></i>Début du coaching</span>' : ''}</div></div>
-    ${snaps.length >= 2 ? `<h2>Rang et LP</h2><div class="chart-card">${Charts.lineChart({
-      points: snaps.slice(-40).map(r => ({ v: r.score, label: dateFr(r.date).slice(0, 5), tip: r.label + '\n' + dateTimeFr(r.date) + (typeof r.wins === 'number' ? '\n' + r.wins + ' V · ' + r.losses + ' D cette saison' : '') })),
-      fmt: scoreText, color: '#69c3d8' })}</div>` : ''}
-    <h2>Forme récente</h2>${formHtml}
-    ${goalsSection(p)}
-    ${trendsSection(p)}
-    ${bilanSection(p)}
-    <h2>Objectifs et indicateurs</h2>
-    <table class="table"><tr><th class="l">Indicateur</th><th>Valeur</th><th>Objectif</th><th>Statut</th><th>Progression</th><th>10 dern.</th><th>Tendance</th><th>Évolution</th></tr>${table}</table>
-    <div class="two" style="margin-top:6px"><div><h2>Champions</h2>${group(Stats.groupBy(gs, 'champion').slice(0, 8), 'Champion')}</div><div><h2>Adversaires directs</h2>${group(Stats.groupBy(gs, 'opponent').slice(0, 8), 'Adversaire')}</div></div>`;
+        <span class="spacer"></span>${periodSeg(p)}</div>
+      <div class="kpis db-kpis">${kpis}</div></section>
+    <div class="db-grid">
+      <section class="dash-card db-chart"><h3>Évolution partie par partie</h3>
+        <div class="head"><div class="chips">${cards.filter(metricOf).map(l => `<button class="${state.metric === l ? 'on' : ''}" data-action="metric" data-metric="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
+        ${chart}
+        <div class="legend"><span><i style="background:var(--accent)"></i>Victoire</span><span><i style="background:var(--red)"></i>Défaite</span>${obj === null ? '' : '<span><i style="background:var(--red);border-radius:2px;height:2px;width:12px"></i>Objectif</span>'}${mk > 0 ? '<span><i style="background:var(--violet)"></i>Début du coaching</span>' : ''}</div></section>
+      <div class="db-side">
+        ${snaps.length >= 2 ? `<section class="dash-card"><h3>Rang et LP</h3>${Charts.lineChart({
+          points: snaps.slice(-40).map(r => ({ v: r.score, label: dateFr(r.date).slice(0, 5), tip: r.label + '\n' + dateTimeFr(r.date) + (typeof r.wins === 'number' ? '\n' + r.wins + ' V · ' + r.losses + ' D cette saison' : '') })),
+          fmt: scoreText, color: '#69c3d8', width: 460, height: 200 })}</section>` : ''}
+        <section class="dash-card"><h3>Forme récente</h3>${form.length ? `<div class="db-form">${formTiles}</div>` : '<div class="muted">Pas encore de partie.</div>'}</section>
+      </div>
+    </div>
+    ${card(goalsSection(p))}
+    ${card(trendsSection(p))}
+    ${card(bilanSection(p))}
+    <section class="dash-card db-sec"><h3>Objectifs et indicateurs</h3>
+    <table class="table"><tr><th class="l">Indicateur</th><th>Valeur</th><th>Objectif</th><th>Statut</th><th>Progression</th><th>10 dern.</th><th>Tendance</th><th>Évolution</th></tr>${table}</table></section>
+    <div class="db-two"><section class="dash-card"><h3>Champions</h3>${champRows(champs.slice(0, 8), false)}</section><section class="dash-card"><h3>Adversaires directs</h3>${champRows(Stats.groupBy(gs, 'opponent').slice(0, 8), true)}</section></div>
+  </div>`;
 }
 
 // ---- objectifs de travail : priorités d'une analyse ou d'un bilan, suivies sur les parties suivantes
@@ -1154,7 +1165,7 @@ function trendsSection(p) {
       <div class="tr-legend"><span><i class="tr-dot early"></i> avant 15 min</span><span><i class="tr-dot"></i> après</span><span class="faint">vue depuis ta base (en bas à gauche)</span></div></div>
       <div class="tr-side">${tr.sentences.length ? `<ul class="tr-said">${tr.sentences.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="muted small">Rien qui revient nettement pour l\'instant.</div>'}
         <div class="two tr-bars"><div><h3>Où</h3>${bars(tr.zones, maxZ)}</div><div><h3>Quand</h3>${bars(tr.windows.slice().sort((a, b) => a.from - b.from), maxW)}</div></div>
-        ${tr.objectives.lost ? `<div class="faint small">Objectifs perdus par l'équipe : ${tr.objectives.lost}, dont ${tr.objectives.absent} sans toi.</div>` : ''}</div></div>`;
+        ${tr.objectives.lost ? `<div class="faint small">Objectifs perdus par l'équipe : absent sur ${Math.round(100 * tr.objectives.absent / tr.objectives.lost)} % (${tr.objectives.absent} sur ${tr.objectives.lost})${tr.objectives.towers || tr.objectives.kills ? ` · au même moment : ${tr.objectives.towers || 0} tower${tr.objectives.towers > 1 ? 's' : ''}, ${tr.objectives.kills || 0} kill${tr.objectives.kills > 1 ? 's' : ''}` : ''}.</div>` : ''}</div></div>`;
 }
 
 // ---- bilans du mois : préparés pour Claude, relus par le coach, envoyés au joueur

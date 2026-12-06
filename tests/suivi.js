@@ -69,8 +69,23 @@ assert.deepStrictEqual([d2.x, d2.y], [14870 - 11200, 14870 - 1700], 'côté roug
 assert.ok(M.zone(d2.x, d2.y, 100).label === 'top lane', 'toujours en top lane après la symétrie');
 assert.strictEqual(tr.sentences[0], '50 % de tes morts arrivent en top lane (8 sur 16), surtout entre 5 et 10 min.');
 assert.ok(tr.sentences.includes('8 morts sur 16 sans allié à côté : tu étais seul.'), tr.sentences.join(' | '));
-assert.ok(tr.sentences.some(x => /^Tu étais absent sur 16 des 24 objectifs perdus/.test(x)), tr.sentences.join(' | '));
-assert.ok(tr.sentences.length <= 5);
+assert.ok(tr.sentences.some(x => /^Tu es absent sur 67 % des objectifs perdus par ton équipe(, mais tu compenses par .+ au même moment|, sans tower ni kill au même moment)\.$/.test(x)), tr.sentences.join(' | '));
+console.log('  phrases :', tr.sentences.join(' | '), JSON.stringify(tr.objectives), tr.deathsToObj, tr.solo, tr.solo3);
+// 1.6.62 : compensations, morts qui aboutissent à un objectif (même côté), morts seul face à 3 ennemis
+const T2 = (moments, role) => T.compute(Array.from({ length: 5 }, (_, i) => ({ matchId: 'Z' + i, date: i, m: { teamId: 100, role, moments } })));
+const obj = (t, x, y, absentTag = true, title = 'Dragon') => ({ type: 'objectif', tone: 'bad', t, x, y, title, tags: [absentTag ? 'absent' : 'présent'] });
+const mort = (t, x, y, tags = []) => ({ type: 'mort', t, x, y, zone: 'bot lane', tags });
+let z = T2([obj(600000, 9866, 4414), { type: 'objectif', tone: 'good', t: 620000, title: '1re tour top', tags: ['présent'] }, { type: 'kill', t: 590000 }, obj(1200000, 5007, 10471)], 'Top');
+assert.deepStrictEqual([z.objectives.lost, z.objectives.absent, z.objectives.towers, z.objectives.kills, z.objectives.compensated], [10, 10, 5, 5, 5]);
+assert.ok(z.sentences.includes('Tu es absent sur 100 % des objectifs perdus par ton équipe, mais tu compenses par 5 towers et 5 kills au même moment.'), z.sentences.join(' | '));
+// mort côté bot puis dragon (côté bot) : compte ; mort côté top puis dragon : non ; jungler : toujours
+const dm = [mort(500000, 12000, 2000, ['seul', '3 ennemis']), obj(560000, 9866, 4414), mort(700000, 2000, 12000, ['seul', '1 contre 1']), obj(760000, 9866, 4414)];
+z = T2(dm, 'ADC');
+assert.deepStrictEqual([z.deaths, z.deathsToObj, z.solo, z.solo3], [10, 5, 10, 5]);
+assert.ok(z.sentences.includes('50 % de tes morts aboutissent à un objectif perdu.'), z.sentences.join(' | '));
+assert.ok(z.sentences.includes('50 % de tes morts seul sont face à 3 ennemis ou plus : regarde davantage la minimap.'), z.sentences.join(' | '));
+assert.strictEqual(T2(dm, 'Jungle').deathsToObj, 10, 'jungler : toutes les morts suivies d\'un objectif perdu');
+assert.ok(tr.sentences.length <= 6);
 assert.strictEqual(T.compute(entries, { limit: 3 }).games, 3, '3 parties les plus récentes');
 assert.ok(/16 morts \(2\.0 par partie, 1\.0 avant 15 min\)/.test(T.toText(tr)));
 

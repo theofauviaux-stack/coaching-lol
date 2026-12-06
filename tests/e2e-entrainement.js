@@ -37,13 +37,13 @@ function snapshot() {
     events: { Events: [] }
   };
 }
-// faux journaux de partie de LoL (Logs/GameLogs) : une partie de secretalmasty sur Jinx skin 1, et un inconnu
+// faux journaux de partie de LoL (Logs/GameLogs) : une partie de secretalmasty sur Jinx skin 5 (un chroma de la Jinx pyrotechnicienne, skin 2), et un inconnu
 function gameLogs() {
   const d = path.join(DIR, 'gamelogs', '2026-12-06T10-00-00');
   fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, '2026-12-06T10-00-00_r3dlog.txt'), [
     '000000.024| ALWAYS|   CFG| Command Line:  "1.2.3.4 7464 x 1" "-Product=LoL" "-GameID=7654004"',
-    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 0) 'SecretAlmasty#EUW' - Champion(Jinx) SkinID(1) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)",
+    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 0) 'SecretAlmasty#EUW' - Champion(Jinx) SkinID(5) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)",
     "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 5) 'Autre#EUW' - Champion(Ahri) SkinID(2) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)"].join('\n'));
   return path.join(DIR, 'gamelogs');
 }
@@ -242,7 +242,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.deepStrictEqual(rj.skins.profile['secretalmasty#euw'], { c: 'Jinx', n: 3 });
   assert.strictEqual(rj.skins.fav['secretalmasty#euw'].Kaisa, 1);
   // journal de partie de LoL (Logs/GameLogs) : partie 7654004 sur Jinx skin 1, Riot ID en majuscules ; les autres joueurs ignorés
-  assert.deepStrictEqual(rj.skins.games['7654004|secretalmasty#euw'], { c: 'Jinx', n: 1 });
+  assert.deepStrictEqual(rj.skins.games['7654004|secretalmasty#euw'], { c: 'Jinx', n: 2 }, 'chroma 5 ramené à son skin d\'origine (2), qui a une image');
   assert.ok(!Object.keys(rj.skins.games).some(k => /autre/.test(k)), 'seulement les joueurs suivis');
   assert.ok(rj.skinsServeur && rj.skinsServeur.g && rj.skinsServeur.g['7654321'] === 'Kaisa:1', 'skins envoyés au serveur : ' + JSON.stringify(rj.skinsServeur));
   // ADC : Kai'Sa en grand sur son skin le plus joué, chaque partie sur son skin (Jinx : fond de profil), « Lire ton ADC »
@@ -252,7 +252,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(rj.lire.adc.mu, "Matchups de Kai'Sa");
   assert.deepStrictEqual(rj.lire.adc.top, ["Kai'Sa", 'Jinx']);
   assert.deepStrictEqual(rj.lire.adc.parties.slice(0, 2), ['EUW1_7654321:Kaisa_1.jpg', 'EUW1_7654001:Kaisa_1.jpg']);
-  assert.ok(rj.lire.adc.parties.includes('EUW1_7654004:Jinx_1.jpg'), rj.lire.adc.parties.join(' | '));
+  assert.ok(rj.lire.adc.parties.includes('EUW1_7654004:Jinx_2.jpg'), rj.lire.adc.parties.join(' | '));
   assert.ok(/Avec Kai'Sa, ton support : attend le level 3/i.test(rj.lire.adc.lire), rj.lire.adc.lire);
   assert.deepStrictEqual(rj.lire.adcFenetre, { choisi: "Kai'Sa", plan: 'Le plan de lane de ton support' });
   assert.strictEqual(rj.lire.adcDraven.choisi, 'Draven');

@@ -270,7 +270,7 @@ function launch(phase, dataDir, env) {
   assert.ok(/Analyse terminée/.test(rc.fin), rc.fin);
   assert.ok(/Analyse terminée/.test(rj.fin), rj.fin);
   assert.ok(/Le coach a terminé l'analyse de Darius contre Garen/.test(rj.notifFin), rj.notifFin);
-  assert.ok(/Darius contre Garen.*2.*5.*À exporter/.test(rj.liste[0]), rj.liste[0]);
+  assert.ok(/Darius contre Garen.*2 [56] À exporter/.test(rj.liste[0]), rj.liste[0]); // 5 ou 6 messages selon le moment où la liste est relue
   assert.strictEqual(rc.videosApresFin, 'en_ligne', 'vidéos gardées à la fin pour l\'export');
   assert.ok(/le joueur peut l'exporter/i.test(rc.fin), rc.fin);
   // analyses par Claude : dossier préparé, réponse reprise en brouillons, vidéos retirées à la fin

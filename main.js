@@ -109,6 +109,7 @@ function viewData() {
   d.bilanDrafts = bilansView();
   d.drill = drillView();
   d.skins = skinsView();
+  for (const pl of d.players || []) if (pl.courses && pl.courses.skins) pl.courses.skins = fixServerSkins(pl.courses.skins);
   if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
   if (session.role === 'joueur' && session.source === 'cloud') mergeMyCourses(d);
@@ -1549,7 +1550,7 @@ function refreshTrends() {
       const m = readMoments(p.id, g.matchId);
       if (m) entries.push({ matchId: g.matchId, date: g.date, m });
     }
-    const tr = trendsMod.compute(entries);
+    const tr = trendsMod.compute(entries, { role: p.role });
     if (strip(tr) === strip(p.trends)) continue;
     if (tr) p.trends = tr; else delete p.trends;
     dirty = true;
@@ -1580,7 +1581,7 @@ function prepareBilan({ playerId }) {
     indicateur: r.label, valeur: r.value === null ? null : Stats.fmt(r.value, r.format), objectif: r.obj.value === null ? null : r.obj.sens + ' ' + Stats.fmt(r.obj.value, r.format),
     atteint: r.ok, dixDernieres: r.v10 === null ? null : Stats.fmt(r.v10, r.format), tendance: r.trend === 1 ? 'mieux' : r.trend === -1 ? 'moins bien' : r.trend === 0 ? 'stable' : null }));
   const entries = gs.slice().reverse().map(g => ({ matchId: g.matchId, date: g.date, m: readMoments(p.id, g.matchId) })).filter(e => e.m);
-  const tr = trendsMod.compute(entries, { limit: 40 });
+  const tr = trendsMod.compute(entries, { limit: 40, role: p.role });
   const goals = (p.goals || []).map(g => { const pr = Stats.goalProgress(store.data, p, g); return {
     texte: g.text, indicateur: g.kpi, cible: g.target, depuis: new Date(g.since).toISOString().slice(0, 10), statut: g.status,
     suivi: { parties: pr.games, avant: pr.before === undefined || pr.before === null ? null : Stats.fmt(pr.before, pr.format), maintenant: pr.now === undefined || pr.now === null ? null : Stats.fmt(pr.now, pr.format),
@@ -1989,8 +1990,13 @@ function skinsView() {
   const per = {};
   for (const [k, v] of Object.entries(s.games)) { const w = k.split('|')[1]; if (who.has(w)) (per[w] = per[w] || []).push([k, v]); }
   const games = {};
-  for (const list of Object.values(per)) list.sort((a, b) => b[0].localeCompare(a[0], 'en', { numeric: true })).slice(0, 80).forEach(([k, v]) => { games[k] = { c: v.c, n: v.n }; });
-  return { games, fav: skinsMod.favorites(s), profile: s.profile };
+  for (const list of Object.values(per)) list.sort((a, b) => b[0].localeCompare(a[0], 'en', { numeric: true })).slice(0, 80).forEach(([k, v]) => { games[k] = { c: v.c, n: skinFix(v.c, v.n) }; });
+  const fav = skinsMod.favorites(s);
+  for (const f of Object.values(fav)) for (const c of Object.keys(f)) f[c] = skinFix(c, f[c]);
+  const profile = {};
+  for (const [w, pr] of Object.entries(s.profile)) profile[w] = { c: pr.c, n: skinFix(pr.c, pr.n) };
+  setTimeout(loadChampData, 0);
+  return { games, fav, profile };
 }
 // journaux du jeu : un dossier par partie ; on ne lit que le début (la liste des joueurs arrive dans les premières secondes)
 const gameLogsDir = () => { if (process.env.COACHING_LOL_TEST) return process.env.COACHING_LOL_GAMELOGS || null; const ins = lolInstall(); return !ins ? null : LOL_OS === 'win32' ? path.join(ins.base, 'Logs', 'GameLogs') : path.join(ins.base, 'Contents', 'LoL', 'Logs', 'GameLogs'); };
@@ -2042,7 +2048,7 @@ function scheduleSkinsUpload() {
   skinsUpTimer = setTimeout(async () => {
     const rid = myRiotId();
     if (!rid) return;
-    const row = skinsMod.serverRow(skinsData(), rid);
+    const row = fixServerSkins(skinsMod.serverRow(skinsData(), rid));
     const txt = JSON.stringify(row);
     if (txt === skinsUpLast || !Object.keys(row.g).length) return;
     try { const res = await cloud.courseSave(session.token, 'skins', row); if (res && !res.error) skinsUpLast = txt; } catch (e) { /* plus tard */ }
@@ -2098,21 +2104,57 @@ async function watchSkins() {
   } catch (e) { /* client fermé ou occupé : on réessaiera */ } finally { skinWatch.busy = false; }
   if (changed) { refreshView(); scheduleSkinsUpload(); }
 }
-// skins d'un champion (Data Dragon) pour le fond des Counterpicks : [{ n, name }], gardés par patch
-const skinListCache = {};
-async function champSkins(id) {
+// skins d'un champion (Data Dragon), gardés par patch. 1.6.62 : Riot y mélange les chromas (« parentSkin »),
+// qui n'ont pas d'image : on ne garde que les vrais skins, et un chroma joué est ramené à son skin d'origine.
+const champDataCache = {};
+let champDataWait = new Set();
+async function champData(id) {
   const v = store.data.settings.ddVersion;
   const c = String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 30);
-  if (!v || !c) return [{ n: 0, name: '' }];
+  if (!v || !c) return null;
   const k = v + '/' + c;
-  if (skinListCache[k]) return skinListCache[k];
-  try {
-    const j = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/champion/${c}.json`)).json();
-    const d = Object.values((j && j.data) || {})[0];
-    const list = ((d && d.skins) || []).filter(x => Number.isFinite(x.num)).map(x => ({ n: x.num, name: x.num === 0 ? (d.name || '') : String(x.name || '') }));
-    if (list.length) skinListCache[k] = list;
-    return list.length ? list : [{ n: 0, name: '' }];
-  } catch (e) { return [{ n: 0, name: '' }]; }
+  if (champDataCache[k]) return champDataCache[k];
+  const j = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/champion/${c}.json`)).json();
+  const d = Object.values((j && j.data) || {})[0];
+  const skins = ((d && d.skins) || []).filter(x => Number.isFinite(x.num));
+  const list = skins.filter(x => x.parentSkin === undefined).map(x => ({ n: x.num, name: x.num === 0 ? (d.name || '') : String(x.name || '') }));
+  const parent = {};
+  for (const x of skins) if (x.parentSkin !== undefined) parent[x.num] = Number(x.parentSkin) || 0;
+  if (!list.length) return null;
+  champDataCache[k] = { list, parent, ok: new Set(list.map(x => x.n)) };
+  return champDataCache[k];
+}
+async function champSkins(id) {
+  const d = await champData(id).catch(() => null);
+  return d ? d.list : [{ n: 0, name: '' }];
+}
+// numéro de skin qui a une image : chroma → son skin d'origine, inconnu → skin de base (liste chargée à la demande)
+function skinFix(champ, n) {
+  const v = store.data.settings.ddVersion;
+  const d = champDataCache[v + '/' + champ];
+  if (!d) { if (v && champ) champDataWait.add(champ); return n; }
+  const m = d.parent[n] !== undefined ? d.parent[n] : n;
+  return d.ok.has(m) ? m : 0;
+}
+let champDataBusy = false;
+async function loadChampData() {
+  if (champDataBusy || !champDataWait.size) return;
+  champDataBusy = true;
+  const todo = [...champDataWait].slice(0, 40);
+  todo.forEach(c => champDataWait.delete(c));
+  let any = false;
+  for (const c of todo) { try { if (await champData(c)) any = true; } catch (e) { /* hors ligne : plus tard */ } }
+  champDataBusy = false;
+  if (any) { refreshView(); scheduleSkinsUpload(); }
+}
+// skins envoyés par l'app d'un joueur (ligne « skins ») : mêmes corrections
+function fixServerSkins(row) {
+  if (!row || typeof row !== 'object') return row;
+  const out = Object.assign({}, row, { g: {}, f: {} });
+  for (const [gid, v] of Object.entries(row.g || {})) { const [c, n] = String(v).split(':'); out.g[gid] = c + ':' + skinFix(c, Number(n) || 0); }
+  for (const [c, n] of Object.entries(row.f || {})) out.f[c] = skinFix(c, Number(n) || 0);
+  if (row.p) { const [c, n] = String(row.p).split(':'); out.p = c + ':' + skinFix(c, Number(n) || 0); }
+  return out;
 }
 function killGame() {
   return new Promise(resolve => {

@@ -72,9 +72,9 @@ module.exports = async function ({ app, win, fs, path }) {
       await until(`!!(D().skins && D().skins.profile && D().skins.profile['secretalmasty#euw'])`, 15000);
       await lol('/__classee-partie');
       await until(`!!(D().skins && D().skins.games['7654321|secretalmasty#euw'])`, 15000);
-      await until(`!!(D().skins.games['7654004|secretalmasty#euw'])`, 15000); // journal de partie de LoL
+      await until(`!!(D().skins.games['7654004|secretalmasty#euw'] && D().skins.games['7654004|secretalmasty#euw'].n === 2)`, 20000); // journal de partie de LoL (chroma ramené à son skin)
       out.skins = await js(`JSON.parse(JSON.stringify(D().skins))`);
-      await until(`(() => { const g = ((player().courses || {}).skins || {}).g || {}; return !!(g['7654321'] && g['7654004']); })()`, 20000); // envoyés au serveur puis relus
+      await until(`(() => { const g = ((player().courses || {}).skins || {}).g || {}; return !!(g['7654321'] && g['7654004'] === 'Jinx:2'); })()`, 20000); // envoyés au serveur puis relus
       await wait(3000); // plus rien à recevoir : les données de test ajoutées ensuite ne seront pas écrasées
       out.skinsServeur = await js(`JSON.parse(JSON.stringify(player().courses.skins))`);
       await lol('/__repos');

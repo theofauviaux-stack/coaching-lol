@@ -352,6 +352,9 @@ module.exports = async function ({ app, win, fs, path }) {
         const tb = {};
         await js(`closeModal(); state.page = 'dashboard'; state.playerId = 'p1'; render(); 0`);
         await until(`!!document.querySelector('.gl-card')`, 10000);
+        await wait(2500);
+        await js(`document.querySelector('#page').scrollTop = 0; 0`);
+        await shot('a12a-tableau-de-bord-haut');
         tb.objectifs = await js(`[...document.querySelectorAll('.gl-card')].map(c => c.textContent.replace(/\\s+/g, ' ').trim())`);
         await until(`!!document.querySelector('.tr-box')`, 30000);
         tb.tendances = await js(`({ points: document.querySelectorAll('.tr-map > .tr-dot').length, phrases: [...document.querySelectorAll('.tr-said li')].map(l => l.textContent) })`);
