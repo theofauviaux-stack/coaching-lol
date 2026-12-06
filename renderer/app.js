@@ -637,7 +637,7 @@ function renderAmbient() {
   let list = [];
   if (d && !d.locked && d.settings && d.settings.ddVersion) {
     const ps = isCoach() ? (d.players || []) : [player()].filter(Boolean);
-    list = [...new Set(ps.map(mainChamp).filter(Boolean))].slice(0, 8).map(c => splashUrl(c, favSkin(c)));
+    list = [...new Set(ps.map(p => { const c = mainChamp(p); return c ? splashUrl(c, favSkin(c, p)) : null; }).filter(Boolean))].slice(0, 8);
   }
   const key = list.join('|');
   if (key === ambientKey) return;
@@ -661,10 +661,28 @@ const DD_SPLASH = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/'
 const champIdOf = c => { const ci = champInfo(c); return ci ? ci[0] : String(c || '').replace(/[ '.&]/g, ''); };
 const champLabel = c => { const ci = champInfo(c); return ci ? ci[1] : String(c || ''); };
 const splashUrl = (c, n) => DD_SPLASH + champIdOf(c) + '_' + (n || 0) + '.jpg';
-// skin le plus joué d'un champion (relevé par l'app du joueur), sinon son fond de profil LoL s'il est sur ce champion, sinon le skin de base
-const favSkin = c => { const sk = D().skins, id = champIdOf(c); if (!sk) return 0; if (sk.fav && sk.fav[id] !== undefined) return sk.fav[id]; return sk.profile && sk.profile.c === id ? sk.profile.n : 0; };
-// skin joué dans une partie : la partie « EUW1_123 » est la partie 123 du client
-const gameSkin = g => { const sk = D().skins; const x = sk && sk.games && sk.games[String(g.matchId || '').split('_').pop()]; return x && x.c === champIdOf(g.champion) ? x.n : favSkin(g.champion); };
+// skins joués (1.6.60) : relevés sur cet ordinateur (journaux de LoL, client ouvert) ou envoyés au serveur par l'app du joueur (ligne « skins »)
+const riotKey = r => String(r || '').toLowerCase().replace(/\s+/g, '');
+const srvSkins = p => (p && p.courses && p.courses.skins) || null;
+// skin le plus joué d'un champion par ce joueur, sinon son fond de profil LoL s'il est sur ce champion, sinon le skin de base
+const favSkin = (c, p = player()) => {
+  const sk = D().skins || {}, id = champIdOf(c), who = p ? riotKey(p.riotId) : '', srv = srvSkins(p);
+  const loc = sk.fav && sk.fav[who];
+  if (loc && loc[id] !== undefined) return loc[id];
+  if (srv && srv.f && srv.f[id] !== undefined) return Number(srv.f[id]) || 0;
+  const pr = (sk.profile && sk.profile[who]) || (srv && srv.p ? { c: String(srv.p).split(':')[0], n: Number(String(srv.p).split(':')[1]) || 0 } : null);
+  return pr && pr.c === id ? pr.n : 0;
+};
+// skin joué dans une partie : la partie « EUW1_123 » est la partie 123 du jeu
+const gameSkin = g => {
+  const p = (D().players || []).find(x => x.id === g.playerId) || player();
+  const who = p ? riotKey(p.riotId) : '', gid = String(g.matchId || '').split('_').pop(), id = champIdOf(g.champion);
+  const sk = D().skins || {}, x = sk.games && sk.games[gid + '|' + who];
+  if (x && x.c === id) return x.n;
+  const srv = srvSkins(p), y = srv && srv.g && srv.g[gid];
+  if (y && String(y).split(':')[0] === id) return Number(String(y).split(':')[1]) || 0;
+  return favSkin(g.champion, p);
+};
 // image de fond ; un skin sans image (chroma) retombe sur le skin de base
 const splashImg = (c, n, cls) => (D().settings.ddVersion && c ? `<img class="${cls}" src="${splashUrl(c, n)}" data-fb="${splashUrl(c, 0)}" alt="">` : '');
 const DASH_KPIS = { Support: ['KDA', 'KP', 'Vision/min', 'Dégâts/min', 'Wards posées', 'Wards détruites', 'Morts avant 15 min', 'Écart or à 15 min'],
@@ -834,7 +852,23 @@ const memoAgain = () => { if (memoIsOpen()) openMemo(); else render(); };
 const memoIsOpen = () => !$('#modal').classList.contains('hidden') && !!$('#modal-box .am-grid');
 function openMemo() {
   if (memoIsOpen()) { morph($('#modal-box'), adcMemo()); hookImages(); return; } // déjà ouverte : seulement ce qui change
-  openModal(adcMemo()); $('#modal-box').style.width = 'min(1100px, 95vw)';
+  openModal(adcMemo());
+}
+
+// skin au hasard pour le fond de la fiche (1.6.60) : liste des skins du champion (Data Dragon, demandée une fois)
+const skinLists = {};
+function chooseSkin(id, other) {
+  if (!id) return;
+  const list = skinLists[id];
+  if (!list) {
+    state.memoSkin = { id, n: 0, name: '' };
+    if (window.api.champSkins) window.api.champSkins(id).then(l => { skinLists[id] = Array.isArray(l) && l.length ? l : [{ n: 0, name: '' }]; if (state.memoRef === id) { chooseSkin(id); memoAgain(); } }).catch(() => {});
+    return;
+  }
+  const cur = state.memoSkin && state.memoSkin.id === id ? state.memoSkin.n : null;
+  const pool = other && list.length > 1 ? list.filter(x => x.n !== cur) : list;
+  const x = pool[Math.floor(Math.random() * pool.length)] || { n: 0, name: '' };
+  state.memoSkin = { id, n: x.n, name: x.name };
 }
 
 // Fenêtre (accueil du coach) ; chez le joueur, le corps est affiché directement sur l'accueil.
@@ -857,19 +891,15 @@ function adcMemoBody(closeBtn = '') {
   const nameOf = id => { const ci = champInfo(id); return ci ? ci[1] : (AdcMemo.byId(id) || { name: id }).name; };
   const nb = n => Number(n || 0).toLocaleString('fr-FR');
   const plain = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
-  const sort = state.memoSort === 'nom' ? 'nom' : adc ? 'range' : 'jeu';
+  const sort = state.memoSort === 'nom' ? 'nom' : 'jeu'; // 1.6.60 : les plus joués ou par nom, pour tous les postes
   const ref = L.ids.includes(state.memoRef) ? state.memoRef : null;
   const refR = ref ? rangeOf(ref) : null;
   const q = plain(state.memoQ);
-  const champG = id => (L.champs && L.champs[id]) || 0;
-  const all = L.ids.map(id => ({ a: AdcMemo.byId(id) || { id, note: '' }, r: rangeOf(id), n: nameOf(id), g: champG(id), pk: AdcMemo.picks(id, L.pairs, L.ids) }))
-    .sort((x, y) => (sort === 'range' ? (y.r || 0) - (x.r || 0) : sort === 'jeu' ? y.g - x.g : 0) || x.n.localeCompare(y.n, 'fr'));
+  const all = L.ids.map(id => { const pk = AdcMemo.picks(id, L.pairs, L.ids); return { a: AdcMemo.byId(id) || { id, note: '' }, r: rangeOf(id), n: nameOf(id), g: (L.champs ? L.champs[id] : pk && pk.duels) || 0, pk }; })
+    .sort((x, y) => (sort === 'jeu' ? y.g - x.g : 0) || x.n.localeCompare(y.n, 'fr'));
   // hors ADC : seulement les fiches complètes (définitives), pas de picks provisoires
   const list = adc ? all : all.filter(x => x.pk && x.pk.final);
-  const ahead = adc ? null : all.filter(x => x.pk && !x.pk.final).sort((x, y) => y.pk.load - x.pk.load)[0];
   const share = g => L.duels ? (g / L.duels * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %' : '';
-  const known = list.filter(x => x.r).length;
-  const finals = list.filter(x => x.pk && x.pk.final).length;
   const lo = 200, hi = 900; // la plus longue range boostée en continu : R de Twitch, 850
   const pos = v => Math.max(0, Math.min(100, Math.round((v - lo) / (hi - lo) * 100)));
   const shown = list.filter(x => !q || plain(x.n).includes(q) || plain(x.a.id).includes(q));
@@ -889,7 +919,7 @@ function adcMemoBody(closeBtn = '') {
   // rang, icône, nom, parties, % de victoire réel du pick contre le champion choisi
   const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nb(Math.abs(v));
   const pick = (p, good, i) => `<button class="am-pick${p.prov ? ' prov' : ''}" ${list.some(x => x.a.id === p.id) ? `data-action="memo-ref" data-id="${esc(p.id)}"` : 'disabled'} data-tip="${esc(nameOf(p.id) + ' gagne ' + AdcMemo.pct(p.h) + ' de ses parties contre ' + nameOf(ref) + ' (' + nb(p.games) + ' parties) : ' + signed(p.net) + ' victoires d\'avance (victoires moins défaites). Le hasard seul peut faire ± ' + nb(p.margin) + ' sur ' + nb(p.games) + ' parties : ' + (p.fill ? 'entre 49 et 51 %, neutre : affiché pour avoir au moins ' + AdcMemo.MIN_LIST + ' picks de ce côté.' : p.sure ? 'l\'écart le dépasse, c\'est sûr.' : 'l\'écart ne le dépasse pas encore, à confirmer.') + (p.prov ? ' Provisoire : moins de ' + nb(AdcMemo.MIN_GAMES) + ' parties.' : '') + (list.some(x => x.a.id === p.id) ? ' Clic : ouvrir sa fiche.' : ''))}"><span class="am-icw"><i class="am-rk">${i + 1}</i>${img(p.id, 'am-ico') || '<i class="am-ico"></i>'}</span><b class="am-pn">${esc(nameOf(p.id))}</b><em class="${p.fill ? 'muted' : good ? 'ok' : 'red'}">${AdcMemo.pct(p.h)}</em><i class="am-pbar ${p.fill ? 'fill' : good ? 'ok' : 'red'}"><i style="width:${Math.max(3, Math.min(100, Math.round((p.h - 4000) / 20)))}%"></i></i><small class="am-ps">${nb(p.games)} parties · ${signed(p.net)}</small><i class="am-badge ${p.fill ? 'neutral' : p.sure ? 'sure ' + (good ? 'ok' : 'red') : 'tbc'}">${p.fill ? 'neutre' : p.sure ? 'sûr' : 'à confirmer'}</i></button>`;
-  let detail = `<div class="am-detail am-empty"><span class="am-eye">${brandLogo(56)}</span><b>Clique sur un ${who}</b><span>${adc ? "Sa range (et ce qui la change) et ses bons et mauvais picks s'affichent ici ; les écarts de range apparaissent sur les autres icônes." : "Ses bons et mauvais picks (adversaires directs au même poste) s'affichent ici."}</span></div>`;
+  let detail = `<div class="am-detail am-empty"><span class="am-eye">${brandLogo(56)}</span><b>Choisis un ${who}</b></div>`;
   if (ref) {
     const it = list.find(x => x.a.id === ref);
     const { a, r, n, g, pk } = it;
@@ -901,56 +931,52 @@ function adcMemoBody(closeBtn = '') {
       ? `<span class="one" data-tip="${esc(x.d + ' Une seule auto : pas comptée dans la barre.')}">1 auto à <b>${nb(x.total)}</b> <em>${esc(x.t)}</em></span>`
       : `<span data-tip="${esc(x.d)}"><b>${x.add !== null ? '+' + nb(x.add) : ''}</b>${x.total ? ' → ' + nb(x.total) : ''} <em>${esc(x.t)}</em></span>`).join('')}</div>` : '';
     const more = r ? list.filter(x => x.r && x.r > r).length : 0, less = r ? list.filter(x => x.r && x.r < r).length : 0;
-    const rank = r ? `<div class="am-rank">Plus de range que <b>${less}</b> ADC, moins que <b>${more}</b>.</div>` : '';
+    const rank = r ? `Plus de range que ${less} ADC, moins que ${more}.` : '';
     const col = (good, l) => l.length ? `<div class="am-picks">${l.map((p, i) => pick(p, good, i)).join('')}</div>`
       : `<div class="am-none">${good ? 'Aucun pick au-dessus de 51 % : pas de vrai contre.' : 'Aucun pick en dessous de 49 %.'}</div>`;
     const picks = !mu ? `<div class="am-none">Matchups en cours de calcul.</div>`
-      : pk.ready ? `<div class="am-cols"><div><h4 class="ok">Bons picks contre ${esc(n)} <small>au-dessus de 51 % · au moins ${AdcMemo.MIN_LIST}</small></h4>${col(true, pk.good)}</div>
-          <div><h4 class="red">Mauvais picks contre ${esc(n)} <small>en dessous de 49 % · au moins ${AdcMemo.MIN_LIST}</small></h4>${col(false, pk.bad)}</div></div>
-          ${pk.neutral ? `<div class="am-neutral">${pk.neutral}${pk.good.concat(pk.bad).some(p => p.fill) ? ` autre${pk.neutral > 1 ? 's' : ''}` : ''} pick${pk.neutral > 1 ? 's' : ''} entre 49 et 51 % (neutre${pk.neutral > 1 ? 's' : ''}) : pas affiché${pk.neutral > 1 ? 's' : ''}.</div>` : ''}`
+      : pk.ready ? `<div class="am-cols"><div><h4 class="ok" data-tip="${esc('Tous les picks au-dessus de 51 % contre ' + n + ' (au moins ' + AdcMemo.MIN_LIST + ', complétés par les neutres les plus proches).' + (pk.neutral ? ' ' + pk.neutral + ' autre(s) entre 49 et 51 % : pas affiché(s).' : ''))}">Bons picks contre ${esc(n)}</h4>${col(true, pk.good)}</div>
+          <div><h4 class="red" data-tip="${esc('Tous les picks en dessous de 49 % contre ' + n + ' (au moins ' + AdcMemo.MIN_LIST + ').')}">Mauvais picks contre ${esc(n)}</h4>${col(false, pk.bad)}</div></div>`
       : `<div class="am-none">${!pk.top ? 'En attente : aucun duel contre un autre ADC pour l\'instant.' : `En attente : pas encore ${nb(AdcMemo.PROV_MIN)} parties sur deux de ses matchups (le plus joué en a ${nb(pk.top)}).`}</div>`;
     const tip = pk && (pk.final ? `Définitif : ses ${AdcMemo.FULL} matchups les plus joués ont chacun au moins ${nb(AdcMemo.MIN_GAMES)} parties.`
       : `La fiche de ${n} devient définitive quand ses ${AdcMemo.FULL} matchups les plus joués ont chacun ${nb(AdcMemo.MIN_GAMES)} parties. Pour l'instant : ${pk.tops.length ? pk.tops.map(nb).join(', ') : 'aucun'}.`);
     const st = !mu ? 'none' : pk.final ? 'ok' : pk.ready ? 'prov' : 'wait';
     const ring = Math.round((!mu ? 0 : pk.final ? 100 : pk.load) * 3.016);
     const chips = !mu ? '' : `<div class="am-chips"><span class="am-chip am-load ${st}" data-tip="${esc(tip)}">${pk.final ? 'Définitif' : (pk.ready ? 'Provisoire' : 'En attente') + ' · ' + pk.load + ' %'}</span><span class="am-chip am-duels">${nb(pk.duels)} duel${pk.duels > 1 ? 's' : ''}</span></div>`;
-    detail = `<div class="am-detail" data-id="${esc(a.id)}">
+    const sk = state.memoSkin && state.memoSkin.id === a.id ? state.memoSkin : { n: 0, name: '' };
+    detail = `<div class="am-detail" data-id="${esc(a.id)}" data-skin="${sk.n}">
       <div class="am-dhead">
         <div class="am-port ${st}"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="48" class="trk"/><circle cx="52" cy="52" r="48" class="val" stroke-dasharray="${ring} 302" transform="rotate(-90 52 52)"/></svg>${img(a.id, 'am-dface') || '<i class="am-dface"></i>'}</div>
         <div class="am-hname"><h3>${esc(n)}</h3>${a.note ? `<span class="am-note">${esc(a.note)}</span>` : ''}${chips}</div>
-        ${adc ? `<div class="am-big"><b class="am-rnum">${r || '—'}</b><span>range d'auto</span></div>` : `<div class="am-big share"><b>${share(g)}</b><span>des duels ${esc(duelsOf)}</span></div>`}
-        <button class="icon-btn am-close" data-action="memo-ref" data-id="${esc(a.id)}" aria-label="Fermer la fiche" data-tip="Fermer la fiche">${icon('close', 16)}</button>
+        ${adc ? `<div class="am-big" data-tip="${esc(rank)}"><b class="am-rnum">${r || '—'}</b><span>range d'auto</span></div>` : `<div class="am-big share" data-tip="${esc(nb(g) + ' parties à ce poste sur ' + nb(L.duels) + ' duels ' + duelsOf)}"><b>${share(g)}</b><span>des duels ${esc(duelsOf)}</span></div>`}
+        <div class="am-dbtn"><button class="icon-btn am-close" data-action="memo-ref" data-id="${esc(a.id)}" aria-label="Fermer la fiche" data-tip="Fermer la fiche">${icon('close', 16)}</button>
+          <button class="icon-btn am-reskin" data-action="memo-skin" aria-label="Un autre skin" data-tip="${esc((sk.name && sk.name !== 'default' ? 'Skin : ' + sk.name + ' · ' : '') + 'un autre skin au hasard')}">${icon('dice', 15)}</button></div>
       </div>
-      ${!adc ? `<div class="am-sec"><div class="am-rank"><b>${nb(g)}</b> parties à ce poste sur <b>${nb(L.duels)}</b> duels ${esc(duelsOf)}.</div></div>` : `<div class="am-sec">
-        <div class="am-range"><div class="am-bar"><i style="width:${w}%"></i>${extBar}</div>${extTxt}</div>${rank}
+      ${!adc ? '' : `<div class="am-sec">
+        <div class="am-range"><div class="am-bar"><i style="width:${w}%"></i>${extBar}</div>${extTxt}</div>
         <div class="am-legend"><span><i class="lg-base"></i>Range de base</span><span><i class="lg-ext"></i>Autos boostées par un sort</span><span><i class="lg-one"></i>Une seule auto boostée</span></div></div>`}
       <div class="am-sec">${picks}</div>
     </div>`;
   }
-  const muInfo = !mu
-    ? `<div class="dr-info">${icon('clock', 16)}<span>Les matchups se calculent sur l'ordinateur du coach avec l'API Riot : parties classées de joueurs Diamant+ des 30 derniers jours. Ils s'affichent ici dès que les premières parties sont analysées.</span></div>`
-    : !adc && !list.length ? `<div class="dr-info">${icon('clock', 16)}<span>Les fiches ${esc(duelsOf.replace("d'ADC", 'ADC').replace('de supports', 'support'))} s'affichent seulement quand elles sont complètes : ${AdcMemo.FULL} matchups à ${nb(AdcMemo.MIN_GAMES)} parties chacun. Les duels de ce poste se comptent depuis la version 1.6.37 sur l'ordinateur du coach : ${nb(L.duels)} pour l'instant${ahead ? `, fiche la plus avancée : ${esc(ahead.n)} à ${ahead.pk.load} %` : ''}.</span></div>`
-    : `<div class="dr-info">${icon('info', 16)}<span><b>${nb(L.duels)} duels ${esc(duelsOf)}</b> analysés sur ${nb(mu.matches)} parties classées de joueurs Diamant+ (${esc((mu.regions || []).join(', '))}), du ${esc(dateFr(mu.from))} au ${esc(dateFr(mu.to))}, mis à jour ${esc(ago(mu.at))}${quotaNote(mu)}. ${adc ? `Fiches définitives : ${finals} ADC sur ${list.length}${finals < list.length ? ' ; les autres sont provisoires et se complètent au fil des parties' : ''}.` : `Fiches complètes : ${finals} champion${finals > 1 ? 's' : ''} sur ${all.length} assez joués à ce poste ; les autres s'afficheront une fois complètes${ahead ? ` (la plus avancée : ${esc(ahead.n)}, ${ahead.pk.load} %)` : ''}.`}</span></div>`;
-  const sub = mu ? `Diamant+ · ${esc((mu.regions || []).join(', ').replace('Amérique du Nord', 'NA'))} · 30 derniers jours · ${nb(L.duels)} duels ${esc(duelsOf)}` : 'Diamant+ · 30 derniers jours';
-  return `<div class="am-tools">
+  const sub = 'Diamant+ · 30 derniers jours';
+  const bgSkin = ref && state.memoSkin && state.memoSkin.id === ref ? state.memoSkin.n : 0;
+  return `<div class="am-wrap${ref ? ' has-bg' : ''}">${ref && s.ddVersion ? `<div class="am-bg" aria-hidden="true"><img class="am-bgimg" src="${splashUrl(ref, bgSkin)}" data-fb="${splashUrl(ref, 0)}" alt=""></div>` : ''}<div class="am-in">
+    <div class="am-tools">
       <div class="am-brand">${brandLogo(44)}<div><h2 class="am-title">Counterpicks</h2><span>${sub}</span></div></div>
       <div class="am-roles" role="tablist">${AdcMemo.ROLES.map(([r]) => `<button class="${role === r ? 'on' : ''}" role="tab" aria-selected="${role === r}" data-action="memo-role" data-v="${r}"${me && me.role === r ? ' data-tip="Ton poste"' : ''}>${r}${me && me.role === r ? ' •' : ''}</button>`).join('')}</div>
       <label class="am-search">${icon('search', 15)}<input data-input="memoq" placeholder="Chercher un ${who}…" aria-label="Chercher un ${who}" value="${esc(state.memoQ || '')}">${state.memoQ ? `<button class="icon-btn" data-action="memo-q-clear" aria-label="Effacer" data-tip="Effacer">${icon('close', 14)}</button>` : ''}</label>
       ${closeBtn}
     </div>
-    ${known || !adc ? '' : `<div class="dr-info">${icon('cloud', 16)}<span>Les ranges arrivent de Riot (Data Dragon) au prochain lancement de l'app avec internet.</span></div>`}
-    ${muInfo}
     <div class="am-split">
       <div class="am-left">
       <div class="am-glabel"><span class="am-cap">${list.length} ${adc ? 'ADC' : 'champion' + (list.length > 1 ? 's' : '')}</span>
-        <div class="am-sort">${[[adc ? 'range' : 'jeu', adc ? 'par range' : 'les plus joués'], ['nom', 'par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
+        <div class="am-sort">${[['jeu', 'les plus joués'], ['nom', 'par nom']].map(([v, t]) => `<button class="${sort === v ? 'on' : ''}" data-action="memo-sort" data-v="${v}">${t}</button>`).join('')}</div>
         <span class="spacer"></span>${adc ? '<span class="am-key"><i class="am-dot ok"></i>définitif <i class="am-dot prov"></i>provisoire</span>' : ''}</div>
-      <div class="am-help">${!adc ? `Sous chaque icône : sa part des duels ${esc(duelsOf)}.` : ref ? `Écarts de range par rapport à <b>${esc(nameOf(ref))}</b>${refR ? ' (' + refR + ')' : ''} : <span class="red">+</span> il a plus de range, <span class="ok">−</span> il en a moins.` : 'Clique sur un ADC pour ouvrir sa fiche.'}</div>
-      <div class="am-grid">${tiles || `<div class="am-none">${q ? `Aucun ${who} ne correspond à « ${esc(state.memoQ)} ».` : 'Aucune fiche complète à ce poste pour l\'instant.'}</div>`}</div>
+      <div class="am-grid">${tiles || `<div class="am-none">${q ? `Aucun ${who} ne correspond à « ${esc(state.memoQ)} ».` : !mu ? 'Matchups en cours de calcul.' : 'Aucune fiche complète à ce poste pour l\'instant.'}</div>`}</div>
       </div>
       ${detail}
     </div>
-    <div class="am-foot">${adc ? `Anneau autour de l'icône (comme l'œil du logo) : <span class="am-dot ok"></span> matchups définitifs, <span class="am-dot prov"></span> provisoires, <span class="am-dot wait"></span> en attente ; sur la fiche, il se remplit avec le chargement. ` : ''}${adc ? `Range : Riot (Data Dragon)${s.ddVersion ? ', patch ' + esc(String(s.ddVersion)) : ''}. En vert, la range des autos boostées par un sort pendant plusieurs autos (au rang max du sort ; survol pour le détail). Les sorts qui ne boostent qu'une seule auto (headshot de Caitlyn, cible marquée d'Aphelios) sont signalés à part, en pointillé, sans compter dans la barre. ` : `Champions affichés : au moins ${nb(AdcMemo.CHAMP_MIN)} parties à ce poste et présents dans au moins ${Math.round(AdcMemo.CHAMP_SHARE * 100)} % des duels. `}Matchups : calculés par l'app du coach avec l'API Riot, à partir des parties classées solo de joueurs Diamant+ (EUW, Corée, Amérique du Nord) des 30 derniers jours : victoire ou défaite de chaque duel ${adc ? "d'ADC bot" : 'entre les deux joueurs du même poste'}. Un matchup est fiable à partir de ${nb(AdcMemo.MIN_GAMES)} parties.${adc ? '' : ` Hors ADC, une fiche ne s'affiche qu'une fois complète : ses ${AdcMemo.FULL} matchups les plus joués à ${nb(AdcMemo.MIN_GAMES)} parties chacun.`} ${adc ? `En attendant, la fiche donne des picks provisoires (${nb(AdcMemo.PROV_MIN)} parties minimum par matchup, en plus clair), qui changent au fil des parties ; elle devient définitive quand les ${AdcMemo.FULL} matchups les plus joués de l'ADC ont ${nb(AdcMemo.MIN_GAMES)} parties chacun.` : ''} Le % est le taux de victoire du pick contre le ${who} choisi. Bons picks : tous ceux au-dessus de 51 % ; mauvais picks : tous ceux en dessous de 49 % ; s'il y en a moins de ${AdcMemo.MIN_LIST} d'un côté, la liste est complétée par les neutres (49 à 51 %) les plus proches, avec le badge « neutre » ; les autres neutres ne sont pas affichés. Une fiche définitive ne compte que les matchups d'au moins ${nb(AdcMemo.MIN_GAMES)} parties ; une fiche provisoire compte aussi, avec les mêmes seuils, ceux de ${nb(AdcMemo.PROV_MIN)} à ${nb(AdcMemo.MIN_GAMES - 1)} parties, en plus clair. Sous chaque pick : ses victoires d'avance (victoires moins défaites, par exemple +80 pour 51 % sur 4 000 parties). Badge « sûr » quand cette avance dépasse ce que le hasard seul peut produire (2 × √parties : ± 63 sur 1 000 parties, ± 200 sur 10 000) ; sinon « à confirmer ».</div>`;
+    </div></div>`;
 }
 
 // ======================================================================== TABLEAU DE BORD
@@ -2589,7 +2615,7 @@ document.addEventListener('click', async e => {
     case 'logout': logout(); break;
     case 'upd-open': state.updMsg = ''; openModal(updModal()); $('#modal-box').style.width = 'min(560px, 94vw)'; pollUpd(); break;
     case 'adc-memo': openMemo(); break;
-    case 'dash-memo': { const p = player(); state.memoRole = p ? p.role : null; state.memoRef = id || null; state.memoSort = null; state.memoQ = ''; openMemo(); break; }
+    case 'dash-memo': { const p = player(); state.memoRole = p ? p.role : null; state.memoRef = id || null; state.memoSort = null; state.memoQ = ''; chooseSkin(state.memoRef); openMemo(); break; }
     case 'dash-plan': state.bookWeek = 0; openPlanning(); break;
     case 'dash-lire': openLire(); break;
     case 'matchups-toggle': apply(await window.api.toggleMatchups(el.dataset.on === '1')); break;
@@ -2598,7 +2624,8 @@ document.addEventListener('click', async e => {
     case 'memo-sort': state.memoSort = el.dataset.v; memoAgain(); break;
     case 'memo-role': state.memoRole = el.dataset.v; state.memoRef = null; if (state.memoSort !== 'nom') state.memoSort = null; memoAgain(); break;
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;
-    case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; memoAgain(); break;
+    case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; chooseSkin(state.memoRef); memoAgain(); break;
+    case 'memo-skin': chooseSkin(state.memoRef, true); memoAgain(); break;
     case 'upd-check': updCheck(); break;
     case 'upd-install': updInstall(); break;
     case 'open-player': state.playerId = id; state.page = 'dashboard'; state.metric = null; render(); $('#page').scrollTop = 0; break;

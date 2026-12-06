@@ -33,8 +33,8 @@ module.exports = async function ({ app, win, fs, path }) {
       // poste du joueur (Mid) par défaut : pas de range, champions du mid du plus joué au moins joué
       out.mid = { onglet: await js(`(document.querySelector('#modal-box .am-roles button.on') || {}).textContent`), tuiles: (await js(`[...document.querySelectorAll('#modal-box .am-tile')].map(t => t.dataset.id + ':' + t.querySelector('.am-tr').textContent)`)), range: await js(`!!document.querySelector('#modal-box .am-range, #modal-box .am-diff')`), tri: await js(`document.querySelector('#modal-box [data-action="memo-sort"]').textContent`), placeholder: await js(`document.querySelector('#modal-box [data-input="memoq"]').placeholder`) };
       await click('#modal-box .am-tile[data-id="Ahri"]');
-      out.mid.ahri = await js(`(() => { const d = document.querySelector('#modal-box .am-detail'); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { info: d.querySelector('.am-rank').innerText.replace(/\\s+/g, ' '), neutres: (d.querySelector('.am-neutral') || {}).innerText || '', bons: col[0], mauvais: col[1], charge: (d.querySelector('.am-load').innerText + ' · ' + d.querySelector('.am-duels').innerText).replace(/\\s+/g, ' '), range: !!d.querySelector('.am-range'), titres: d.querySelector('.am-cols').innerText.replace(/\\s+/g, ' ') }; })()`);
-      out.mid.info = await js(`document.querySelector('#modal-box .dr-info').innerText.replace(/\\s+/g, ' ')`);
+      out.mid.ahri = await js(`(() => { const d = document.querySelector('#modal-box .am-detail'); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { info: ((d.querySelector('.am-rank') || {}).innerText || '').replace(/\\s+/g, ' '), fond: ((document.querySelector('#modal-box .am-bgimg') || { getAttribute: () => '' }).getAttribute('src') || '').split('/').pop(), neutres: (d.querySelector('.am-neutral') || {}).innerText || '', bons: col[0], mauvais: col[1], charge: (d.querySelector('.am-load').innerText + ' · ' + d.querySelector('.am-duels').innerText).replace(/\\s+/g, ' '), range: !!d.querySelector('.am-range'), titres: d.querySelector('.am-cols').innerText.replace(/\\s+/g, ' ') }; })()`);
+      out.mid.info = await js(`document.querySelectorAll('#modal-box .dr-info, #modal-box .am-foot, #modal-box .am-help').length`); // 1.6.60 : plus de textes d'information
       await js(`document.querySelector('#modal-box .am-tools').scrollIntoView({ block: 'start' }); 0`);
       await shot('e0-fiche-memoire-mid');
       await click('#modal-box [data-action="memo-role"][data-v="Jungle"]');
@@ -54,7 +54,7 @@ module.exports = async function ({ app, win, fs, path }) {
       await shot('e0-fiche-memoire-ezreal');
       out.memo.fiches = { Ezreal: ez, Nilah: await fiche('Nilah'), Caitlyn: await fiche('Caitlyn'), Jinx: await fiche('Jinx') };
       out.memo.jinx = await tiles();
-      out.memo.aide = await js(`document.querySelector('#modal-box .am-help').innerText.replace(/\\s+/g, ' ')`);
+      out.memo.aide = await js(`document.querySelector('#modal-box .am-tile[data-id="Caitlyn"] .am-diff').dataset.tip`);
       out.memo.legende = await js(`document.querySelector('#modal-box .am-detail .am-legend').innerText.replace(/\\s+/g, ' ')`);
       await js(`document.querySelector('#modal-box .am-split').scrollIntoView({ block: 'start' }); 0`);
       await shot('e0-fiche-memoire-jinx');
@@ -67,12 +67,16 @@ module.exports = async function ({ app, win, fs, path }) {
       await js(`closeModal(); 0`);
       out.lire = { mid: await js(`!!document.querySelector('#page .dash-lire-c')`) };
       await lol('/__classee');
-      await until(`!!(D().skins && D().skins.profile)`, 15000);
+      await until(`!!(D().skins && D().skins.profile && D().skins.profile['secretalmasty#euw'])`, 15000);
       await lol('/__classee-partie');
-      await until(`!!(D().skins && D().skins.games['7654321'])`, 15000);
+      await until(`!!(D().skins && D().skins.games['7654321|secretalmasty#euw'])`, 15000);
+      await until(`!!(D().skins.games['7654004|secretalmasty#euw'])`, 15000); // journal de partie de LoL
       out.skins = await js(`JSON.parse(JSON.stringify(D().skins))`);
+      await until(`(() => { const g = ((player().courses || {}).skins || {}).g || {}; return !!(g['7654321'] && g['7654004']); })()`, 20000); // envoyés au serveur puis relus
+      await wait(3000); // plus rien à recevoir : les données de test ajoutées ensuite ne seront pas écrasées
+      out.skinsServeur = await js(`JSON.parse(JSON.stringify(player().courses.skins))`);
       await lol('/__repos');
-      await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_10' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 29 : -31, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
+      await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_765400' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 29 : -31, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
       await wait(1500);
       out.lire.adc = await dash();
       await wait(3000); // fond d'ambiance chargé

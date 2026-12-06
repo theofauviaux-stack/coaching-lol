@@ -80,4 +80,17 @@ attributeLp(d, 'p');
 assert.strictEqual(d.games[0].lpDelta, 20);
 assert.deepStrictEqual(lpSince(d, 'p'), { delta: 20, from: 90 * MIN });
 
+// 1.6.60 : estimation d'après ses vraies valeurs (Maître : +29 / −31), pas ±27
+d = { ranks: [], games: [game('N1', 100, true), game('N2', 200, false), game('N3', 300, true), game('N4', 340, true), game('N5', 380, false)], ignored: [] };
+recordRank(d, p, entry(500, 10, 10), 90 * MIN);
+recordRank(d, p, entry(529, 11, 10), 135 * MIN);
+recordRank(d, p, entry(498, 11, 11), 235 * MIN);
+recordRank(d, p, entry(525, 13, 12), 420 * MIN); // 2 V 1 D : +27 au total
+attributeLp(d, 'p');
+assert.deepStrictEqual(d.games.map(g => g.lpDelta), [29, -31, 29, 29, -31]);
+assert.deepStrictEqual(d.games.map(g => !!g.lpEstimated), [false, false, true, true, true]);
+// estimation déjà faite à ±27 (1.6.59) : refaite
+d.games.slice(2).forEach(g => { g.lpDelta = g.win ? 27 : -27; });
+attributeLp(d, 'p');
+assert.deepStrictEqual(d.games.map(g => g.lpDelta), [29, -31, 29, 29, -31]);
 console.log('✅ LP par partie : tests OK');

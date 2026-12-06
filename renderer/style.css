@@ -1180,3 +1180,21 @@ h2.dash-champ { margin: 0; font: 800 30px/1.05 Manrope, sans-serif; letter-spaci
 body.has-ambient .sidebar { background: rgba(15, 18, 20, .62); backdrop-filter: blur(18px); }
 body.has-ambient .topbar { background: rgba(15, 18, 20, .25); }
 body.has-ambient .dash-card { background: rgba(22, 27, 31, .84); backdrop-filter: blur(14px); }
+
+/* Counterpicks (1.6.60) : sans textes d'information, fond du champion choisi sur un skin au hasard, dans la DA de l'accueil */
+#modal-box:has(.am-wrap) { width: min(1180px, 95vw); padding: 0; overflow: hidden auto; }
+.am-wrap { position: relative; min-height: min(760px, 86vh); padding: 22px 24px 24px; isolation: isolate; }
+.am-in { position: relative; z-index: 1; }
+.am-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; }
+.am-bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 15%; opacity: .95; animation: am-bg-in .6s var(--ease); }
+.am-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15, 18, 20, .96) 0%, rgba(15, 18, 20, .84) 32%, rgba(15, 18, 20, .38) 62%, rgba(15, 18, 20, .12) 100%), linear-gradient(0deg, rgba(15, 18, 20, .8) 0%, rgba(15, 18, 20, 0) 40%); }
+@keyframes am-bg-in { from { opacity: 0; transform: scale(1.03); } to { opacity: .95; transform: none; } }
+.am-wrap .am-split { margin-top: 20px; }
+.am-wrap.has-bg .am-tile { background: rgba(22, 27, 31, .82); }
+.am-wrap.has-bg .am-detail { background: rgba(15, 18, 20, .34); border-color: rgba(255, 255, 255, .1); backdrop-filter: blur(4px); }
+.am-wrap.has-bg .am-tools .am-roles, .am-wrap.has-bg .am-search { background: rgba(22, 27, 31, .78); }
+.am-wrap.has-bg .am-pick { background: rgba(22, 27, 31, .84); backdrop-filter: blur(6px); }
+.am-detail h3, .am-detail .am-big b, .am-detail .am-big span { text-shadow: 0 1px 10px rgba(0, 0, 0, .8); }
+.am-dbtn { display: flex; flex-direction: column; gap: 6px; align-self: flex-start; }
+.am-dbtn .icon-btn { background: rgba(15, 18, 20, .55); }
+.am-cols h4 { cursor: help; }

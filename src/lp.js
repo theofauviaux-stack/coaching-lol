@@ -44,6 +44,15 @@ function attributeLp(data, playerId) {
   const games = data.games.filter(g => g.playerId === playerId && !g.custom); // pas de LP en partie personnalisée
   const others = data.ignored.filter(g => g.playerId === playerId && g.role !== 'supprimée');
   let n = 0;
+  const multi = [];
+  const set = (g, v, estimated) => {
+    if (g.lpManual || v === null || !Number.isFinite(v)) return;
+    if (!estimated && (g.lpDelta !== v || g.lpEstimated)) { g.lpDelta = v; g.lpEstimated = false; n++; }
+    if (estimated && (g.lpDelta === null || g.lpDelta === undefined || g.lpEstimated)) {
+      const r = Math.round(v);
+      if (g.lpDelta !== r) { g.lpDelta = r; g.lpEstimated = true; n++; }
+    }
+  };
   for (let i = 1; i < snaps.length; i++) {
     const a = snaps[i - 1], b = snaps[i];
     const dW = b.wins - a.wins, dL = b.losses - a.losses, count = dW + dL;
@@ -56,21 +65,28 @@ function attributeLp(data, playerId) {
     // les victoires et défaites connues doivent coller avec celles comptées par Riot
     const w = inside.filter(g => g.win).length, l = inside.length - w;
     if (w > dW || l > dL || (hors === 0 && (w !== dW || l !== dL))) continue;
-    const set = (g, v, estimated) => {
-      if (g.lpManual || v === null || !Number.isFinite(v)) return;
-      if (!estimated && (g.lpDelta !== v || g.lpEstimated)) { g.lpDelta = v; g.lpEstimated = false; n++; }
-      if (estimated && (g.lpDelta === null || g.lpDelta === undefined || g.lpEstimated)) {
-        const r = Math.round(v);
-        if (g.lpDelta !== r) { g.lpDelta = r; g.lpEstimated = true; n++; }
-      }
-    };
     if (count === 1) { set(inside[0], delta, false); continue; }
-    // plusieurs parties : gain moyen d'une victoire et perte moyenne d'une défaite
+    multi.push({ inside, delta, dW, dL, count, at: b.date });
+  }
+  // plusieurs parties entre deux relevés (ordinateur du coach éteint, maintenance…) : estimation.
+  // 1.6.60 : d'après les vraies valeurs du joueur (ses 10 victoires et 10 défaites exactes les plus proches),
+  // décalées pour que le total colle : en Maître, +29 / −31 plutôt que ±27.
+  const exact = games.filter(g => !g.lpEstimated && typeof g.lpDelta === 'number' && Number.isFinite(g.lpDelta) && g.lpDelta !== 0);
+  const near = (list, at) => list.slice().sort((x, y) => Math.abs(x.date - at) - Math.abs(y.date - at)).slice(0, 10);
+  const avg = list => (list.length ? list.reduce((t, g) => t + g.lpDelta, 0) / list.length : null);
+  for (const { inside, delta, dW, dL, count, at } of multi) {
     let win = null, loss = null;
+    const aw = avg(near(exact.filter(g => g.win && g.lpDelta > 0), at));
+    const al = avg(near(exact.filter(g => !g.win && g.lpDelta < 0), at));
     if (dL === 0) win = delta / dW;
     else if (dW === 0) loss = delta / dL;
-    else if (dW !== dL) {
-      const unit = delta / (dW - dL); // hypothèse : une victoire rapporte à peu près ce qu'une défaite coûte
+    else if (aw !== null && al !== null) {
+      const e = (delta - dW * aw - dL * al) / count;
+      if (aw + e > 0 && al + e < 0) { win = aw + e; loss = al + e; }
+    } else if (aw !== null) { const l = (delta - dW * aw) / dL; if (l < 0) { win = aw; loss = l; } }
+    else if (al !== null) { const w = (delta - dL * al) / dW; if (w > 0) { win = w; loss = al; } }
+    if (win === null && loss === null && dW !== dL) {
+      const unit = delta / (dW - dL); // sans vraie valeur : une victoire rapporte à peu près ce qu'une défaite coûte
       if (unit >= 5 && unit <= 60) { win = unit; loss = -unit; }
     }
     for (const g of inside) set(g, g.win ? win : loss, true);

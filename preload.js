@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   importBackup: () => call('backup:import'),
   openExternal: url => call('open:external', url),
   setMaintenance: on => call('maintenance:set', on),
+  champSkins: id => call('champ:skins', id),
   toggleMatchups: on => call('matchups:toggle', on),
   undoDrillHit: () => call('drill:undo'),
   uiState: ui => ipcRenderer.send('ui:state', ui),

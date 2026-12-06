@@ -37,6 +37,16 @@ function snapshot() {
     events: { Events: [] }
   };
 }
+// faux journaux de partie de LoL (Logs/GameLogs) : une partie de secretalmasty sur Jinx skin 1, et un inconnu
+function gameLogs() {
+  const d = path.join(DIR, 'gamelogs', '2026-12-06T10-00-00');
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, '2026-12-06T10-00-00_r3dlog.txt'), [
+    '000000.024| ALWAYS|   CFG| Command Line:  "1.2.3.4 7464 x 1" "-Product=LoL" "-GameID=7654004"',
+    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 0) 'SecretAlmasty#EUW' - Champion(Jinx) SkinID(1) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)",
+    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 5) 'Autre#EUW' - Champion(Ahri) SkinID(2) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)"].join('\n'));
+  return path.join(DIR, 'gamelogs');
+}
 function startLol() {
   return new Promise(resolve => {
     const srv = http.createServer((req, res) => {
@@ -99,7 +109,7 @@ function startLol() {
 function launch(phase, dataDir, url, lolUrl) {
   return new Promise(resolve => {
     const p = spawn('xvfb-run', ['-a', '-s', '-screen 0 1440x900x24', path.join(__dirname, '..', 'node_modules/.bin/electron'), path.join(__dirname, '..'), '--no-sandbox'], {
-      env: Object.assign({}, process.env, { PHASE: phase, SYNC_DIR: DIR, LOL_URL: lolUrl, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-entrainement.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_LCU: lolUrl, COACHING_LOL_REPLAY: lolUrl }),
+      env: Object.assign({}, process.env, { COACHING_LOL_GAMELOGS: gameLogs(), PHASE: phase, SYNC_DIR: DIR, LOL_URL: lolUrl, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-entrainement.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_LCU: lolUrl, COACHING_LOL_REPLAY: lolUrl }),
       stdio: 'ignore'
     });
     p.on('exit', resolve);
@@ -171,32 +181,34 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(!mid.range && !mid.ahri.range, 'pas de range hors ADC');
   assert.strictEqual(mid.tri, 'les plus joués');
   assert.strictEqual(mid.placeholder, 'Chercher un champion…');
-  assert.strictEqual(mid.ahri.info, '9 000 parties à ce poste sur 20 000 duels au mid.');
+  assert.strictEqual(mid.ahri.info, '', 'plus de phrase sous le nom');
+  assert.ok(/^Ahri_\d+\.jpg$/.test(mid.ahri.fond), 'fond : un skin d\'Ahri au hasard ' + mid.ahri.fond);
   assert.ok(/Bons picks contre Ahri.*Mauvais picks contre Ahri/.test(mid.ahri.titres), mid.ahri.titres);
   assert.strictEqual(mid.ahri.bons, '1 Orianna 54,0 % 2 500 parties · +200 sûr 2 Taliyah 53,3 % 1 200 parties · +80 sûr');
   assert.strictEqual(mid.ahri.mauvais, '1 Zed 45,0 % 1 000 parties · −100 sûr 2 Viktor 48,0 % 2 000 parties · −80 à confirmer 3 Syndra 48,3 % 3 000 parties · −100 à confirmer 4 Sylas 48,7 % 1 500 parties · −40 à confirmer');
   assert.strictEqual(mid.ahri.charge, 'Définitif · 11 200 duels');
-  assert.ok(/20 000 duels au mid analysés/.test(mid.info) && /Fiches complètes : 1 champion sur 8 assez joués à ce poste ; les autres s'afficheront une fois complètes \(la plus avancée : Syndra, 16 %\)\./.test(mid.info), mid.info);
-  assert.ok(/Les fiches en jungle s'affichent seulement quand elles sont complètes : 6 matchups à 1 000 parties chacun\. Les duels de ce poste se comptent depuis la version 1\.6\.37 sur l'ordinateur du coach : 0 pour l'instant\./.test(mid.jungle) && /Aucune fiche complète à ce poste/.test(mid.jungle), mid.jungle);
+  assert.strictEqual(mid.info, 0, 'plus de textes d\'information');
+  assert.ok(/Aucune fiche complète à ce poste/.test(mid.jungle) && !/s'affichent seulement/.test(mid.jungle), mid.jungle);
   assert.ok(/Maintenance en cours/.test(rj.maint.parties) && /Entraînement et Cours restent ouverts/.test(rj.maint.parties), rj.maint.parties);
   assert.ok(rj.maint.cours && rj.maint.entrainement, 'Cours et Entraînement ouverts pendant la maintenance');
   const memo = rj.memo;
   assert.strictEqual(memo.lignes.length, 24);
   assert.ok(!memo.lignes.some(l => l.id === 'Senna'), 'Senna : support');
   assert.ok(memo.lignes.every(l => l.img), 'une icône par ADC');
-  assert.deepStrictEqual([memo.lignes[0].nom, memo.lignes[0].range], ['Caitlyn', '650']);
-  assert.deepStrictEqual([memo.lignes[23].nom, memo.lignes[23].range], ['Nilah', '225']);
-  assert.ok(/Clique sur un ADC/.test(memo.vide), memo.vide);
+  console.log('ordre :', memo.lignes.map(l => l.id).join(' '));
+  assert.strictEqual(memo.lignes[0].nom, 'Jinx', 'les plus joués d\'abord (le plus de duels)');
+  assert.ok(memo.lignes.find(l => l.id === 'Caitlyn').range === '650' && memo.lignes.find(l => l.id === 'Nilah').range === '225');
+  assert.ok(/Choisis un ADC/.test(memo.vide), memo.vide);
   const pastille = id => memo.lignes.find(l => l.id === id).pastille;
   assert.deepStrictEqual([pastille('Jinx'), pastille('Ezreal'), pastille('Nilah')], ['ok', 'prov', 'wait']);
   const jx = memo.fiches.Jinx;
   assert.deepStrictEqual([jx.nom, jx.range], ['Jinx', '525']);
   assert.ok(/\+200 → 725 Q \(roquettes\)/.test(jx.ext), jx.ext);
-  assert.ok(/^Plus de range que \d+ ADC, moins que \d+\.$/.test(jx.rang), jx.rang);
+  assert.strictEqual(jx.rang, '', 'place parmi les ADC : au survol de la range');
   assert.ok(/Bons picks contre Jinx.*Mauvais picks contre Jinx/.test(jx.titres), jx.titres);
   assert.strictEqual(jx.bons, '1 Ashe 52,0 % 2 000 parties · +80 à confirmer 2 Twitch 51,5 % 10 000 parties · +300 sûr 3 Lucian 50,0 % 1 000 parties · 0 neutre', 'tous ceux au-dessus de 51 %, complétés jusqu\'à 3 par le neutre le plus haut');
   assert.strictEqual(jx.mauvais, '1 Samira 43,0 % 4 000 parties · −560 sûr 2 Caitlyn 44,0 % 10 000 parties · −1 200 sûr 3 Ezreal 45,0 % 10 000 parties · −1 000 sûr 4 Vayne 46,5 % 2 000 parties · −140 sûr 5 Draven 47,0 % 1 000 parties · −60 à confirmer 6 Xayah 48,0 % 10 000 parties · −400 sûr', 'tous ceux en dessous de 49 %');
-  assert.strictEqual(jx.neutres, '1 autre pick entre 49 et 51 % (neutre) : pas affiché.', "Kog'Maw 49,5 %");
+  assert.strictEqual(jx.neutres, '', 'neutres non affichés : au survol du titre');
   assert.strictEqual(jx.charge, 'Définitif · 54 900 duels');
   assert.ok(/1 auto à 1 300 headshot/.test(memo.fiches.Caitlyn.ext), memo.fiches.Caitlyn.ext);
   const ez = memo.fiches.Ezreal;
@@ -205,11 +217,11 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(ez.neutres, '', 'Miss Fortune 50 % complète les bons (badge neutre), jamais dans les mauvais');
   assert.strictEqual(ez.charge, 'Provisoire · 38 % · 11 337 duels');
   assert.ok(/le plus joué en a 900\)/.test(memo.fiches.Nilah.reste), memo.fiches.Nilah.reste);
-  assert.ok(/48 900 duels d'ADC analysés sur 123 456 parties classées de joueurs Diamant\+ \(EUW, Corée, Amérique du Nord\), du 02\/11\/2026 au 01\/12\/2026, mis à jour il y a \d+ min\. Fiches définitives : 1 ADC sur 24 ; les autres sont provisoires et se complètent au fil des parties\./.test(memo.infos.join(' ')), JSON.stringify(memo.infos));
+  assert.deepStrictEqual(memo.infos, [], 'plus de textes d\'information ni de pied de page');
   assert.ok(!/LoLalytics/i.test(memo.infos.join(' ')), 'plus de LoLalytics');
   const diff = id => memo.jinx.find(l => l.id === id).diff;
   assert.deepStrictEqual([diff('Jinx'), diff('Caitlyn'), diff('Nilah'), diff('Kaisa')], ['', '+125', '−300', '=']);
-  assert.ok(/par rapport à Jinx \(525\)/.test(memo.aide), memo.aide);
+  assert.ok(/Caitlyn a 125 de range de plus que Jinx/.test(memo.aide), memo.aide);
   assert.strictEqual(memo.viaPick, 'Twitch', 'clic sur un pick : sa fiche');
   assert.deepStrictEqual(memo.recherche.kai, ['Kaisa']);
   assert.strictEqual(memo.recherche.focus, 'memoq', 'la recherche garde le focus');
@@ -225,17 +237,21 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(!rj.accueil.lire && rj.accueil.fenetre === false, 'pas de « Lire ton ADC » pour un mid, rien en fenêtre');
   assert.ok(rj.accueil.hauteur <= 820, 'tient sur un écran : ' + rj.accueil.hauteur + ' px');
   // skins joués relevés dans le client : partie 7654321 sur Kai'Sa skin 1, fond de profil Jinx skin 3
-  assert.deepStrictEqual(rj.skins.games['7654321'] && [rj.skins.games['7654321'].c, rj.skins.games['7654321'].n], ['Kaisa', 1]);
-  assert.deepStrictEqual(rj.skins.profile, { c: 'Jinx', n: 3 });
-  assert.strictEqual(rj.skins.fav.Kaisa, 1);
+  assert.deepStrictEqual(rj.skins.games['7654321|secretalmasty#euw'], { c: 'Kaisa', n: 1 });
+  assert.deepStrictEqual(rj.skins.profile['secretalmasty#euw'], { c: 'Jinx', n: 3 });
+  assert.strictEqual(rj.skins.fav['secretalmasty#euw'].Kaisa, 1);
+  // journal de partie de LoL (Logs/GameLogs) : partie 7654004 sur Jinx skin 1, Riot ID en majuscules ; les autres joueurs ignorés
+  assert.deepStrictEqual(rj.skins.games['7654004|secretalmasty#euw'], { c: 'Jinx', n: 1 });
+  assert.ok(!Object.keys(rj.skins.games).some(k => /autre/.test(k)), 'seulement les joueurs suivis');
+  assert.ok(rj.skinsServeur && rj.skinsServeur.g && rj.skinsServeur.g['7654321'] === 'Kaisa:1', 'skins envoyés au serveur : ' + JSON.stringify(rj.skinsServeur));
   // ADC : Kai'Sa en grand sur son skin le plus joué, chaque partie sur son skin (Jinx : fond de profil), « Lire ton ADC »
   assert.strictEqual(rj.lire.mid, false);
   assert.strictEqual(rj.lire.adc.champ, "Kai'Sa");
   assert.strictEqual(rj.lire.adc.fond, 'Kaisa_1.jpg');
   assert.strictEqual(rj.lire.adc.mu, "Matchups de Kai'Sa");
   assert.deepStrictEqual(rj.lire.adc.top, ["Kai'Sa", 'Jinx']);
-  assert.deepStrictEqual(rj.lire.adc.parties.slice(0, 2), ['EUW1_7654321:Kaisa_1.jpg', 'EUW1_101:Kaisa_1.jpg']);
-  assert.ok(rj.lire.adc.parties.some(x => /Jinx_3\.jpg$/.test(x)), rj.lire.adc.parties.join(' | '));
+  assert.deepStrictEqual(rj.lire.adc.parties.slice(0, 2), ['EUW1_7654321:Kaisa_1.jpg', 'EUW1_7654001:Kaisa_1.jpg']);
+  assert.ok(rj.lire.adc.parties.includes('EUW1_7654004:Jinx_1.jpg'), rj.lire.adc.parties.join(' | '));
   assert.ok(/Avec Kai'Sa, ton support : attend le level 3/i.test(rj.lire.adc.lire), rj.lire.adc.lire);
   assert.deepStrictEqual(rj.lire.adcFenetre, { choisi: "Kai'Sa", plan: 'Le plan de lane de ton support' });
   assert.strictEqual(rj.lire.adcDraven.choisi, 'Draven');

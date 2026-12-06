@@ -17,6 +17,7 @@ const lpMod = require('./src/lp');
 const liveMod = require('./src/live');
 const momentsMod = require('./src/moments');
 const replayMod = require('./src/replay');
+const skinsMod = require('./src/skins');
 const debriefMod = require('./src/debrief');
 const claudeMod = require('./src/claude');
 const trendsMod = require('./src/trends');
@@ -107,7 +108,7 @@ function viewData() {
   d.claude = claudeView();
   d.bilanDrafts = bilansView();
   d.drill = drillView();
-  if (session.role === 'joueur') d.skins = skinsView();
+  d.skins = skinsView();
   if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
   if (session.role === 'joueur' && session.source === 'cloud') mergeMyCourses(d);
@@ -178,6 +179,7 @@ async function login(code) {
     session = { role: r.role, playerId: r.playerId, source: 'cloud', token: r.token };
     remoteData = cloudMod.dataFromCloud(remote, store.data);
     startRemoteRefresh();
+    setTimeout(scanGameLogs, 2000); // skins de ses parties (journaux de LoL)
     await refreshBookings();
     await refreshReports();
     await refreshCourses();
@@ -1960,31 +1962,91 @@ async function lcuCreds() {
   const i = replayMod.lcuFromArgs(out);
   return i ? { base: 'https://127.0.0.1:' + i.port, password: i.password } : null;
 }
-// ---------------------------------------------------------------- skins joués (1.6.59, app du joueur)
-// L'API de Riot ne dit pas quel skin a été joué. L'app du joueur le lit dans son client LoL (API locale),
-// pendant la sélection des champions puis au début de la partie, et le garde sur son ordinateur :
-// fond de l'accueil (skin le plus joué de son champion principal) et fond de chaque partie récente.
+// ---------------------------------------------------------------- skins joués (1.6.59, journaux de partie en 1.6.60)
+// L'API de Riot ne dit pas quel skin a été joué. Deux sources sur l'ordinateur :
+//  - les journaux du jeu (Logs/GameLogs) : chaque partie jouée ou regardée, avec le skin des 10 joueurs ;
+//  - le client LoL ouvert (API locale) : sélection des champions, partie en cours, fond de profil.
+// Gardés dans skins.json pour les joueurs suivis ; l'app d'un joueur envoie les siens au serveur (ligne « skins »).
 const skinsFile = () => path.join(process.env.COACHING_LOL_DATA || app.getPath('userData'), 'skins.json');
 let skinsCache = null;
 function skinsData() {
-  if (!skinsCache) {
-    try { skinsCache = JSON.parse(fs.readFileSync(skinsFile(), 'utf8')) || {}; } catch (e) { skinsCache = {}; }
-    skinsCache.games = skinsCache.games || {};
-    skinsCache.byChamp = skinsCache.byChamp || {};
-  }
+  if (!skinsCache) { let raw = null; try { raw = JSON.parse(fs.readFileSync(skinsFile(), 'utf8')); } catch (e) { /* première fois */ } skinsCache = skinsMod.load(raw); }
   return skinsCache;
 }
 function saveSkins() { try { fs.writeFileSync(skinsFile(), JSON.stringify(skinsCache)); } catch (e) { /* disque plein : tant pis */ } }
 const skinNum = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n % 1000 : null; };
 const champOfKey = k => (store.data.settings.champKeys || {})[String(k)] || null;
+const champIdFix = c => { const v = (store.data.settings.champs || {})[String(c || '').toLowerCase()]; return v ? v[0] : c; };
+function trackedPlayers() {
+  const ps = (store.data.players || []).concat((remoteData && remoteData.players) || []);
+  return ps.filter(p => p && p.riotId);
+}
+const myRiotId = () => { const p = session && session.role === 'joueur' ? trackedPlayers().find(x => x.id === session.playerId) : null; return p ? p.riotId : null; };
+// pour l'interface : les 80 parties les plus récentes de chaque joueur suivi, skins préférés, fonds de profil
 function skinsView() {
   const s = skinsData();
-  const fav = {};
-  for (const [c, nums] of Object.entries(s.byChamp)) {
-    const best = Object.entries(nums).sort((a, b) => b[1] - a[1] || Number(b[0]) - Number(a[0]))[0];
-    if (best) fav[c] = Number(best[0]);
-  }
-  return { games: s.games, fav, profile: s.profile || null };
+  const who = new Set(trackedPlayers().map(p => skinsMod.norm(p.riotId)));
+  const per = {};
+  for (const [k, v] of Object.entries(s.games)) { const w = k.split('|')[1]; if (who.has(w)) (per[w] = per[w] || []).push([k, v]); }
+  const games = {};
+  for (const list of Object.values(per)) list.sort((a, b) => b[0].localeCompare(a[0], 'en', { numeric: true })).slice(0, 80).forEach(([k, v]) => { games[k] = { c: v.c, n: v.n }; });
+  return { games, fav: skinsMod.favorites(s), profile: s.profile };
+}
+// journaux du jeu : un dossier par partie ; on ne lit que le début (la liste des joueurs arrive dans les premières secondes)
+const gameLogsDir = () => { if (process.env.COACHING_LOL_TEST) return process.env.COACHING_LOL_GAMELOGS || null; const ins = lolInstall(); return !ins ? null : LOL_OS === 'win32' ? path.join(ins.base, 'Logs', 'GameLogs') : path.join(ins.base, 'Contents', 'LoL', 'Logs', 'GameLogs'); };
+let logScanBusy = false;
+async function scanGameLogs() {
+  if (logScanBusy || !session) return;
+  const dir = gameLogsDir();
+  const who = new Set(trackedPlayers().map(p => skinsMod.norm(p.riotId)));
+  if (!dir || !who.size) return;
+  logScanBusy = true;
+  let changed = false;
+  try {
+    const s = skinsData();
+    const forWho = [...who].sort().join(',');
+    if (s.scannedFor !== forWho) { s.scanned = {}; s.scannedFor = forWho; } // nouveau joueur suivi : on relit tout
+    const names = fs.readdirSync(dir);
+    for (const k of Object.keys(s.scanned)) if (!names.includes(k)) delete s.scanned[k];
+    for (const f of names.filter(x => !s.scanned[x]).sort().slice(-500)) {
+      const fdir = path.join(dir, f);
+      let st;
+      try { st = fs.statSync(fdir); } catch (e) { continue; }
+      if (!st.isDirectory()) { s.scanned[f] = 1; continue; }
+      const old = Date.now() - st.mtimeMs > 6 * 3600e3;
+      const file = (fs.readdirSync(fdir).find(x => /_r3dlog\.txt$/i.test(x)));
+      let g = null;
+      if (file) {
+        try {
+          const fd = fs.openSync(path.join(fdir, file), 'r');
+          const buf = Buffer.alloc(256 * 1024);
+          const len = fs.readSync(fd, buf, 0, buf.length, 0);
+          fs.closeSync(fd);
+          g = skinsMod.parseGameLog(buf.slice(0, len).toString('utf8'));
+        } catch (e) { /* journal en cours d'écriture : plus tard */ }
+      }
+      if (g) for (const pl of g.players) if (who.has(skinsMod.norm(pl.riotId)) && skinsMod.record(s, g.gameId, pl.riotId, champIdFix(pl.champ), pl.skin, st.mtimeMs)) changed = true;
+      if (g || old) s.scanned[f] = 1;
+      await new Promise(r => setImmediate(r));
+    }
+    saveSkins();
+  } catch (e) { /* dossier absent ou illisible */ }
+  logScanBusy = false;
+  if (changed) { refreshView(); scheduleSkinsUpload(); }
+}
+// l'app du joueur envoie ses skins au serveur (le coach les voit sur ses pages et son fond)
+let skinsUpTimer = null, skinsUpLast = '';
+function scheduleSkinsUpload() {
+  if (!cloud || !session || session.role !== 'joueur' || session.source !== 'cloud') return;
+  clearTimeout(skinsUpTimer);
+  skinsUpTimer = setTimeout(async () => {
+    const rid = myRiotId();
+    if (!rid) return;
+    const row = skinsMod.serverRow(skinsData(), rid);
+    const txt = JSON.stringify(row);
+    if (txt === skinsUpLast || !Object.keys(row.g).length) return;
+    try { const res = await cloud.courseSave(session.token, 'skins', row); if (res && !res.error) skinsUpLast = txt; } catch (e) { /* plus tard */ }
+  }, FAST ? 500 : 20000);
 }
 // le client LoL sans chercher son processus (trop lourd toutes les 15 s) : fichier « lockfile » seulement
 function lcuLockfile() {
@@ -1994,18 +2056,7 @@ function lcuLockfile() {
   const f = LOL_OS === 'win32' ? path.join(ins.base, 'lockfile') : path.join(ins.base, 'Contents', 'LoL', 'lockfile');
   try { const i = replayMod.lockfileInfo(fs.readFileSync(f, 'utf8')); return i ? { base: 'https://127.0.0.1:' + i.port, password: i.password } : null; } catch (e) { return null; }
 }
-const skinWatch = { busy: false, pending: null, puuid: null, profileAt: 0 };
-function recordSkin(gameId, champ, num) {
-  const s = skinsData();
-  if (!gameId || !champ || num === null || s.games[gameId]) return false;
-  s.games[gameId] = { c: champ, n: num, at: Date.now() };
-  s.byChamp[champ] = s.byChamp[champ] || {};
-  s.byChamp[champ][num] = (s.byChamp[champ][num] || 0) + 1;
-  const ids = Object.keys(s.games);
-  if (ids.length > 400) ids.sort((a, b) => s.games[a].at - s.games[b].at).slice(0, ids.length - 400).forEach(k => delete s.games[k]);
-  saveSkins();
-  return true;
-}
+const skinWatch = { busy: false, pending: null, me: null, profileAt: 0 };
 async function watchSkins() {
   if (skinWatch.busy || !session || session.role !== 'joueur') return;
   const c = lcuLockfile();
@@ -2015,15 +2066,18 @@ async function watchSkins() {
   try {
     const get = p => localJson(c.base, 'GET', p, null, c.password);
     const phase = await get('/lol-gameflow/v1/gameflow-phase');
-    if (!skinWatch.puuid) { const me = await get('/lol-summoner/v1/current-summoner').catch(() => null); skinWatch.puuid = (me && me.puuid) || null; }
-    // fond de profil choisi dans le client (souvent son skin préféré) : relu toutes les 30 min
+    if (!skinWatch.me) { const me = await get('/lol-summoner/v1/current-summoner').catch(() => null); if (me && me.gameName) skinWatch.me = { puuid: me.puuid, riotId: me.gameName + '#' + me.tagLine }; }
+    const rid = skinWatch.me && skinWatch.me.riotId;
+    // seulement le compte du joueur connecté dans l'app
+    if (!rid || skinsMod.norm(rid) !== skinsMod.norm(myRiotId())) return;
+    const s = skinsData();
     if (Date.now() - skinWatch.profileAt > 30 * 60e3) {
       skinWatch.profileAt = Date.now();
       const pr = await get('/lol-summoner/v1/current-summoner/summoner-profile').catch(() => null);
       const id = Number(pr && pr.backgroundSkinId);
       const champ = id >= 1000 ? champOfKey(Math.floor(id / 1000)) : null;
-      const s = skinsData();
-      if (champ && (!s.profile || s.profile.c !== champ || s.profile.n !== id % 1000)) { s.profile = { c: champ, n: id % 1000 }; saveSkins(); changed = true; }
+      const cur = s.profile[skinsMod.norm(rid)];
+      if (champ && (!cur || cur.c !== champ || cur.n !== id % 1000)) { s.profile[skinsMod.norm(rid)] = { c: champ, n: id % 1000 }; saveSkins(); changed = true; }
     }
     if (phase === 'ChampSelect') {
       const cs = await get('/lol-champ-select/v1/session').catch(() => null);
@@ -2034,16 +2088,31 @@ async function watchSkins() {
       const gd = (gs && gs.gameData) || {};
       const mode = (gd.queue && gd.queue.gameMode) || (gs && gs.map && gs.map.gameMode) || '';
       if (gd.gameId && mode !== 'PRACTICETOOL') {
-        const sel = (gd.playerChampionSelections || []).find(x => skinWatch.puuid && x.puuid === skinWatch.puuid);
+        const sel = (gd.playerChampionSelections || []).find(x => skinWatch.me.puuid && x.puuid === skinWatch.me.puuid);
         const pend = skinWatch.pending && Date.now() - skinWatch.pending.at < 3 * 3600e3 ? skinWatch.pending : null;
         const champId = (sel && sel.championId) || (pend && pend.championId);
         const num = sel && sel.selectedSkinIndex !== undefined ? skinNum(sel.selectedSkinIndex) : pend && pend.championId === champId ? pend.skin : null;
-        if (recordSkin(String(gd.gameId), champOfKey(champId), num)) changed = true;
+        if (skinsMod.record(s, String(gd.gameId), rid, champOfKey(champId), num)) { saveSkins(); changed = true; }
       }
-    } else skinWatch.pending = phase === 'Lobby' || phase === 'Matchmaking' || phase === 'ReadyCheck' ? skinWatch.pending : null;
-  } catch (e) { /* client fermé ou occupé : on réessaiera */ }
-  skinWatch.busy = false;
-  if (changed) refreshView();
+    } else if (!['Lobby', 'Matchmaking', 'ReadyCheck'].includes(phase)) skinWatch.pending = null;
+  } catch (e) { /* client fermé ou occupé : on réessaiera */ } finally { skinWatch.busy = false; }
+  if (changed) { refreshView(); scheduleSkinsUpload(); }
+}
+// skins d'un champion (Data Dragon) pour le fond des Counterpicks : [{ n, name }], gardés par patch
+const skinListCache = {};
+async function champSkins(id) {
+  const v = store.data.settings.ddVersion;
+  const c = String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 30);
+  if (!v || !c) return [{ n: 0, name: '' }];
+  const k = v + '/' + c;
+  if (skinListCache[k]) return skinListCache[k];
+  try {
+    const j = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/champion/${c}.json`)).json();
+    const d = Object.values((j && j.data) || {})[0];
+    const list = ((d && d.skins) || []).filter(x => Number.isFinite(x.num)).map(x => ({ n: x.num, name: x.num === 0 ? (d.name || '') : String(x.name || '') }));
+    if (list.length) skinListCache[k] = list;
+    return list.length ? list : [{ n: 0, name: '' }];
+  } catch (e) { return [{ n: 0, name: '' }]; }
 }
 function killGame() {
   return new Promise(resolve => {
@@ -2895,6 +2964,7 @@ function registerIpc() {
   handle('drill:start', q => drillStart(q || {}));
   handle('drill:stop', () => drillStop());
   handle('drill:undo', () => drillUndo());
+  handle('champ:skins', id => champSkins(id));
   handle('maintenance:set', on => {
     requireEdit();
     if (!isCoachMachine()) throw new Error('La maintenance se règle sur l\'ordinateur du coach.');
@@ -3074,6 +3144,7 @@ app.whenReady().then(async () => {
         setInterval(pushMoments, 4000);
         setInterval(pullCustomGames, 2000);
         setInterval(watchSkins, 1000);
+        setInterval(scanGameLogs, 3000);
         setInterval(purgeClips, 3000);
         setTimeout(refreshTrends, 1200);
       }
@@ -3104,6 +3175,8 @@ app.whenReady().then(async () => {
     setTimeout(pullCustomGames, FAST ? 1000 : 20 * 1000);
     setInterval(pullCustomGames, FAST ? 2000 : 2 * 60 * 1000);
     setInterval(watchSkins, FAST ? 1000 : 15 * 1000); // skins joués : seulement chez un joueur, client LoL ouvert
+    setTimeout(scanGameLogs, FAST ? 1500 : 20 * 1000); // skins joués : journaux de partie de LoL
+    setInterval(scanGameLogs, FAST ? 3000 : 10 * 60 * 1000);
     setTimeout(purgeClips, 2 * 60 * 1000);
     setInterval(purgeClips, 3600 * 1000);
     setTimeout(refreshRoleRates, 30 * 1000);
