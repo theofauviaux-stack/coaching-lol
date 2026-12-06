@@ -72,7 +72,7 @@ module.exports = async function ({ app, win, fs, path }) {
       await until(`!!(D().skins && D().skins.games['7654321'])`, 15000);
       out.skins = await js(`JSON.parse(JSON.stringify(D().skins))`);
       await lol('/__repos');
-      await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_10' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 21 : -18, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
+      await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_10' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 29 : -31, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
       await wait(1500);
       out.lire.adc = await dash();
       await wait(3000); // fond d'ambiance chargé
