@@ -69,6 +69,30 @@ module.exports = async function ({ app, win, fs, path }) {
       await js(`closeModal(); 0`);
       out.lire = { mid: await js(`!!document.querySelector('#page .dash-lire-c')`) };
       await lol('/__classee');
+      // Sélection des champions (1.6.65) : la page s'ouvre toute seule pendant la sélection et propose 6 picks
+      await until(`state.page === 'draft' && document.querySelectorAll('#page .sel-pk').length > 0`, 15000);
+      const draft = () => js(`(() => { const t = sel => [...document.querySelectorAll('#page .sel-teams > .sel-team' + sel + ' .sel-tc')]; const l = sel => [...document.querySelectorAll('#page .sel-teams > .sel-team' + sel + ' .sel-tl i')].map(i => i.textContent); const name = c => (c.dataset.tip || '').split(' · ')[0]; const lm = l(':first-child'); return { page: state.page, menu: !!document.querySelector('.sidebar [data-page="draft"]'), mine: t(':first-child').map((c, i) => c.classList.contains('empty') ? '' : lm[i] + ':' + name(c) + (c.classList.contains('me') ? '*' : '')).filter(Boolean), theirs: t(':last-child').filter(c => !c.classList.contains('empty')).map(name), picks: [...document.querySelectorAll('#page .sel-pk .sel-pkname')].map(b => b.textContent), deltas: [...document.querySelectorAll('#page .sel-pk .sel-delta')].map(x => parseFloat(x.textContent.replace('−', '-').replace(',', '.'))), win: (document.querySelector('#page .sel-wnum b') || {}).textContent, penta: document.querySelectorAll('#page .sel-penta polygon.b, #page .sel-penta polygon.r').length, styles: [...document.querySelectorAll('#page .sel-style > b:first-child')].map(b => b.textContent), items: document.querySelectorAll('#page .sel-items .sel-item').length, runes: document.querySelectorAll('#page .sel-rune.on').length, sel: (document.querySelector('#page .sel-builds h2') || {}).textContent, why: [...document.querySelectorAll('#page .sel-why span')].map(x => x.textContent) }; })()`);
+      out.draft = await draft();
+      // builds Diamant+ de test (comptés par l'app du coach dans la vraie vie) : Kai'Sa on-hit et crit
+      await js(`(() => { const s = D().settings; s.builds = { BOTTOM: { Kaisa: { g: 4210, w: 2150, su: [[4, 7], 96.5], st: [
+        { k: 'onhit', g: 2300, w: 1190, it: [[3124, 88], [3115, 71], [3091, 40], [3153, 35], [3302, 20], [3026, 18]], bo: [3006, 92], pg: { p: 8000, k: 8008, kp: 81, pr: [9111, 9104, 8017], s: 8100, sr: [8139, 8135], sh: [5005, 5008, 5011] } },
+        { k: 'crit', g: 1400, w: 690, it: [[3031, 80], [3036, 60], [3072, 44], [3046, 30], [3026, 20], [3033, 15]], bo: [3006, 95], pg: { p: 8000, k: 8021, kp: 70, pr: [9111, 9103, 8014], s: 8100, sr: [8139, 8135], sh: [5005, 5008, 5011] } }] } } };
+        s.matchups = Object.assign({}, s.matchups, { games: 5000, pairs: Object.assign({}, (s.matchups || {}).pairs, { 'Kaisa|MissFortune': [530, 1000], 'Ezreal|MissFortune': [480, 1000], 'Jinx|MissFortune': [510, 1000], 'MissFortune|Varus': [470, 1000], 'Caitlyn|MissFortune': [495, 1000] }) });
+        const p = player(); for (let i = 0; i < 12; i++) D().games.push({ id: 'draft-' + i, matchId: 'EUW1_76550' + i, playerId: p.id, role: 'ADC', champion: 'Kaisa', opponent: 'Ezreal', kills: 6, deaths: 3, assists: 6, cs: 200, duration: 30, win: i < 8, date: Date.now() - (i + 1) * 864e5, test: 'draft' });
+        state.draftSel = null; render(); return 0; })()`);
+      await until(`document.querySelectorAll('#page .sel-style').length === 2`, 5000);
+      out.draftBuilds = await draft();
+      await wait(2500); // images chargées
+      await shot('e0-selection');
+      await js(`document.querySelector('#page').scrollTop = 100000; 0`);
+      await shot('e0-selection-builds');
+      await js(`document.querySelector('#page').scrollTop = 0; 0`);
+      await click('#page .sel-style:not(.on)');
+      out.draftCrit = await draft();
+      await click('#page .sel-switch');
+      out.draftPool = await draft();
+      await click('#page .sel-switch.on');
+      await js(`(() => { D().games = D().games.filter(g => g.test !== 'draft'); render(); return 0; })()`);
       await until(`!!(D().skins && D().skins.profile && D().skins.profile['secretalmasty#euw'])`, 15000);
       await lol('/__classee-partie');
       await until(`!!(D().skins && D().skins.games['7654321|secretalmasty#euw'])`, 15000);
@@ -78,6 +102,9 @@ module.exports = async function ({ app, win, fs, path }) {
       await wait(3000); // plus rien à recevoir : les données de test ajoutées ensuite ne seront pas écrasées
       out.skinsServeur = await js(`JSON.parse(JSON.stringify(player().courses.skins))`);
       await lol('/__repos');
+      await until(`!D().champSelect.cs`, 10000);
+      out.draftFin = await js(`({ page: state.page, vide: (document.querySelector('#page .sel-empty b') || {}).textContent })`);
+      await js(`state.page = 'accueil'; render(); 0`);
       await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_765400' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 29 : -31, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
       await wait(1500);
       out.lire.adc = await dash();

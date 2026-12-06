@@ -79,7 +79,7 @@ function startLol() {
         if (url === '/lol-gameflow/v1/gameflow-phase') return send(200, lol.phase);
         if (url === '/lol-summoner/v1/current-summoner') return send(200, { gameName: 'secretalmasty', tagLine: 'EUW', puuid: 'LCU-PUUID' });
         if (url === '/lol-summoner/v1/current-summoner/summoner-profile') return send(200, { backgroundSkinId: 222003, backgroundSkinAugments: '' });
-        if (url === '/lol-champ-select/v1/session') return lol.ranked && lol.phase === 'ChampSelect' ? send(200, { localPlayerCellId: 3, myTeam: [{ cellId: 2, championId: 412, selectedSkinId: 412000 }, { cellId: 3, championId: 145, selectedSkinId: 145001 }] }) : send(404, { message: 'NO_ACTIVE_DELEGATE' });
+        if (url === '/lol-champ-select/v1/session') return lol.ranked && lol.phase === 'ChampSelect' ? send(200, { localPlayerCellId: 3, myTeam: [{ cellId: 2, championId: 412, selectedSkinId: 412000, assignedPosition: 'utility' }, { cellId: 3, championId: 145, selectedSkinId: 145001, assignedPosition: 'bottom' }], theirTeam: [{ cellId: 7, championId: 21 }, { cellId: 8, championId: 0 }], actions: [[{ actorCellId: 2, type: 'pick', championId: 412, completed: true }, { actorCellId: 7, type: 'pick', championId: 21, completed: true }], [{ actorCellId: 3, type: 'pick', championId: 145, completed: false }]], bans: { myTeamBans: [222], theirTeamBans: [] }, timer: { phase: 'BAN_PICK' } }) : send(404, { message: 'NO_ACTIVE_DELEGATE' });
         if (url === '/lol-gameflow/v1/session') return lol.ranked && lol.phase === 'InProgress' ? send(200, { phase: 'InProgress', map: { gameMode: 'CLASSIC' }, gameData: { gameId: 7654321, queue: { id: 420, gameMode: 'CLASSIC' }, playerChampionSelections: [{ championId: 412, selectedSkinIndex: 0, puuid: 'AUTRE' }, { championId: 145, selectedSkinIndex: 1, puuid: 'LCU-PUUID' }] } }) : send(200, { phase: lol.phase, gameData: {} });
         // comme le vrai client depuis 26.22 : sans le queueId de la file practice tool, 500 INVALID_LOBBY
         if (url === '/lol-game-queues/v1/queues') return send(200, [{ id: 420, gameMode: 'CLASSIC', mapId: 11 }, { id: 3140, gameMode: 'PRACTICETOOL', mapId: 11, queueAvailability: 'Available', gameTypeConfig: { id: 19 } }]);
@@ -246,6 +246,27 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(!Object.keys(rj.skins.games).some(k => /autre/.test(k)), 'seulement les joueurs suivis');
   assert.ok(rj.skinsServeur && rj.skinsServeur.g && rj.skinsServeur.g['7654321'] === 'Kaisa:1', 'skins envoyés au serveur : ' + JSON.stringify(rj.skinsServeur));
   // ADC : Kai'Sa en grand sur son skin le plus joué, chaque partie sur son skin (Jinx : fond de profil), « Lire ton ADC »
+  // Sélection des champions (1.6.65) : ouverte toute seule, picks classés, builds et runes
+  console.log('Sélection :', JSON.stringify(rj.draft), JSON.stringify(rj.draftBuilds), JSON.stringify(rj.draftCrit), JSON.stringify(rj.draftPool), JSON.stringify(rj.draftFin));
+  assert.strictEqual(rj.draft.page, 'draft');
+  assert.ok(rj.draft.menu, 'Sélection dans le menu');
+  assert.deepStrictEqual(rj.draft.mine, ['Sup:Thresh', "Adc:Kai'Sa*"]);
+  assert.strictEqual(rj.draft.penta, 2, 'pentagone des deux compos');
+  assert.deepStrictEqual(rj.draft.theirs, ['Miss Fortune']);
+  assert.ok(rj.draft.picks.length >= 1 && rj.draft.picks.length <= 6, rj.draft.picks.join(', '));
+  assert.ok(!rj.draft.picks.includes('Jinx') && !rj.draft.picks.includes('Miss Fortune') && !rj.draft.picks.includes('Thresh'), 'ni bannie, ni déjà prise');
+  assert.ok(rj.draft.deltas.every((d, i) => !i || rj.draft.deltas[i - 1] >= d), 'du meilleur au moins bon : ' + rj.draft.deltas.join(' '));
+  assert.ok(/^\d+\s%$/.test(rj.draft.win), rj.draft.win);
+  assert.ok(/Kai'Sa/.test(rj.draft.sel), 'builds du champion survolé : ' + rj.draft.sel);
+  assert.deepStrictEqual(rj.draftBuilds.styles, ["Kai'Sa On-hit", "Kai'Sa Crit"]);
+  assert.strictEqual(rj.draftBuilds.items, 7, '6 objets et les bottes');
+  assert.strictEqual(rj.draftBuilds.runes, 6, 'clé de voûte, 3 runes principales, 2 secondaires');
+  assert.strictEqual(rj.draftBuilds.picks[0], "Kai'Sa", 'meilleur face-à-face contre Miss Fortune : ' + rj.draftBuilds.picks.join(', '));
+  assert.strictEqual(rj.draftCrit.items, 7);
+  assert.ok(rj.draftBuilds.why.some(w => /Contre Miss Fortune/.test(w)), 'raisons du pick choisi : ' + rj.draftBuilds.why.join(' | '));
+  assert.deepStrictEqual(rj.draftPool.picks, ["Kai'Sa"], 'Mon pool : seulement ses champions à ce poste');
+  assert.strictEqual(rj.draftFin.page, 'draft');
+  assert.ok(/Partie en cours|Client ouvert/.test(rj.draftFin.vide), 'fin de la sélection : ' + rj.draftFin.vide);
   assert.strictEqual(rj.lire.mid, false);
   assert.strictEqual(rj.lire.adc.champ, "Kai'Sa");
   assert.strictEqual(rj.lire.adc.fond, 'Kaisa_1.jpg');

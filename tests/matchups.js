@@ -202,7 +202,7 @@ const fakeFetch = async url => {
   assert.strictEqual(sm.games, 30, 'le bot compte toujours comme avant');
   assert.deepStrictEqual(sm.pairs['Caitlyn|Jinx'], [0, 30]);
   assert.deepStrictEqual(Object.keys(sm.roles).sort(), ['MIDDLE', 'TOP', 'UTILITY']);
-  assert.deepStrictEqual(sm.roles.TOP, { games: 30, pairs: { 'Aatrox|Jax': [30, 30] }, champs: { Aatrox: 30, Jax: 30 } });
+  assert.deepStrictEqual(sm.roles.TOP, { games: 30, pairs: { 'Aatrox|Jax': [30, 30] }, champs: { Aatrox: 30, Jax: 30 }, wins: { Aatrox: 30, Jax: 0 } });
   // matchups de moins de PAIR_MIN parties : pas envoyés, mais comptés dans les parties du champion
   col.add('R_x', { info: Object.assign(g5(NOW).info, { participants: [part(266, 100, false, 'TOP'), part(103, 200, true, 'TOP')] }) }, 'euw');
   const sm2 = col.summary();

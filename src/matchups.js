@@ -109,6 +109,7 @@ class Collector {
     this.client = opts.client;
     this.adcOf = opts.adcOf;
     this.champOf = opts.champOf || null; // sans lui, seulement le bot (anciens tests)
+    this.builds = opts.builds || null; // builds et runes par champion et poste (1.6.65, src/builds.js)
     // Ciblage des ADC rares (fin de chargement) : les joueurs vus sur un ADC ciblé passent en priorité,
     // pour TARGET_SHARE des joueurs lus ; le reste reste au hasard parmi les Diamant+.
     this.targets = new Set();
@@ -206,6 +207,7 @@ class Collector {
         if (q.length < PRIO_MAX) q.push(p.puuid);
       }
     }
+    if (this.builds && this.champOf) this.builds.add(m, this.champOf);
     if (this.champOf) {
       for (const d of laneDuels(m, this.champOf)) {
         const r = (x.r = x.r || {})[d.role] || (x.r[d.role] = { c: 0, p: {} });
@@ -228,7 +230,7 @@ class Collector {
   }
 
   // ------------------------------------------------------------ résumé des 30 derniers jours
-  summary() {
+  summary(withBuilds) {
     const now = this.now();
     const days = windowDays(now);
     const pairs = {};
@@ -240,7 +242,7 @@ class Collector {
       matches += x.n; games += x.c;
       for (const [k, [w, g]] of Object.entries(x.p)) { const t = pairs[k] || (pairs[k] = [0, 0]); t[0] += w; t[1] += g; }
       for (const [role, r] of Object.entries(x.r || {})) {
-        const R = roles[role] || (roles[role] = { games: 0, pairs: {}, champs: {} });
+        const R = roles[role] || (roles[role] = { games: 0, pairs: {}, champs: {}, wins: {} });
         R.games += r.c;
         for (const [k, [w, g]] of Object.entries(r.p)) { const t = R.pairs[k] || (R.pairs[k] = [0, 0]); t[0] += w; t[1] += g; }
       }
@@ -248,13 +250,17 @@ class Collector {
     // parties de chaque champion à son poste ; matchups de moins de PAIR_MIN parties retirés (taille envoyée aux joueurs)
     for (const R of Object.values(roles)) {
       for (const [k, t] of Object.entries(R.pairs)) {
-        for (const id of k.split('|')) R.champs[id] = (R.champs[id] || 0) + t[1];
+        const [a, b] = k.split('|');
+        for (const id of [a, b]) R.champs[id] = (R.champs[id] || 0) + t[1];
+        R.wins[a] = (R.wins[a] || 0) + t[0]; R.wins[b] = (R.wins[b] || 0) + t[1] - t[0]; // victoires de chaque champion à son poste
         if (t[1] < PAIR_MIN) delete R.pairs[k];
       }
     }
     // full : jour UTC où la limite du jour a été atteinte (la collecte reprend à minuit UTC)
     const full = this.countToday() >= this.quota ? this.data.today.day : '';
-    return { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), quota: this.quota, full, pairs, roles };
+    const out = { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), quota: this.quota, full, pairs, roles };
+    if (withBuilds && this.builds) out.builds = this.builds.summary();
+    return out;
   }
 
   status() {
@@ -363,12 +369,12 @@ class Collector {
   // sauvegarde régulière et résumé envoyé à l'app (toutes les summaryEvery ms)
   tick(force) {
     const now = this.now();
-    if (force || now - (this.lastSaveAt || 0) > 60e3) { this.save(); this.lastSaveAt = now; }
+    if (force || now - (this.lastSaveAt || 0) > 60e3) { this.save(); this.lastSaveAt = now; if (this.builds) this.builds.save(force); }
     if (now - (this.lastProgressAt || 0) > this.progressEvery) { this.lastProgressAt = now; this.onProgress(); }
     if (force || now - (this.lastSummaryAt || 0) > this.summaryEvery) {
       this.prune();
       this.lastSummaryAt = now;
-      this.onSummary(this.summary());
+      this.onSummary(this.summary(true));
     }
   }
 
@@ -382,6 +388,7 @@ class Collector {
     this.on = false;
     this.stopping = true;
     this.save();
+    if (this.builds) this.builds.save(true);
   }
 }
 

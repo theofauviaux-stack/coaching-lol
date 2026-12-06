@@ -69,5 +69,6 @@ contextBridge.exposeInMainWorld('api', {
   onLiveResult: cb => ipcRenderer.on('live:result', (e, v) => cb(v)),
   openClaudeFolder: () => ipcRenderer.invoke('claude:open'),
   claudeDismiss: (id, t) => ipcRenderer.invoke('claude:dismiss', { id, t }),
+  onChampSelect: cb => ipcRenderer.on('champselect', (e, v) => cb(v)),
   onData: cb => ipcRenderer.on('data:changed', (e, v) => cb(v))
 });

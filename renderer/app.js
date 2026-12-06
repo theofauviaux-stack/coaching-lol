@@ -253,7 +253,7 @@ function render() {
   // maintenance des Counterpicks ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
   const maint = maintenance();
   const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
-  const dashWide = ((state.page === 'accueil' && !isCoach()) || state.page === 'dashboard') && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
+  const dashWide = ((state.page === 'accueil' && !isCoach()) || state.page === 'dashboard' || state.page === 'draft') && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
   const html = `<div class="wrap${dashWide ? ' wide' : ''}">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
   const view = [state.page, state.playerId, state.settingsTab].join('|');
   if (!state.shown || state.shown.view !== view || !$('#page .wrap')) {
@@ -513,6 +513,7 @@ function pages() {
   const list = [
     { id: 'accueil', label: 'Accueil', ico: 'home', sec: 'Espace' },
     { id: 'dashboard', label: 'Tableau de bord', ico: 'dashboard', sec: 'Espace' },
+    { id: 'draft', label: 'Sélection', ico: 'sword', sec: 'Espace', badge: inChampSelect() ? '●' : 0 },
     { id: 'parties', label: 'Parties', ico: 'games', sec: 'Espace' },
     { id: 'seances', label: 'Séances', ico: 'sessions', sec: 'Espace' },
     { id: 'cours', label: 'Cours', ico: 'graduation', sec: 'Espace', badge: Cours.badge() },
@@ -2313,7 +2314,7 @@ function quotaNote(mu) {
 }
 
 // ---------------------------------------------------------------- maintenance (Counterpicks ADC)
-const MAINT_OPEN = ['entrainement', 'cours']; // pages qui n'utilisent pas l'API Riot
+const MAINT_OPEN = ['entrainement', 'cours', 'draft']; // pages qui n'utilisent pas l'API Riot
 const maintenance = () => { const m = (D().settings || {}).maintenance; return m && m.on ? m : null; };
 function adcProgress() {
   const mu = (D().settings || {}).matchups;
@@ -2529,7 +2530,160 @@ function pageDirect() {
     : `<div class="empty lv-empty">${icon('radio', 26)}<b>Aucun de tes joueurs n'est en partie classée Solo/Duo.</b><span>Dès que l'un d'eux lance une partie, elle s'affiche ici avec ses adversaires (et tu reçois une notification).</span></div>`) + idleList;
 }
 
-const PAGES = { cours: () => Cours.page(), entrainement: pageEntrainement, accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
+// ---------------------------------------------------------------- Sélection des champions (1.6.65)
+// Client LoL ouvert : pendant la sélection, l'app lit les picks et les bans (src/champselect.js) et propose 6 picks
+// classés du meilleur au moins bon (moteur de Draft Lab, renderer/draft.js), puis les builds et les runes Diamant+.
+const BUILD_STYLES = { crit: 'Crit', onhit: 'On-hit', leta: 'Létalité', ap: 'AP', bruiser: 'Bruiser', ad: 'AD', tank: 'Tank', enchant: 'Enchanteur', autre: 'Autre' };
+const SHARDS = { 5005: 'Vitesse d’attaque', 5008: 'Force adaptative', 5007: 'Accélération de compétence', 5011: 'PV', 5001: 'PV croissants', 5013: 'Ténacité', 5010: 'Vitesse de déplacement', 5002: 'Armure', 5003: 'Résistance magique' };
+const PHASES = { None: 'Client ouvert', Lobby: 'Dans un salon', Matchmaking: 'Recherche de partie', ReadyCheck: 'Partie trouvée', GameStart: 'Chargement de la partie', InProgress: 'Partie en cours', WaitingForStats: 'Fin de partie', PreEndOfGame: 'Fin de partie', EndOfGame: 'Fin de partie', Reconnect: 'Reconnexion' };
+const loadingUrl = (c, n) => 'https://ddragon.leagueoflegends.com/cdn/img/champion/loading/' + champIdOf(c) + '_' + (n || 0) + '.jpg';
+const pct1 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',') + '\u00a0%';
+const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1).replace('.', ',');
+const nbFr = n => Number(n || 0).toLocaleString('fr-FR');
+const inChampSelect = () => { const c = D() && D().champSelect; return !!(c && c.cs); };
+// le joueur de l'app connecté au client (compte du client), sinon le joueur de la session
+function draftPlayer(st) {
+  const rid = st && st.riotId ? riotKey(st.riotId) : '';
+  return (rid && (D().players || []).find(p => riotKey(p.riotId) === rid)) || (isCoach() ? null : player());
+}
+// ses champions à ce poste : parties et victoires dans l'app
+function draftPool(p, lane) {
+  const pool = {};
+  if (!p) return pool;
+  const role = Draft.LANE_FR[lane];
+  for (const g of D().games) {
+    if (g.playerId !== p.id || g.custom || (role && g.role !== role)) continue;
+    const id = champIdOf(g.champion);
+    const t = pool[id] || (pool[id] = { g: 0, w: 0 });
+    t.g++; if (g.win) t.w++;
+  }
+  return pool;
+}
+function itemIco(id, cls = 'sel-item') {
+  const s = D().settings, it = s.items && s.items[id];
+  return s.ddVersion ? `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${s.ddVersion}/img/item/${id}.png" alt="" data-tip="${esc(it ? it[0] : '')}">` : '';
+}
+function spellIco(id) {
+  const s = D().settings, sp = s.spellKeys && s.spellKeys[id];
+  return sp && s.ddVersion ? `<img class="sel-spell" src="https://ddragon.leagueoflegends.com/cdn/${s.ddVersion}/img/spell/${sp[0]}.png" alt="" data-tip="${esc(sp[1])}">` : '';
+}
+// page de runes : les arbres complets, runes jouées en clair
+function runePage(pg) {
+  const T = D().settings.runeTrees || {};
+  if (!pg || !T[pg.p]) return '';
+  const rows = (ids, picked, start) => (ids || []).slice(start).map((r, i) => `<div class="sel-rrow${!start && !i ? ' key' : ''}">${r.map(k => perkImg(k, 'sel-rune' + (picked.includes(k) ? ' on' : ''))).join('')}</div>`).join('');
+  return `<div class="sel-runes">
+    <div class="sel-tree"><div class="sel-tname">${perkImg(pg.p, 'sel-treeico')}<span>${esc((D().settings.perkIcons[pg.p] || [])[1] || '')}</span></div>${rows(T[pg.p], [pg.k].concat(pg.pr), 0)}
+      ${pg.kp ? `<div class="faint tiny">Clé de voûte prise dans ${pct1(pg.kp)} des parties de ce build</div>` : ''}</div>
+    <div class="sel-tree sec"><div class="sel-tname">${perkImg(pg.s, 'sel-treeico')}<span>${esc((D().settings.perkIcons[pg.s] || [])[1] || '')}</span></div>${rows(T[pg.s], pg.sr, 1)}
+      <div class="sel-shards">${(pg.sh || []).filter(Boolean).map(id => `<span>${esc(SHARDS[id] || 'Fragment')}</span>`).join('')}</div></div>
+  </div>`;
+}
+function buildsPanel(id, lane) {
+  const s = D().settings, b = id && ((s.builds || {})[Draft.ROLE_KEY[lane]] || {})[id];
+  const head = `<div class="sel-bh">${img(id, 'sel-bico')}<div><h2>Builds et runes ${id ? 'de ' + champ(id) : ''}</h2><span class="muted small">${Draft.LANE_FR[lane]} · Diamant+ · 30 derniers jours${b ? ' · ' + nbFr(b.g) + ' parties' : ''}</span></div></div>`;
+  if (!b || !b.st || !b.st.length) {
+    return `<section class="sel-sec sel-builds">${head}<p class="muted">${id ? 'Pas encore assez de parties Diamant+ de ce champion à ce poste : l’app du coach compte les builds au fil des parties lues (il en faut 30).' : 'Choisis un champion pour voir ses builds.'}</p></section>`;
+  }
+  const i = Math.min(state.draftStyle || 0, b.st.length - 1), x = b.st[i];
+  const wr = (w, g) => `<b class="${w / g >= 0.5 ? 'ok' : 'red'}">${pct1((100 * w) / g)}</b>`;
+  return `<section class="sel-sec sel-builds">${head}
+    <div class="sel-styles">${b.st.map((y, j) => `<button class="sel-style${j === i ? ' on' : ''}" data-action="draft-style" data-v="${j}"><b>${esc(champLabel(id))} ${esc(BUILD_STYLES[y.k] || y.k)}</b><span>${nbFr(y.g)} parties</span>${wr(y.w, y.g)}</button>`).join('')}</div>
+    <div class="sel-bgrid">
+      <div class="sel-card"><h3>Runes</h3>${runePage(x.pg) || '<p class="muted small">Page de runes indisponible.</p>'}</div>
+      <div class="sel-card"><h3>Sorts d’invocateur</h3><div class="row">${b.su ? b.su[0].map(spellIco).join('') + `<span class="muted small">${pct1(b.su[1])}</span>` : ''}</div>
+        <h3 style="margin-top:16px">Objets</h3>
+        <div class="sel-items">${x.it.map(([it, pc]) => `<div class="sel-it">${itemIco(it)}<span>${Math.round(pc)}&nbsp;%</span></div>`).join('')}</div>
+        ${x.bo ? `<h3 style="margin-top:16px">Bottes</h3><div class="sel-items"><div class="sel-it">${itemIco(x.bo[0])}<span>${Math.round(x.bo[1])}&nbsp;%</span></div></div>` : ''}
+        <p class="faint tiny" style="margin-top:12px">Pourcentage : part des parties de ce build où l’objet est fini à la fin de la partie.</p></div>
+    </div></section>`;
+}
+function pageDraft() {
+  const st = D().champSelect || { client: false };
+  const p = draftPlayer(st);
+  const head = (sub, live) => `<div class="sel-head"><div><h1>Sélection</h1><p class="sub">${sub}</p></div>${live ? `<span class="live-chip"><span class="pulse"></span>${esc(live)}</span>` : ''}</div>`;
+  if (!st.cs) {
+    const lane0 = (p && Draft.FR_LANE[p.role]) || 'M';
+    const sel = state.draftSel || (p && mainChamp(p) ? champIdOf(mainChamp(p)) : null);
+    const msg = st.client
+      ? `<div class="sel-empty">${icon('clock', 26)}<div><b>${esc(PHASES[st.phase] || 'Client ouvert')}</b><p class="muted">Dès la sélection des champions, cette page propose tes 6 meilleurs picks contre l’équipe d’en face, du meilleur au moins bon, puis les builds et les runes.</p></div></div>`
+      : `<div class="sel-empty">${icon('radio', 26)}<div><b>Client League of Legends non détecté</b><p class="muted">Ouvre le client sur cet ordinateur : pendant la sélection des champions, cette page s’ouvre toute seule et propose tes picks en direct contre l’équipe d’en face (moteur de Draft Lab, winrates Diamant+ et tes parties), puis les builds et les runes.</p></div></div>`;
+    // en attendant : les builds d'un champion au choix (recherche), au poste où il est le plus joué
+    const B = D().settings.builds || {};
+    const laneOf = id => { if ((B[Draft.ROLE_KEY[lane0]] || {})[id]) return lane0; const best = Draft.LANES.map(L => [L, ((B[Draft.ROLE_KEY[L]] || {})[id] || {}).g || 0]).sort((x, y) => y[1] - x[1])[0]; return best[1] ? best[0] : lane0; };
+    const q = String(state.draftQ || '').trim().toLowerCase();
+    const hits = q ? Object.values(D().settings.champs || {}).filter(v => v[0].toLowerCase().includes(q) || v[1].toLowerCase().includes(q)).sort((x, y) => x[1].localeCompare(y[1])).slice(0, 12) : [];
+    const finder = `<section class="sel-sec"><div class="sel-bar"><h2>${icon('search', 16)} Builds d’un champion</h2><span class="spacer"></span><input id="draft-q" class="sel-q" data-input="draftq" placeholder="Chercher un champion" value="${esc(state.draftQ || '')}"></div>
+      ${hits.length ? `<div class="sel-hits">${hits.map(v => `<button class="sel-hit${v[0] === sel ? ' on' : ''}" data-action="draft-pick" data-id="${esc(v[0])}">${img(v[0], 'sel-hico')}<span>${esc(v[1])}</span></button>`).join('')}</div>` : ''}</section>`;
+    return `<div class="sel-page">${head('Tes picks en direct pendant la sélection des champions', st.client ? 'Client détecté' : '')}${msg}${finder}${buildsPanel(sel, sel ? laneOf(sel) : lane0)}</div>`;
+  }
+  const me = st.cs.mine.find(x => x.me) || {};
+  const lane = me.lane || (p && Draft.FR_LANE[p.role]) || 'M';
+  const pool = draftPool(p, lane);
+  const a = Draft.analyse(D().settings, st.cs, { lane, pool, poolOnly: !!state.draftPool, query: state.draftQ });
+  const m = Draft.model(D().settings);
+  const prof = {};
+  for (const x of a.allies.concat(a.enemies)) prof[x.id] = x;
+  const LANE_AB = { T: 'Top', J: 'Jgl', M: 'Mid', A: 'Adc', S: 'Sup' };
+  // équipes : grandes cartes, tier au poste en bas à gauche ; dessous, le poste et le face-à-face de la lane
+  const tc = (id, ln, cls) => {
+    if (!id) return `<div class="sel-tc empty ${cls}"><span class="sel-tph">${ln ? LANE_AB[ln] : '?'}</span></div>`;
+    const stt = ln ? Draft.stat(m, id, ln) : null, t = Draft.tier(stt);
+    const n = cls.includes('me') ? favSkin(id, p || undefined) : 0;
+    return `<div class="sel-tc ${cls}" data-tip="${esc(champLabel(id) + (stt && stt.g >= 60 ? ' · ' + pct1(stt.wr) + ' de victoires au poste' : ''))}"><img class="sel-tcimg" src="${loadingUrl(id, n)}" data-fb="${loadingUrl(id, 0)}" alt="">
+      ${t ? `<span class="sel-tier t${t.replace('+', 'p')}"><b>${t}</b><i>tier</i></span>` : ''}</div>`;
+  };
+  const laneCell = (ln, sgn) => {
+    const v = ln && a.lanes[ln] !== undefined ? a.lanes[ln] * sgn : null;
+    return `<span class="sel-tl"><i>${ln ? LANE_AB[ln] : ''}</i>${v !== null ? `<b class="${v >= 0 ? 'ok' : 'red'}">${signed(v)}</b>` : ''}</span>`;
+  };
+  const mineSlots = st.cs.mine.map(x => { const id = x.champ || x.hover; return { id, ln: x.me ? lane : (prof[id] || {}).lane || x.lane, cls: (x.me ? 'me ' : '') + (x.champ || !id ? '' : 'hover') }; });
+  const theirSlots = (st.cs.theirs.length ? st.cs.theirs : [{}, {}, {}, {}, {}]).map(x => ({ id: x.champ, ln: x.champ ? (prof[x.champ] || {}).lane : '', cls: 'red' }));
+  const team = (slots, sgn) => `<div class="sel-team"><div class="sel-tcs">${slots.map(x => tc(x.id, x.ln, x.cls)).join('')}</div><div class="sel-tls">${slots.map(x => laneCell(x.ln, sgn)).join('')}</div></div>`;
+  const bans = list => `<div class="sel-bans">${(list || []).slice(0, 5).map(id => img(id, 'sel-ban')).join('')}${'<i class="sel-ban"></i>'.repeat(Math.max(0, 5 - (list || []).length))}</div>`;
+  // pentagone des compos de Draft Lab (Engage › Split › Poke › Peeling › Catch) : les deux équipes superposées
+  const penta = () => {
+    const [sb, sr] = a.shares, R = 46, C = 60;
+    const max = Math.max(0.3, ...[sb, sr].filter(Boolean).flatMap(sh => Draft.ORDER.map(k => sh[k])));
+    const pt = (i, r) => { const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5; return (C + r * Math.cos(ang)).toFixed(1) + ',' + (C + r * Math.sin(ang)).toFixed(1); };
+    const poly = (sh, cls) => (sh ? `<polygon class="${cls}" points="${Draft.ORDER.map((k, i) => pt(i, R * Math.max(0.08, sh[k] / max))).join(' ')}"/>` : '');
+    const lab = Draft.ORDER.map((k, i) => { const [x, y] = pt(i, R + 10).split(','); return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle">${Draft.ARCH[k]}</text>`; }).join('');
+    return `<svg class="sel-penta" viewBox="-6 0 132 120" aria-hidden="true">${[1, 0.66, 0.33].map(f => `<polygon class="g" points="${Draft.ORDER.map((k, i) => pt(i, R * f)).join(' ')}"/>`).join('')}${poly(sb, 'b')}${poly(sr, 'r')}${lab}</svg>`;
+  };
+  const sel = state.draftSel || a.mine || (a.picks[0] && a.picks[0].id) || null;
+  const selPick = a.picks.find(x => x.id === sel) || null;
+  const dmg = x => (x.dmg === 'M' ? 0 : x.dmg === 'X' ? 50 : 100);
+  // picks proposés : cartes en escalier, du meilleur au moins bon, l'écart de victoire au-dessus
+  const card = (x, i) => `<button class="sel-pk${x.id === sel ? ' on' : ''}" style="--i:${i}" data-action="draft-pick" data-id="${esc(x.id)}" data-tip="${esc(x.name)}">
+      <span class="sel-delta ${x.delta >= 0 ? 'up' : 'down'}">${signed(x.delta)}<small>%</small></span>
+      <span class="sel-pkart"><img class="sel-pkimg" src="${loadingUrl(x.id, 0)}" alt="">
+        <span class="sel-pkin"><b class="sel-pkname">${esc(x.name)}</b>
+          ${x.st ? `<span class="sel-pkst"><span><i>Victoires</i>${pct1(x.st.wr)}</span><span><i>Joué</i>${pct1(x.st.pr)}</span></span>` : '<span class="sel-pkst"><i>Peu joué en Diamant+</i></span>'}
+          <span class="sel-dmg"><i>AD</i><i>AP</i></span><span class="sel-dmgbar"><b style="width:${dmg(x)}%"></b></span></span></span></button>`;
+  const enemyLeft = 5 - st.cs.theirs.filter(x => x.champ).length;
+  const nPool = Object.keys(pool).length;
+  const wr = Math.round(a.wr);
+  return `<div class="sel-page">${head(`${Draft.LANE_FR[lane]}${a.ranked ? ' · poste donné par le client' : ' · poste de ton profil'}${p ? ' · ' + esc(gameName(p)) : ''}`, a.locked ? 'Champion verrouillé' : 'Sélection en cours')}
+    <section class="sel-board">
+      <div class="sel-top">${bans(st.cs.bansMine)}
+        <div class="sel-win" data-tip="Estimation de Draft Lab : pentagone des compos, face-à-face des lanes (Diamant+), synergies, maîtrise de tes champions${enemyLeft ? ' · ' + enemyLeft + ' pick' + (enemyLeft > 1 ? 's' : '') + ' adverse' + (enemyLeft > 1 ? 's' : '') + ' à venir' : ''}">
+          <div class="sel-wnum"><b class="blue">${wr}&nbsp;%</b><span>Probabilité de victoire</span><b class="red">${100 - wr}&nbsp;%</b></div>
+          <div class="sel-wbar"><i style="width:${a.wr}%"></i></div></div>
+        ${bans(st.cs.bansTheirs)}</div>
+      <div class="sel-teams">${team(mineSlots, 1)}<div class="sel-mid" data-tip="Profil des deux compos (pentagone de Draft Lab) : bleu, ton équipe ; rouge, l’équipe d’en face">${penta()}</div>${team(theirSlots, -1)}</div>
+    </section>
+    <section class="sel-picksec">
+      <div class="sel-bar"><h2>Ton pick <span class="muted small">${Draft.LANE_FR[lane]} · du meilleur au moins bon</span></h2><span class="spacer"></span>
+        <button class="sel-switch${state.draftPool ? ' on' : ''}" data-action="draft-pool" data-v="${state.draftPool ? '0' : '1'}" data-tip="Seulement tes champions à ce poste">Mon pool <span class="muted">(${nPool})</span><i></i></button>
+        <input id="draft-q" class="sel-q" data-input="draftq" placeholder="Chercher un champion" value="${esc(state.draftQ || '')}"></div>
+      ${a.picks.length ? `<div class="sel-cards">${a.picks.map(card).join('')}</div>` : `<p class="muted">${state.draftPool ? 'Aucun champion de ton pool à ce poste (encore disponible).' : 'Aucun champion trouvé.'}</p>`}
+      ${selPick && selPick.why.length ? `<div class="sel-why"><b>${esc(selPick.name)}</b>${selPick.why.map(w => `<span class="${w.k}">${esc(w.t)}</span>`).join('')}</div>` : ''}
+      ${a.data.games ? '' : '<p class="faint tiny">Winrates Diamant+ pas encore reçus : le score se fonde sur les compos, les synergies et tes parties.</p>'}
+    </section>
+    ${buildsPanel(sel, lane)}</div>`;
+}
+
+const PAGES = { cours: () => Cours.page(), draft: pageDraft, entrainement: pageEntrainement, accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
 
 // le coach refuse un horaire en en proposant un autre
 function openProposeModal(bookingId) {
@@ -2672,6 +2826,9 @@ document.addEventListener('click', async e => {
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;
     case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; chooseSkin(state.memoRef); memoAgain(); break;
     case 'memo-skin': chooseSkin(state.memoRef, true); memoAgain(); break;
+    case 'draft-pick': state.draftSel = id; state.draftStyle = 0; render(); break;
+    case 'draft-style': state.draftStyle = Number(el.dataset.v) || 0; render(); break;
+    case 'draft-pool': state.draftPool = el.dataset.v === '1'; render(); break;
     case 'upd-check': updCheck(); break;
     case 'upd-install': updInstall(); break;
     case 'open-player': state.playerId = id; state.page = 'dashboard'; state.metric = null; render(); $('#page').scrollTop = 0; break;
@@ -3103,6 +3260,7 @@ document.addEventListener('input', e => {
   if (Cours.input(e)) return;
   if (el.dataset.input === 'q') { state.q = el.value; render(); return; }
   if (el.dataset.input === 'memoq') { state.memoQ = el.value; memoAgain(); return; }
+  if (el.dataset.input === 'draftq') { state.draftQ = el.value; render(); return; }
   if (el.id === 'an-text' && state.moments && state.moments.drafts) { state.moments.drafts[state.moments.sel] = el.value; return; }
   if (el.dataset.gr !== undefined && state.moments && state.moments.goalRows) {
     const r = state.moments.goalRows[Number(el.dataset.gr)];
@@ -3247,6 +3405,20 @@ function showResult(r) {
   while (box.children.length > 3) box.lastChild.remove();
 }
 window.api.onLiveResult(r => { if (isCoach()) showResult(r); }); // jamais chez un joueur
+// sélection des champions : reçue seule (toutes les 2 s au plus) ; la page s'ouvre une fois par sélection
+window.api.onChampSelect(st => {
+  if (!state.data || state.data.locked) return;
+  const was = inChampSelect();
+  state.data.champSelect = st;
+  if (st && st.cs && st.since && state.draftSince !== st.since) {
+    state.draftSince = st.since; state.draftSel = null; state.draftStyle = 0; state.draftQ = '';
+    state.page = 'draft';
+    closeModal(); render(); $('#page').scrollTop = 0;
+    return;
+  }
+  if (state.page === 'draft' && $('#modal').classList.contains('hidden')) render();
+  else if (was !== inChampSelect()) renderSidebar();
+});
 window.api.onData(d => {
   state.data = d;
   analysisLiveUpdate();

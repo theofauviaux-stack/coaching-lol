@@ -18,6 +18,8 @@ const liveMod = require('./src/live');
 const momentsMod = require('./src/moments');
 const replayMod = require('./src/replay');
 const skinsMod = require('./src/skins');
+const buildsMod = require('./src/builds');
+const champSelectMod = require('./src/champselect');
 const debriefMod = require('./src/debrief');
 const claudeMod = require('./src/claude');
 const trendsMod = require('./src/trends');
@@ -96,6 +98,7 @@ function viewData() {
     d.settings.ddVersion = store.data.settings.ddVersion;
     d.settings.champs = store.data.settings.champs;
     d.settings.ranges = store.data.settings.ranges;
+    for (const k of ['champTags', 'runeTrees', 'items', 'perkIcons', 'spellKeys']) d.settings[k] = store.data.settings[k];
   } else {
     d = access.filterForSession(store.data, session);
   }
@@ -109,6 +112,7 @@ function viewData() {
   d.bilanDrafts = bilansView();
   d.drill = drillView();
   d.skins = skinsView();
+  d.champSelect = champSel.state;
   for (const pl of d.players || []) if (pl.courses && pl.courses.skins) pl.courses.skins = fixServerSkins(pl.courses.skins);
   if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
@@ -2063,6 +2067,36 @@ function lcuLockfile() {
   try { const i = replayMod.lockfileInfo(fs.readFileSync(f, 'utf8')); return i ? { base: 'https://127.0.0.1:' + i.port, password: i.password } : null; } catch (e) { return null; }
 }
 const skinWatch = { busy: false, pending: null, me: null, profileAt: 0 };
+// Sélection des champions (1.6.65) : la sélection en cours dans le client LoL, lue toutes les 2 s (API locale du client).
+// L'interface la reçoit seule (canal « champselect ») et propose des picks, puis les builds et les runes.
+const champSel = { busy: false, state: { client: false }, sig: '', since: 0, riotId: '' };
+async function watchChampSelect() {
+  if (champSel.busy || !session) return;
+  champSel.busy = true;
+  let st = { client: false };
+  try {
+    const c = lcuLockfile();
+    if (c) {
+      const get = p => localJson(c.base, 'GET', p, null, c.password);
+      const phase = await get('/lol-gameflow/v1/gameflow-phase');
+      st = { client: true, phase: typeof phase === 'string' ? phase : '' };
+      if (!champSel.riotId) { const me = await get('/lol-summoner/v1/current-summoner').catch(() => null); if (me && me.gameName) champSel.riotId = me.gameName + '#' + me.tagLine; }
+      st.riotId = champSel.riotId;
+      if (st.phase === 'ChampSelect') {
+        const cs = await get('/lol-champ-select/v1/session').catch(() => null);
+        st.cs = champSelectMod.parse(cs, champOfKey);
+      }
+    } else champSel.riotId = '';
+  } catch (e) { st = { client: false }; champSel.riotId = ''; } finally { champSel.busy = false; }
+  if (st.cs && !champSel.since) champSel.since = Date.now(); // nouvelle sélection : l'interface ouvre la page une fois
+  if (!st.cs) champSel.since = 0;
+  st.since = champSel.since;
+  const sig = JSON.stringify(st);
+  if (sig === champSel.sig) return;
+  champSel.sig = sig;
+  champSel.state = st;
+  send('champselect', st);
+}
 async function watchSkins() {
   if (skinWatch.busy || !session || session.role !== 'joueur') return;
   const c = lcuLockfile();
@@ -2541,7 +2575,7 @@ async function refreshDDragon() {
     const res = await fetch('https://ddragon.leagueoflegends.com/api/versions.json');
     const v = (await res.json())[0];
     const s = store.data.settings;
-    if (v && (v !== s.ddVersion || !s.champs || !s.champKeys || !s.spellKeys || !s.perkIcons || !s.items || !s.ranges)) {
+    if (v && (v !== s.ddVersion || !s.champs || !s.champKeys || !s.spellKeys || !s.perkIcons || !s.items || !s.ranges || !s.itemCats || !s.runeTrees || !s.champTags)) {
       // noms français des champions (l'API Riot donne « MonkeyKing », « JarvanIV »… : on affiche « Wukong », « Jarvan IV »)
       // et range d'auto de chaque champion (Counterpicks ADC)
       try {
@@ -2549,20 +2583,28 @@ async function refreshDDragon() {
         const champs = {};
         const keys = {};
         const ranges = {};
+        const tags = {};
         for (const c of Object.values(cj.data || {})) {
           champs[c.id.toLowerCase()] = [c.id, c.name]; keys[c.key] = c.id;
+          tags[c.id] = (c.tags || []).join(',') + '|' + ((c.info && c.info.magic) > (c.info && c.info.attack) ? 'M' : 'P'); // profil estimé d'un champion absent de Draft Lab
           const r = c.stats && Number(c.stats.attackrange);
           if (r > 0) ranges[c.id.toLowerCase()] = r;
         }
-        if (Object.keys(champs).length) { s.champs = champs; s.champKeys = keys; }
+        if (Object.keys(champs).length) { s.champs = champs; s.champKeys = keys; s.champTags = tags; }
         if (Object.keys(ranges).length) s.ranges = ranges;
       } catch (e) { /* on garde les noms bruts */ }
       // moments clés : nom et prix des objets (retours à la base)
       try {
         const ij = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/item.json`)).json();
         const it = {};
-        for (const [id, x] of Object.entries(ij.data || {})) if (x.gold && x.gold.purchasable) it[id] = [x.name, x.gold.total];
+        const cats = {};
+        for (const [id, x] of Object.entries(ij.data || {})) {
+          if (x.gold && x.gold.purchasable) it[id] = [x.name, x.gold.total];
+          const c = (x.maps || {})['11'] === false ? null : buildsMod.itemCategory(x); // builds (1.6.65) : objet fini ou bottes, et son style
+          if (c) cats[id] = c;
+        }
         if (Object.keys(it).length) s.items = it;
+        if (Object.keys(cats).length) s.itemCats = cats;
       } catch (e) { /* retours sans le détail des achats */ }
       // parties en direct : sorts d'invocateur (numéro → image) et runes (numéro → image)
       try {
@@ -2574,8 +2616,10 @@ async function refreshDDragon() {
       try {
         const rj = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/runesReforged.json`)).json();
         const pk = {};
-        for (const st of rj || []) { pk[st.id] = [st.icon, st.name]; for (const sl of st.slots || []) for (const ru of sl.runes || []) pk[ru.id] = [ru.icon, ru.name]; }
+        const trees = {};
+        for (const st of rj || []) { pk[st.id] = [st.icon, st.name]; trees[st.id] = (st.slots || []).map(sl => (sl.runes || []).map(ru => ru.id)); for (const sl of st.slots || []) for (const ru of sl.runes || []) pk[ru.id] = [ru.icon, ru.name]; }
         if (Object.keys(pk).length) s.perkIcons = pk;
+        if (Object.keys(trees).length) s.runeTrees = trees; // rangées de chaque arbre (page de runes la plus jouée)
       } catch (e) { /* sans images de runes */ }
       s.ddVersion = v; store.save(); if (session) refreshView();
     }
@@ -2675,11 +2719,13 @@ function startMatchups() {
       client: (region, delayMs) => new RiotClient(getSecret('apiKey'), { delayMs: FAST ? 20 : delayMs, base: RIOT_BASE }),
       adcOf: matchupsMod.makeAdcOf(AdcMemo.LIST.map(a => a.id), () => store.data.settings.champKeys),
       champOf: matchupsMod.makeChampOf(() => store.data.settings.champKeys), // top, jungle, mid, support
+      builds: new buildsMod.BuildStore({ dir: matchupsDir(), itemCat: id => (store.data.settings.itemCats || {})[id] || null, runeTrees: () => store.data.settings.runeTrees || {} }),
       summaryEvery: FAST ? 1500 : 10 * 60e3,
       busy: region => region === 'euw' && (syncing || polling), // l'EUW laisse la place aux synchros des joueurs
       progressEvery: FAST ? 400 : 30000,
       onProgress: () => { if (session && canEdit()) refreshView(); }, // Counterpicks et Paramètres suivent le chargement
       onSummary: sm => {
+        if (sm.builds) { store.data.settings.builds = sm.builds; delete sm.builds; } // builds et runes : à part (Sélection)
         store.data.settings.matchups = sm;
         writeMemoProgress(sm);
         checkMaintenance(sm);
@@ -3186,6 +3232,7 @@ app.whenReady().then(async () => {
         setInterval(pushMoments, 4000);
         setInterval(pullCustomGames, 2000);
         setInterval(watchSkins, 1000);
+        setInterval(watchChampSelect, 700);
         setInterval(scanGameLogs, 3000);
         setInterval(purgeClips, 3000);
         setTimeout(refreshTrends, 1200);
@@ -3217,6 +3264,7 @@ app.whenReady().then(async () => {
     setTimeout(pullCustomGames, FAST ? 1000 : 20 * 1000);
     setInterval(pullCustomGames, FAST ? 2000 : 2 * 60 * 1000);
     setInterval(watchSkins, FAST ? 1000 : 15 * 1000); // skins joués : seulement chez un joueur, client LoL ouvert
+    setInterval(watchChampSelect, FAST ? 700 : 2000); // sélection des champions : picks, builds et runes en direct
     setTimeout(scanGameLogs, FAST ? 1500 : 20 * 1000); // skins joués : journaux de partie de LoL
     setInterval(scanGameLogs, FAST ? 3000 : 10 * 60 * 1000);
     setTimeout(purgeClips, 2 * 60 * 1000);
