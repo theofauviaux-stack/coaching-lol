@@ -107,6 +107,7 @@ function viewData() {
   d.claude = claudeView();
   d.bilanDrafts = bilansView();
   d.drill = drillView();
+  if (session.role === 'joueur') d.skins = skinsView();
   if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
   if (session.role === 'joueur' && session.source === 'cloud') mergeMyCourses(d);
@@ -1959,6 +1960,91 @@ async function lcuCreds() {
   const i = replayMod.lcuFromArgs(out);
   return i ? { base: 'https://127.0.0.1:' + i.port, password: i.password } : null;
 }
+// ---------------------------------------------------------------- skins joués (1.6.59, app du joueur)
+// L'API de Riot ne dit pas quel skin a été joué. L'app du joueur le lit dans son client LoL (API locale),
+// pendant la sélection des champions puis au début de la partie, et le garde sur son ordinateur :
+// fond de l'accueil (skin le plus joué de son champion principal) et fond de chaque partie récente.
+const skinsFile = () => path.join(process.env.COACHING_LOL_DATA || app.getPath('userData'), 'skins.json');
+let skinsCache = null;
+function skinsData() {
+  if (!skinsCache) {
+    try { skinsCache = JSON.parse(fs.readFileSync(skinsFile(), 'utf8')) || {}; } catch (e) { skinsCache = {}; }
+    skinsCache.games = skinsCache.games || {};
+    skinsCache.byChamp = skinsCache.byChamp || {};
+  }
+  return skinsCache;
+}
+function saveSkins() { try { fs.writeFileSync(skinsFile(), JSON.stringify(skinsCache)); } catch (e) { /* disque plein : tant pis */ } }
+const skinNum = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n % 1000 : null; };
+const champOfKey = k => (store.data.settings.champKeys || {})[String(k)] || null;
+function skinsView() {
+  const s = skinsData();
+  const fav = {};
+  for (const [c, nums] of Object.entries(s.byChamp)) {
+    const best = Object.entries(nums).sort((a, b) => b[1] - a[1] || Number(b[0]) - Number(a[0]))[0];
+    if (best) fav[c] = Number(best[0]);
+  }
+  return { games: s.games, fav, profile: s.profile || null };
+}
+// le client LoL sans chercher son processus (trop lourd toutes les 15 s) : fichier « lockfile » seulement
+function lcuLockfile() {
+  if (process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_LCU) return { base: process.env.COACHING_LOL_LCU, password: 'test' };
+  const ins = lolInstall();
+  if (!ins) return null;
+  const f = LOL_OS === 'win32' ? path.join(ins.base, 'lockfile') : path.join(ins.base, 'Contents', 'LoL', 'lockfile');
+  try { const i = replayMod.lockfileInfo(fs.readFileSync(f, 'utf8')); return i ? { base: 'https://127.0.0.1:' + i.port, password: i.password } : null; } catch (e) { return null; }
+}
+const skinWatch = { busy: false, pending: null, puuid: null, profileAt: 0 };
+function recordSkin(gameId, champ, num) {
+  const s = skinsData();
+  if (!gameId || !champ || num === null || s.games[gameId]) return false;
+  s.games[gameId] = { c: champ, n: num, at: Date.now() };
+  s.byChamp[champ] = s.byChamp[champ] || {};
+  s.byChamp[champ][num] = (s.byChamp[champ][num] || 0) + 1;
+  const ids = Object.keys(s.games);
+  if (ids.length > 400) ids.sort((a, b) => s.games[a].at - s.games[b].at).slice(0, ids.length - 400).forEach(k => delete s.games[k]);
+  saveSkins();
+  return true;
+}
+async function watchSkins() {
+  if (skinWatch.busy || !session || session.role !== 'joueur') return;
+  const c = lcuLockfile();
+  if (!c) return;
+  skinWatch.busy = true;
+  let changed = false;
+  try {
+    const get = p => localJson(c.base, 'GET', p, null, c.password);
+    const phase = await get('/lol-gameflow/v1/gameflow-phase');
+    if (!skinWatch.puuid) { const me = await get('/lol-summoner/v1/current-summoner').catch(() => null); skinWatch.puuid = (me && me.puuid) || null; }
+    // fond de profil choisi dans le client (souvent son skin préféré) : relu toutes les 30 min
+    if (Date.now() - skinWatch.profileAt > 30 * 60e3) {
+      skinWatch.profileAt = Date.now();
+      const pr = await get('/lol-summoner/v1/current-summoner/summoner-profile').catch(() => null);
+      const id = Number(pr && pr.backgroundSkinId);
+      const champ = id >= 1000 ? champOfKey(Math.floor(id / 1000)) : null;
+      const s = skinsData();
+      if (champ && (!s.profile || s.profile.c !== champ || s.profile.n !== id % 1000)) { s.profile = { c: champ, n: id % 1000 }; saveSkins(); changed = true; }
+    }
+    if (phase === 'ChampSelect') {
+      const cs = await get('/lol-champ-select/v1/session').catch(() => null);
+      const me = cs && (cs.myTeam || []).find(m => m.cellId === cs.localPlayerCellId);
+      if (me && me.championId) skinWatch.pending = { championId: me.championId, skin: skinNum(me.selectedSkinId), at: Date.now() };
+    } else if (['GameStart', 'InProgress', 'Reconnect', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame'].includes(phase)) {
+      const gs = await get('/lol-gameflow/v1/session').catch(() => null);
+      const gd = (gs && gs.gameData) || {};
+      const mode = (gd.queue && gd.queue.gameMode) || (gs && gs.map && gs.map.gameMode) || '';
+      if (gd.gameId && mode !== 'PRACTICETOOL') {
+        const sel = (gd.playerChampionSelections || []).find(x => skinWatch.puuid && x.puuid === skinWatch.puuid);
+        const pend = skinWatch.pending && Date.now() - skinWatch.pending.at < 3 * 3600e3 ? skinWatch.pending : null;
+        const champId = (sel && sel.championId) || (pend && pend.championId);
+        const num = sel && sel.selectedSkinIndex !== undefined ? skinNum(sel.selectedSkinIndex) : pend && pend.championId === champId ? pend.skin : null;
+        if (recordSkin(String(gd.gameId), champOfKey(champId), num)) changed = true;
+      }
+    } else skinWatch.pending = phase === 'Lobby' || phase === 'Matchmaking' || phase === 'ReadyCheck' ? skinWatch.pending : null;
+  } catch (e) { /* client fermé ou occupé : on réessaiera */ }
+  skinWatch.busy = false;
+  if (changed) refreshView();
+}
 function killGame() {
   return new Promise(resolve => {
     if (process.env.COACHING_LOL_TEST) return resolve();
@@ -2987,6 +3073,7 @@ app.whenReady().then(async () => {
         setTimeout(pushMoments, 1500);
         setInterval(pushMoments, 4000);
         setInterval(pullCustomGames, 2000);
+        setInterval(watchSkins, 1000);
         setInterval(purgeClips, 3000);
         setTimeout(refreshTrends, 1200);
       }
@@ -3016,6 +3103,7 @@ app.whenReady().then(async () => {
     setInterval(pushMoments, 30 * 60 * 1000);
     setTimeout(pullCustomGames, FAST ? 1000 : 20 * 1000);
     setInterval(pullCustomGames, FAST ? 2000 : 2 * 60 * 1000);
+    setInterval(watchSkins, FAST ? 1000 : 15 * 1000); // skins joués : seulement chez un joueur, client LoL ouvert
     setTimeout(purgeClips, 2 * 60 * 1000);
     setInterval(purgeClips, 3600 * 1000);
     setTimeout(refreshRoleRates, 30 * 1000);

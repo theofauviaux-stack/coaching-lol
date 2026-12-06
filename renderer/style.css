@@ -1061,3 +1061,122 @@ i.am-dface, i.am-ico { display: block; background: var(--panel-2); }
 .maint-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-dim); font-size: 13px; color: var(--text); }
 .maint-banner > span { flex: 1; }
 .maint-box { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+
+/* ===================================================================== accueil du joueur « Splash » (1.6.59)
+   Tout sur un écran : le champion le plus joué en grand (splash de son skin le plus joué), stats, rang,
+   dernières parties sur le skin joué, matchups, top 3, séance et réservation. */
+.page:has(> .wrap.wide) { padding: 22px 26px 26px; }
+.page > .wrap.wide { max-width: 1560px; }
+#modal-box:has(.dash-plan) { width: 940px; }
+#modal-box:has(.dash-lire) { width: 1040px; }
+.dash { display: flex; flex-direction: column; gap: 16px; }
+.dash-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.dash-head h1 { font: 800 26px/1.1 Manrope, sans-serif; letter-spacing: -.02em; margin: 0; }
+.dash-head .sub { margin: 3px 0 0; font-size: 13px; }
+.dash-head .live-banner { margin: 0; }
+.dash-todo { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 11px; background: rgba(220, 182, 122, .14); color: var(--amber); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.dash-todo:hover { background: rgba(220, 182, 122, .22); }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 16px; align-items: start; }
+.dash-main, .dash-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.dash-row { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+@media (max-width: 1320px) { .dash-row { grid-template-columns: 1fr 1fr; } .dash-mu { grid-column: 1 / -1; } }
+@media (max-width: 1120px) { .dash-grid { grid-template-columns: 1fr; } .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+.dash-card { position: relative; overflow: hidden; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dash-card > h3 { margin: 0; font: 800 15px Manrope, sans-serif; position: relative; }
+.dash-none { color: var(--muted); font-size: 12.5px; position: relative; }
+.dash-link { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; position: relative; }
+.dash-link:hover { color: #d6f4a6; }
+.dash-chip { padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; background: var(--panel-2); color: var(--muted); }
+.dash-chip.ok { background: var(--accent-dim); color: var(--accent); } .dash-chip.prov { background: rgba(220, 182, 122, .14); color: var(--amber); }
+/* bannière : splash du skin le plus joué, stats par-dessus */
+.dash-hero { position: relative; overflow: hidden; border-radius: 20px; border: 1px solid var(--line); background: linear-gradient(135deg, #1d2429, #121619); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.dash-splash { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 22%; }
+.dash-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(15, 18, 20, .94) 0%, rgba(15, 18, 20, .72) 38%, rgba(15, 18, 20, .25) 100%), linear-gradient(0deg, rgba(15, 18, 20, .88) 0%, rgba(15, 18, 20, 0) 60%); }
+.dash-id { position: relative; display: flex; align-items: center; gap: 16px; }
+.dash-port { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--accent); box-sizing: border-box; padding: 3px; flex: none; }
+.dash-face { width: 100%; height: 100%; border-radius: 50%; display: block; object-fit: cover; object-view-box: inset(8%); background: var(--panel-2); }
+h2.dash-champ { margin: 0; font: 800 30px/1.05 Manrope, sans-serif; letter-spacing: -.02em; }
+.dash-id span { color: #dfe3e4; font-size: 13px; }
+.dash-id h2, .dash-id span { text-shadow: 0 1px 10px rgba(0, 0, 0, .85), 0 0 2px rgba(0, 0, 0, .9); }
+.dash-id .dash-per { align-self: flex-start; font-size: 11.5px; padding: 4px 10px; border-radius: 99px; background: rgba(15, 18, 20, .6); color: #c8cfd2; }
+.dash-stats { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.dash-stat { padding: 11px 12px 9px; border-radius: 14px; background: rgba(15, 18, 20, .7); border: 1px solid rgba(255, 255, 255, .07); backdrop-filter: blur(6px); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: end; gap: 2px 6px; }
+.dash-sk { grid-column: 1 / -1; font-size: 11.5px; color: #a9b1b5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-stat > div { display: flex; flex-direction: column; }
+.dash-sv { font: 800 22px/1.1 Manrope, sans-serif; }
+.dash-sd { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.dash-stat .spark { display: block; }
+/* matchups du champion le plus joué */
+.dm-bg { position: absolute; inset: 0 0 auto 0; width: 100%; height: 110px; object-fit: cover; object-position: 70% 20%; opacity: .5; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, transparent 100%); }
+.dm-head { position: relative; display: flex; align-items: center; gap: 10px; }
+.dm-head .am-ring { width: 44px; height: 44px; flex: none; }
+.dm-head h3 { margin: 0; font: 800 15px Manrope, sans-serif; }
+.dm-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.dm-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dm-t > span { font-size: 11.5px; color: #c2c8cb; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); }
+.dm-head h3 { text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+.dm-cols { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dm-cols h4 { margin: 0 0 6px; font: 700 12.5px Manrope, sans-serif; }
+.dm-cols h4.ok { color: var(--accent); } .dm-cols h4.red { color: var(--red); }
+.dm-row { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-bottom: 6px; border: 1px solid transparent; border-radius: 10px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.dm-row:hover { border-color: var(--line-2); }
+.dm-row span { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-row b { font: 800 13px Manrope, sans-serif; } .dm-row.prov { opacity: .65; }
+.dm-ico { width: 26px; height: 26px; border-radius: 50%; display: block; flex: none; object-fit: cover; object-view-box: inset(8%); background: var(--line); }
+/* top 3 : chaque champion sur son skin */
+.dt-row { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; background: var(--panel-2); }
+.dt-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 22%; opacity: .35; }
+.dt-row::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(27, 33, 38, .96) 35%, rgba(27, 33, 38, .7)); }
+.dt-ico { position: relative; width: 36px; height: 36px; border-radius: 10px; display: block; flex: none; background: var(--line); }
+.dt-t, .dt-w { position: relative; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.dt-t { flex: 1; } .dt-t b { font-weight: 700; } .dt-t span, .dt-w span { font-size: 11.5px; color: #aab2b6; white-space: nowrap; }
+.dt-t b, .dt-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-w { align-items: flex-end; } .dt-w b { font: 800 14px Manrope, sans-serif; }
+/* prochaine séance et réservation */
+.ds-next { display: flex; flex-direction: column; gap: 2px; padding: 11px 12px; border-radius: 12px; background: var(--accent-dim); color: var(--accent); }
+.ds-next b { font: 800 16px/1.2 Manrope, sans-serif; } .ds-next span { font-size: 12px; font-weight: 600; }
+.ds-next.none { background: var(--panel-2); color: var(--muted); } .ds-next.none b { color: var(--text); font-size: 14px; }
+.ds-wait { display: flex; align-items: center; gap: 8px; border: 0; border-radius: 10px; padding: 8px 10px; background: rgba(105, 195, 216, .1); color: var(--blue); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
+.ds-lab { font-size: 12px; color: var(--muted); }
+.ds-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ds-slot { height: 34px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ds-slot:hover { border-color: var(--accent); color: var(--accent); }
+/* rang */
+.dash-rank { background: linear-gradient(160deg, rgba(195, 236, 127, .10) 0%, var(--panel) 62%); gap: 6px; }
+.dr-q { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.dr-tier { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.dr-tier b { font: 800 24px/1.1 Manrope, sans-serif; } .dr-tier span { font: 700 15px Manrope, sans-serif; color: var(--accent); }
+.dr-sub { font-size: 12.5px; color: #b5bcc0; }
+.dash-rank .spark { margin-top: 4px; }
+.dr-form { display: flex; gap: 4px; margin-top: 4px; }
+.dr-form i { flex: 1; height: 6px; border-radius: 99px; background: var(--red); } .dr-form i.w { background: var(--blue); }
+/* dernières parties : chacune sur le skin joué, fondu */
+.dash-games { padding: 14px 12px 12px; gap: 6px; }
+.dash-games > h3 { padding: 0 4px 2px; }
+.dg-row { position: relative; overflow: hidden; display: grid; grid-template-columns: 62px 32px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.dg-row:hover { border-color: var(--line-2); }
+.dg-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 75% 22%; opacity: .55; }
+.dg-row::before { content: ''; position: absolute; inset: 0; z-index: 0; }
+.dg-row.w::before { background: linear-gradient(90deg, rgba(18, 38, 46, .96) 35%, rgba(18, 38, 46, .55)); }
+.dg-row.l::before { background: linear-gradient(90deg, rgba(46, 22, 26, .96) 35%, rgba(46, 22, 26, .55)); }
+.dg-row > :not(img.dg-bg) { position: relative; z-index: 1; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
+.dg-lp { font: 800 13px Manrope, sans-serif; white-space: nowrap; } .dg-row.w .dg-lp { color: var(--blue); } .dg-row.l .dg-lp { color: var(--red); }
+.dg-ico { width: 32px; height: 32px; border-radius: 50%; display: block; object-fit: cover; object-view-box: inset(8%); background: var(--line); }
+.dg-t { display: flex; flex-direction: column; min-width: 0; } .dg-t b { font-weight: 700; }
+.dg-t span { font-size: 11px; color: #b5bcc0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-ago { font-size: 11px; color: #b5bcc0; }
+/* Lire ton ADC */
+.dash-lire-c p { margin: 0; color: #b5bcc0; font-size: 12.5px; line-height: 1.45; } .dash-lire-c b.amber { color: var(--amber); }
+
+/* fond d'ambiance (1.6.59) : splash flouté et assombri au lieu d'un noir uni. L'image est petite puis agrandie :
+   le flou coûte peu et la dérive est faite par la carte graphique. */
+.ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.ambient img { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; object-fit: cover; object-position: 65% 25%; filter: blur(16px) saturate(1.3); opacity: 0; transform: scale(2.3); transition: opacity 2.5s ease; will-change: transform, opacity; animation: ambient-drift 60s ease-in-out infinite alternate; }
+.ambient img.on { opacity: .62; }
+.ambient::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 95% at 70% 5%, rgba(15, 18, 20, .12), rgba(15, 18, 20, .74) 75%), linear-gradient(180deg, rgba(15, 18, 20, 0), rgba(15, 18, 20, .55)); }
+@keyframes ambient-drift { from { transform: scale(2.3) translate(0, 0); } to { transform: scale(2.5) translate(-3%, 2%); } }
+@media (prefers-reduced-motion: reduce) { .ambient img { animation: none; } }
+.app { position: relative; z-index: 1; } .login { z-index: 1; }
+body.has-ambient .sidebar { background: rgba(15, 18, 20, .62); backdrop-filter: blur(18px); }
+body.has-ambient .topbar { background: rgba(15, 18, 20, .25); }
+body.has-ambient .dash-card { background: rgba(22, 27, 31, .84); backdrop-filter: blur(14px); }

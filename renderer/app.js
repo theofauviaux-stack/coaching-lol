@@ -229,6 +229,7 @@ function render() {
   const d = D();
   if (!d) return;
   hideTip();
+  renderAmbient();
   if (d.locked) {
     state.shown = null; // après la connexion, la page sera recréée (avec son animation d'entrée)
     if (!$('#app').classList.contains('hidden')) { state.loginView = 'welcome'; state.code = ''; state.setupFirst = null; } // déconnexion : retour à l'accueil
@@ -252,7 +253,8 @@ function render() {
   // maintenance des Counterpicks ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
   const maint = maintenance();
   const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
-  const html = `<div class="wrap">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
+  const dashWide = state.page === 'accueil' && !isCoach() && !maint; // accueil du joueur : toute la largeur
+  const html = `<div class="wrap${dashWide ? ' wide' : ''}">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
   const view = [state.page, state.playerId, state.settingsTab].join('|');
   if (!state.shown || state.shown.view !== view || !$('#page .wrap')) {
     $('#page').innerHTML = html; // nouvelle page : on la crée (petite animation d'entrée)
@@ -280,8 +282,9 @@ function restoreFocus(f) {
 }
 function hookImages() {
   document.querySelectorAll('img').forEach(i => {
-    if (!i.dataset.hk) { i.dataset.hk = '1'; i.addEventListener('error', () => { i.style.visibility = 'hidden'; }); }
-    if (i.complete && i.getAttribute('src') && !i.naturalWidth) i.style.visibility = 'hidden';
+    const fail = () => { if (i.dataset.fb && i.getAttribute('src') !== i.dataset.fb) i.src = i.dataset.fb; else i.style.visibility = 'hidden'; };
+    if (!i.dataset.hk) { i.dataset.hk = '1'; i.addEventListener('error', fail); }
+    if (i.complete && i.getAttribute('src') && !i.naturalWidth) fail();
   });
 }
 
@@ -622,40 +625,205 @@ function accueilCoach() {
     <div class="rows">${memoRow()}</div>`;
 }
 
-function accueilJoueur() {
-  const p = player();
-  if (!p) return '<div class="empty">Ton coach n\'a pas encore préparé ton espace.</div>';
-  const gs = roleGames(p);
-  const last20 = gs.slice(-20);
-  const rk = lastRank(p);
-  const wr = winrate(last20);
-  const snapsJ = ranksOf(p);
-  const lpJ = snapsJ.length ? snapsJ[snapsJ.length - 1].score - snapsJ[0].score : null;
-  const next = (D().sessions || []).filter(s => s.playerId === p.id && s.next).map(s => s.next).sort().filter(x => x >= isoDay(Date.now()))[0];
+// ======================================================================== FOND D'AMBIANCE (1.6.59)
+// Au lieu d'un noir uni : le splash du champion, très flouté et assombri, qui dérive lentement.
+// Joueur : son champion le plus joué, sur son skin préféré. Coach : le champion principal de chaque joueur, à tour de rôle.
+const mainChamp = p => { const t = Stats.groupBy(roleGames(p).slice(-30), 'champion')[0]; return t ? t.name : null; };
+let ambientKey = '', ambientTimer = null;
+function renderAmbient() {
+  const d = D();
+  const box = $('#ambient');
+  if (!box) return;
+  let list = [];
+  if (d && !d.locked && d.settings && d.settings.ddVersion) {
+    const ps = isCoach() ? (d.players || []) : [player()].filter(Boolean);
+    list = [...new Set(ps.map(mainChamp).filter(Boolean))].slice(0, 8).map(c => splashUrl(c, favSkin(c)));
+  }
+  const key = list.join('|');
+  if (key === ambientKey) return;
+  ambientKey = key;
+  box.innerHTML = list.map((u, i) => `<img src="${u}" data-fb="${u.replace(/_\d+\.jpg$/, '_0.jpg')}" alt=""${i === 0 ? ' class="on"' : ''}>`).join('');
+  document.body.classList.toggle('has-ambient', list.length > 0);
+  hookImages();
+  clearInterval(ambientTimer);
+  if (list.length > 1) ambientTimer = setInterval(() => {
+    const imgs = [...box.querySelectorAll('img')];
+    const i = imgs.findIndex(x => x.classList.contains('on'));
+    imgs.forEach((x, j) => x.classList.toggle('on', j === (i + 1) % imgs.length));
+  }, 25000);
+}
+
+// ======================================================================== ACCUEIL DU JOUEUR « Splash » (1.6.59)
+// Tout sur un écran : son champion le plus joué en grand (splash de son skin le plus joué), ses stats,
+// son rang, ses dernières parties (chacune sur le skin joué), les matchups de son champion, son top 3,
+// sa prochaine séance et la réservation, et « Lire ton ADC » pour les ADC et les supports.
+const DD_SPLASH = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/';
+const champIdOf = c => { const ci = champInfo(c); return ci ? ci[0] : String(c || '').replace(/[ '.&]/g, ''); };
+const champLabel = c => { const ci = champInfo(c); return ci ? ci[1] : String(c || ''); };
+const splashUrl = (c, n) => DD_SPLASH + champIdOf(c) + '_' + (n || 0) + '.jpg';
+// skin le plus joué d'un champion (relevé par l'app du joueur), sinon son fond de profil LoL s'il est sur ce champion, sinon le skin de base
+const favSkin = c => { const sk = D().skins, id = champIdOf(c); if (!sk) return 0; if (sk.fav && sk.fav[id] !== undefined) return sk.fav[id]; return sk.profile && sk.profile.c === id ? sk.profile.n : 0; };
+// skin joué dans une partie : la partie « EUW1_123 » est la partie 123 du client
+const gameSkin = g => { const sk = D().skins; const x = sk && sk.games && sk.games[String(g.matchId || '').split('_').pop()]; return x && x.c === champIdOf(g.champion) ? x.n : favSkin(g.champion); };
+// image de fond ; un skin sans image (chroma) retombe sur le skin de base
+const splashImg = (c, n, cls) => (D().settings.ddVersion && c ? `<img class="${cls}" src="${splashUrl(c, n)}" data-fb="${splashUrl(c, 0)}" alt="">` : '');
+const DASH_KPIS = { Support: ['KDA', 'KP', 'Vision/min', 'Dégâts/min', 'Wards posées', 'Wards détruites', 'Morts avant 15 min', 'Écart or à 15 min'],
+  def: ['KDA', 'KP', 'CS/min', 'Dégâts/min', 'CS à 10 min', 'Écart or à 15 min', 'Morts avant 15 min', 'Vision/min'] };
+const DASH_LABEL = { KP: 'Participation aux kills', 'CS/min': 'CS par minute', 'Dégâts/min': 'Dégâts par minute', 'Vision/min': 'Vision par minute', 'Écart or à 15 min': 'Écart de gold à 15 min' };
+const shortAgo = t => { const h = (Date.now() - t) / 36e5; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 24 ? Math.round(h) + ' h' : h < 48 ? 'hier' : Math.round(h / 24) + ' j'; };
+
+// une stat : moyenne des 20 dernières parties, écart avec les 20 d'avant, courbe (moyenne glissante sur 5 parties)
+function dashStat(label, cur, prev) {
+  const k = Stats.KPIS.find(x => x[0] === label);
+  if (!k) return '';
+  const [, calc, f, metric] = k;
+  const v = cur.length ? calc(cur) : null;
+  const pv = prev.length >= 5 ? calc(prev) : null;
+  const low = Stats.METRIC_SENS[metric] === '≤';
+  const d = v === null || pv === null ? null : v - pv;
+  const good = d === null ? null : low ? d < 0 : d > 0;
+  const dTxt = d === null ? '' : f === 'pct' ? (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(Math.round(d * 100)) + ' pts' : f === 'diff' || f === 'int' ? (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(Math.round(d)).toLocaleString('fr-FR') : (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(f === 'dec2' ? 2 : 1).replace('.', ',');
+  const per = cur.map(Stats.METRICS[metric]);
+  const roll = per.map((_, i) => { const w = per.slice(Math.max(0, i - 4), i + 1).filter(x => x !== null && x !== undefined && !Number.isNaN(x)); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; });
+  const col = good === null ? '#8f989d' : good ? '#c3ec7f' : '#ef8d91';
+  return `<div class="dash-stat" data-tip="${esc((DASH_LABEL[label] || label) + ' : moyenne de tes ' + cur.length + ' dernières parties' + (d === null ? '' : ', comparée aux ' + prev.length + ' d\'avant'))}">
+    <span class="dash-sk">${esc(DASH_LABEL[label] || label)}</span>
+    <div><b class="dash-sv">${Stats.fmt(v, f === 'dec2' && label === 'KDA' ? 'dec1' : f).replace('%', ' %')}</b><span class="dash-sd ${good === null ? '' : good ? 'ok' : 'red'}">${dTxt || '&nbsp;'}</span></div>
+    ${Charts.sparkline(roll, col, 78, 30)}</div>`;
+}
+
+// matchups du champion le plus joué, de son côté : contre qui il gagne, à qui faire attention (Counterpicks lus dans l'autre sens)
+function dashMatchups(p, main) {
+  const s = D().settings || {};
+  const mu = s.matchups && s.matchups.pairs ? s.matchups : null;
+  const pos = AdcMemo.posOf(p.role);
+  const L = AdcMemo.lane(mu, pos);
+  const adc = L.pos === 'BOTTOM';
+  const id = main ? L.ids.find(x => champNorm(x) === champNorm(main.name) || champNorm(champLabel(x)) === champNorm(main.name)) : null;
+  const n = main ? champLabel(main.name) : '';
+  const pk = id ? AdcMemo.picks(id, L.pairs, L.ids) : null;
+  const r = adc && id ? (s.ranges || {})[AdcMemo.key(id)] : null;
+  const st = !pk ? 'wait' : pk.final ? 'ok' : pk.ready ? 'prov' : 'wait';
+  const chip = !pk ? '' : `<span class="dash-chip ${st}">${pk.final ? 'Définitif' : (pk.ready ? 'Provisoire' : 'En attente') + ' · ' + pk.load + ' %'}</span>`;
+  const row = (x, win) => `<button class="dm-row${x.prov ? ' prov' : ''}" data-action="dash-memo" data-id="${esc(x.id)}" data-tip="${esc(champLabel(x.id) + ' : ' + Number(x.g || 0).toLocaleString('fr-FR') + ' parties contre ' + n)}">${img(x.id, 'dm-ico') || '<i class="dm-ico"></i>'}<span>${esc(champLabel(x.id))}</span><b class="${win ? 'ok' : 'red'}">${AdcMemo.pct(10000 - x.h)}</b></button>`;
+  const usable = pk && pk.ready && (adc || pk.final);
+  const easy = usable ? pk.bad.filter(x => !x.fill).slice(0, 3) : [];
+  const hard = usable ? pk.good.filter(x => !x.fill).slice(0, 3) : [];
+  const body = !main ? '<div class="dash-none">Ton champion le plus joué apparaîtra ici après tes premières parties.</div>'
+    : !mu ? '<div class="dash-none">Matchups en cours de calcul.</div>'
+    : !id ? `<div class="dash-none">Pas encore assez de duels de ${esc(n)} à ce poste.</div>`
+    : !usable ? `<div class="dash-none">Fiche de ${esc(n)} en cours de chargement (${pk.load} %).</div>`
+    : `<div class="dm-cols"><div><h4 class="ok">Tu gagnes contre</h4>${easy.map(x => row(x, true)).join('') || '<div class="dash-none">Aucun matchup marqué.</div>'}</div>
+        <div><h4 class="red">Attention à</h4>${hard.map(x => row(x, false)).join('') || '<div class="dash-none">Aucun matchup marqué.</div>'}</div></div>`;
+  return `<section class="dash-card dash-mu">${main ? splashImg(main.name, favSkin(main.name), 'dm-bg') : ''}
+    <div class="dm-head">${main ? `<span class="am-ring ${st}">${img(main.name, 'am-tface') || '<i class="am-tface"></i>'}</span>` : ''}
+      <div class="dm-t"><div class="dm-h"><h3>Matchups de ${esc(n || 'ton champion')}</h3>${chip}</div><span>Counterpicks · Diamant+ · 30 jours${r ? ' · range ' + r : ''}</span></div></div>
+    ${body}
+    <button class="dash-link" data-action="dash-memo" data-id="${esc(id || '')}">Tous les Counterpicks ${icon('arrow', 14)}</button></section>`;
+}
+
+// réservations : ses demandes en cours, les prochains créneaux libres (mêmes règles que la grille), la grille complète en fenêtre
+function bookingBlock() {
   const bk = BK();
-  const live = bk && (bk.mine || []).some(b => b.status === 'en_cours');
-  const myList = bk ? (bk.mine || []).filter(b => ['en_attente', 'proposee', 'acceptee'].includes(b.status) || (['annulee', 'refusee'].includes(b.status) && bSlot(b) > Date.now())).sort((a, b) => bSlot(a) - bSlot(b)) : [];
-  const nextBk = bk ? (bk.mine || []).filter(b => b.status === 'acceptee' && bSlot(b) + 36e5 > Date.now()).sort((a, b) => bSlot(a) - bSlot(b))[0] : null;
-  const booking = !bk ? '' : `<h2>${icon('calendar', 18)} Réserver un coaching</h2>
-    ${bk.error ? `<div class="bk-alert muted-alert">${icon('alert', 16)}<span>${esc(bk.error)}</span></div>` : ''}
+  const myList = (bk.mine || []).filter(b => ['en_attente', 'proposee', 'acceptee'].includes(b.status) || (['annulee', 'refusee'].includes(b.status) && bSlot(b) > Date.now())).sort((a, b) => bSlot(a) - bSlot(b));
+  return `${bk.error ? `<div class="bk-alert muted-alert">${icon('alert', 16)}<span>${esc(bk.error)}</span></div>` : ''}
     ${myList.length ? `<div class="bk-list">${myList.map(b => `<div class="bk-alert ${b.status === 'proposee' ? '' : 'muted-alert'}">${icon('calendar', 16)}
         <span><b>${esc(slotText(bSlot(b)))}</b>${b.status === 'proposee' ? ` · ton coach propose cet horaire à la place de ${esc(hourOf(new Date(b.start).getTime()) + ' h')}` : ''}</span><span class="spacer"></span>
         <span class="chip ${BK_CHIP[b.status] || ''}">${esc(BK_LABEL[b.status] || b.status)}</span>
         ${b.status === 'proposee' ? `<button class="btn primary" data-action="bk" data-act="accepter_proposition" data-id="${b.id}">Accepter</button><button class="btn" data-action="bk" data-act="refuser_proposition" data-id="${b.id}">Refuser</button>` : ''}
         ${b.status === 'en_attente' || b.status === 'acceptee' ? `<button class="btn ghost" data-action="bk" data-act="annuler" data-id="${b.id}">Annuler</button>` : ''}</div>`).join('')}</div>` : ''}
     ${slotGrid({ mode: 'joueur' })}`;
-  return `${live ? `<div class="live-banner"><span class="pulse"></span>En coaching</div>` : ''}<h1>Salut ${esc(gameName(p))}</h1>
-    <div class="sub">Ton espace de progression · ${esc(p.role)}${p.goal ? ' · objectif : ' + esc(p.goal) : ''}</div>
-    <div class="stats-strip">
-      <div class="stat"><div class="tile">${icon('trophy', 22)}</div><div><div class="k">Rang actuel</div><div class="v">${rk ? esc(rk.label.split(' · ')[0]) : '—'}</div><div class="muted small">${rk ? esc(rk.label.split(' · ')[1] || '') : ''}${lpJ === null ? '' : ` · <span class="${lpJ > 0 ? 'ok' : lpJ < 0 ? 'red' : ''}">${Stats.fmt(lpJ, 'diff')} LP</span> depuis le début`}</div></div></div>
-      <div class="stat">${Charts.ring(wr)}<div><div class="k">Victoires (20 dernières)</div><div class="v">${wr === null ? '—' : Math.round(wr * 100) + '%'}</div></div></div>
-      <div class="stat"><div><div class="k">Forme récente</div>${dots(gs.slice(-10))}<div class="muted small" style="margin-top:6px">${gs.slice(-10).filter(g => g.win).length} V · ${gs.slice(-10).filter(g => !g.win).length} D</div></div></div>
-      <div class="stat"><div class="tile">${icon('calendar', 22)}</div><div><div class="k">Prochaine séance</div><div class="v" style="font-size:18px">${nextBk ? esc(slotText(bSlot(nextBk))) : next ? esc(dateLong(next)) : '—'}</div></div></div>
-    </div>
-    ${ficheReminder(p)}
-    ${booking}
-    <div class="am-inline">${adcMemoBody()}</div>
-    ${Cours.homeAdc(p)}`;
+}
+function freeSlots(max) {
+  const bk = BK();
+  if (!bk || bk.error) return [];
+  const now = Date.now();
+  const busy = (bk.busy || []).map(x => new Date(x).getTime());
+  const mine = (bk.mine || []).filter(b => ACTIVE.includes(b.status));
+  const perDay = {};
+  for (const b of mine) perDay[parisDay(bSlot(b))] = (perDay[parisDay(bSlot(b))] || 0) + 1;
+  const out = [];
+  for (let d = 0; d < 14 && out.length < max; d++) for (const h of HOURS) {
+    const t = slotTime(d, h);
+    if (t <= now + 36e5 || busy.includes(t) || mine.some(b => bSlot(b) === t) || (perDay[parisDay(t)] || 0) >= 2) continue;
+    out.push(t);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+const openPlanning = () => { openModal(`<div class="mo-head dash-plan"><h2>${icon('calendar', 17)} Réserver un coaching</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('close', 18)}</button></div>${bookingBlock()}`); };
+const openLire = () => { const p = player(); openModal(`<div class="mo-head dash-lire"><span class="spacer"></span><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('close', 18)}</button></div>${Cours.homeAdc(p)}`); hookImages(); };
+
+function accueilJoueur() {
+  const p = player();
+  if (!p) return '<div class="empty">Ton coach n\'a pas encore préparé ton espace.</div>';
+  const gs = roleGames(p);
+  const cur = gs.slice(-20), prev = gs.slice(-40, -20);
+  const rk = lastRank(p);
+  const wins = cur.filter(g => g.win).length;
+  const snaps = ranksOf(p);
+  const lpJ = snaps.length ? snaps[snaps.length - 1].score - snaps[0].score : null;
+  const top = Stats.groupBy(gs.slice(-30), 'champion').slice(0, 3);
+  const main = top[0] || null;
+  const next = (D().sessions || []).filter(s => s.playerId === p.id && s.next).map(s => s.next).sort().filter(x => x >= isoDay(Date.now()))[0];
+  const bk = BK();
+  const live = bk && (bk.mine || []).some(b => b.status === 'en_cours');
+  const nextBk = bk ? (bk.mine || []).filter(b => b.status === 'acceptee' && bSlot(b) + 36e5 > Date.now()).sort((a, b) => bSlot(a) - bSlot(b))[0] : null;
+  const waiting = bk ? (bk.mine || []).filter(b => ['en_attente', 'proposee'].includes(b.status) && bSlot(b) > Date.now()).sort((a, b) => bSlot(a) - bSlot(b)) : [];
+  const todo = (D().sessions || []).filter(s => s.playerId === p.id && sessionExs(s).length && !reportOf(s, p)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const kpis = DASH_KPIS[p.role] || DASH_KPIS.def;
+  const lire = ['ADC', 'Support'].includes(p.role);
+  const lireAdc = lire && p.role === 'ADC' && main ? Courses.ADCS.find(a => champNorm(a.name) === champNorm(champLabel(main.name))) : null;
+
+  const hero = `<section class="dash-hero">${main ? splashImg(main.name, favSkin(main.name), 'dash-splash') : ''}
+    <div class="dash-id">${main ? `<span class="dash-port">${img(main.name, 'dash-face') || '<i class="dash-face"></i>'}</span>` : ''}
+      <div><h2 class="dash-champ">${main ? esc(champLabel(main.name)) : 'Tes stats'}</h2>
+        <span>${main ? `Ton champion le plus joué · ${main.games} partie${main.games > 1 ? 's' : ''} sur tes ${Math.min(30, gs.length)} dernières · ${Math.round(main.winrate * 100)} % de victoires` : 'Tes parties classées arrivent toutes seules après la synchro.'}</span></div>
+      <span class="spacer"></span>${cur.length ? `<span class="dash-per">${cur.length} dernière${cur.length > 1 ? 's' : ''} partie${cur.length > 1 ? 's' : ''} en ${esc(p.role)}${prev.length >= 5 ? ` · comparé aux ${prev.length} d'avant` : ''}</span>` : ''}</div>
+    <div class="dash-stats">${kpis.map(k => dashStat(k, cur, prev)).join('')}</div></section>`;
+
+  const topCard = `<section class="dash-card dash-top"><h3>Top 3 en ${esc(p.role)}</h3>
+    ${top.length ? top.map(t => `<div class="dt-row">${splashImg(t.name, favSkin(t.name), 'dt-bg')}${img(t.name, 'dt-ico') || '<i class="dt-ico"></i>'}
+      <div class="dt-t"><b>${esc(champLabel(t.name))}</b><span>${t.games} partie${t.games > 1 ? 's' : ''}</span></div>
+      <div class="dt-w" data-tip="${t.wins} V · ${t.games - t.wins} D"><b class="${t.winrate > 0.5 ? 'ok' : t.winrate < 0.5 ? 'red' : ''}">${Math.round(t.winrate * 100)} %</b><span>KDA ${t.kda.toFixed(1).replace('.', ',')}</span></div></div>`).join('') : '<div class="dash-none">Pas encore de partie à ce poste.</div>'}</section>`;
+
+  const slots = freeSlots(4);
+  const nextTxt = nextBk ? slotText(bSlot(nextBk)) : next ? dateLong(next) : null;
+  const seance = `<section class="dash-card dash-seance"><h3>Prochaine séance</h3>
+    <div class="ds-next${nextTxt ? '' : ' none'}">${nextTxt ? `<b>${esc(nextTxt)}</b><span>${nextBk ? 'Confirmée par ton coach' : 'Prévue par ton coach'}</span>` : '<b>Aucune séance prévue</b><span>Réserve un créneau ci-dessous.</span>'}</div>
+    ${waiting.length ? `<button class="ds-wait" data-action="dash-plan">${icon('calendar', 14)}<span>${waiting.length} demande${waiting.length > 1 ? 's' : ''} en cours${waiting.some(b => b.status === 'proposee') ? ' · ton coach propose un horaire' : ''}</span></button>` : ''}
+    ${!bk ? '' : bk.error ? `<div class="dash-none">${esc(bk.error)}</div>` : `<span class="ds-lab">Réserver un coaching</span>
+      <div class="ds-slots">${slots.map(t => `<button class="ds-slot" data-action="slot-free" data-t="${t}" data-tip="${esc(slotText(t))}">${esc(new Date(t).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric' }) + ' · ' + hourOf(t) + ' h')}</button>`).join('') || '<div class="dash-none">Aucun créneau libre sur 2 semaines.</div>'}</div>`}
+    ${bk && !bk.error ? `<button class="dash-link" data-action="dash-plan">Tout le planning ${icon('arrow', 14)}</button>` : ''}</section>`;
+
+  const form = gs.slice(-10);
+  const rankCard = `<section class="dash-card dash-rank"><span class="dr-q">Solo/Duo</span>
+    <div class="dr-tier"><b>${rk ? esc(rk.label.split(' · ')[0]) : 'Pas encore classé'}</b>${rk && rk.label.split(' · ')[1] ? `<span>${esc(rk.label.split(' · ')[1])}</span>` : ''}</div>
+    <div class="dr-sub">${cur.length ? `${wins} V · ${cur.length - wins} D · ${Math.round(wins / cur.length * 100)} % sur ${cur.length} partie${cur.length > 1 ? 's' : ''}` : 'Aucune partie classée'}${lpJ === null || !lpJ ? '' : ` · <span class="${lpJ > 0 ? 'ok' : 'red'}">${Stats.fmt(lpJ, 'diff')} LP</span> depuis le début`}</div>
+    ${snaps.length > 1 ? Charts.sparkline(snaps.slice(-30).map(x => x.score), '#c3ec7f', 264, 40) : ''}
+    ${form.length ? `<div class="dr-form" data-tip="Forme récente : ${form.filter(g => g.win).length} victoires sur les ${form.length} dernières">${form.map(g => `<i class="${g.win ? 'w' : 'l'}"></i>`).join('')}</div>` : ''}</section>`;
+
+  const nGames = lire ? 5 : 7;
+  const games = `<section class="dash-card dash-games"><h3>Dernières parties</h3>
+    ${gs.slice(-nGames).reverse().map(g => `<button class="dg-row ${g.win ? 'w' : 'l'}" data-action="game" data-id="${esc(g.matchId)}">${splashImg(g.champion, gameSkin(g), 'dg-bg')}
+      <b class="dg-lp">${g.lpDelta === null || g.lpDelta === undefined ? (g.win ? 'Victoire' : 'Défaite') : (g.lpEstimated ? '≈ ' : '') + Stats.fmt(g.lpDelta, 'diff') + ' LP'}</b>
+      ${img(g.champion, 'dg-ico') || '<i class="dg-ico"></i>'}
+      <span class="dg-t"><b>${g.kills} / ${g.deaths} / ${g.assists}</b><span>${g.opponent ? 'contre ' + esc(champLabel(g.opponent)) + ' · ' : ''}${Math.round(g.duration)} min</span></span>
+      <span class="dg-ago">${esc(shortAgo(g.date))}</span></button>`).join('') || '<div class="dash-none">Tes parties classées arrivent toutes seules après la synchro.</div>'}</section>`;
+
+  const lireCard = !lire ? '' : `<section class="dash-card dash-lire-c"><h3>Lire ton ADC</h3>
+    <p>${lireAdc ? `Avec ${esc(lireAdc.name)}, ton support : <b class="amber">${esc(Courses.ADC_PROFILES[lireAdc.profile].t.toLowerCase())}</b>. ${esc(lireAdc.note)}` : p.role === 'ADC' ? 'Le plan de lane de ton support selon ton champion.' : 'Ton gameplan en lane dépend de ton ADC : choisis-le pendant le loading screen.'}</p>
+    <button class="dash-link" data-action="dash-lire">${p.role === 'ADC' ? 'Voir le plan' : 'Choisir mon ADC'} ${icon('arrow', 14)}</button></section>`;
+
+  return `<div class="dash">
+    <header class="dash-head">${live ? `<div class="live-banner"><span class="pulse"></span>En coaching</div>` : ''}
+      <div><h1>Salut ${esc(gameName(p))}</h1><div class="sub">${esc(p.role)}${p.goal ? ' · objectif : ' + esc(p.goal) : ''}</div></div>
+      <span class="spacer"></span>
+      ${todo.length ? `<button class="dash-todo" data-action="open-session" data-id="${todo[0].id}">${icon('edit', 15)} ${todo.length} fiche${todo.length > 1 ? 's' : ''} de séance à remplir</button>` : ''}</header>
+    <div class="dash-grid">
+      <div class="dash-main">${hero}<div class="dash-row">${dashMatchups(p, main)}${topCard}${seance}</div></div>
+      <aside class="dash-side">${rankCard}${games}${lireCard}</aside>
+    </div></div>`;
 }
 
 // ======================================================================== COUNTERPICKS (ex-fiche mémoire ADC)
@@ -2414,13 +2582,16 @@ document.addEventListener('click', async e => {
   if (el.closest('[data-stop]') && el.dataset.action === 'toggle-session') return;
   const a = el.dataset.action, id = el.dataset.id;
   const p = player();
-  if (a.startsWith('c-')) { Cours.click(el); return; }
+  if (a.startsWith('c-')) { await Cours.click(el); if ($('#modal-box .dash-lire')) openLire(); return; } // « Lire ton ADC » ouvert depuis l'accueil
   switch (a) {
     case 'go': if (el.dataset.page === 'cours') state.cours = null; state.page = el.dataset.page; if (state.page !== 'parametres') state.settingsTab = state.settingsTab || 'joueur'; render(); $('#page').scrollTop = 0; if (state.page === 'analyses') window.api.refreshAnalyses(); break;
     case 'collapse': state.collapsed = !state.collapsed; try { localStorage.setItem('collapsed', state.collapsed ? '1' : '0'); } catch (err) { /* rien */ } render(); break;
     case 'logout': logout(); break;
     case 'upd-open': state.updMsg = ''; openModal(updModal()); $('#modal-box').style.width = 'min(560px, 94vw)'; pollUpd(); break;
     case 'adc-memo': openMemo(); break;
+    case 'dash-memo': { const p = player(); state.memoRole = p ? p.role : null; state.memoRef = id || null; state.memoSort = null; state.memoQ = ''; openMemo(); break; }
+    case 'dash-plan': state.bookWeek = 0; openPlanning(); break;
+    case 'dash-lire': openLire(); break;
     case 'matchups-toggle': apply(await window.api.toggleMatchups(el.dataset.on === '1')); break;
     case 'maint-set': apply(await window.api.setMaintenance(el.dataset.on === '1')); break;
     case 'drill-undo': apply(await window.api.undoDrillHit()); break;
@@ -2545,7 +2716,7 @@ document.addEventListener('click', async e => {
     case 'invite': { const ip = D().players.find(x => x.id === id); if (ip) copyText(inviteText(ip), 'Invitation copiée : colle-la à ' + gameName(ip) + ' (Discord, SMS…).'); break; }
     case 'copy-links': copyText(linksText(), 'Liens de téléchargement copiés.'); break;
     case 'ext': window.api.openExternal(el.dataset.url); break;
-    case 'book-week': state.bookWeek = Number(el.dataset.v); if (!$('#modal').classList.contains('hidden') && state.proposing) openProposeModal(state.proposing); else render(); break;
+    case 'book-week': state.bookWeek = Number(el.dataset.v); if (!$('#modal').classList.contains('hidden') && state.proposing) openProposeModal(state.proposing); else if ($('#modal-box .dash-plan')) openPlanning(); else render(); break;
     case 'slot-free': {
       const t = Number(el.dataset.t);
       openModal(`<h1>Réserver ce créneau ?</h1><div class="sub" style="margin:8px 0 0">${esc(slotText(t))} (1 h, heure de Paris).</div>

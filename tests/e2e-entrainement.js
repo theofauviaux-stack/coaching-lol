@@ -50,7 +50,10 @@ function startLol() {
         if (url === '/__ferme') { lol.closed = true; return send(200, {}); }
         if (url === '/__ouvre') { lol.closed = false; return send(200, {}); }
         if (url === '/__en-partie') { lol.phase = 'InProgress'; return send(200, {}); }
-        if (url === '/__repos') { lol.phase = 'None'; lol.game = null; lol.lobby = null; return send(200, {}); }
+        if (url === '/__repos') { lol.phase = 'None'; lol.game = null; lol.lobby = null; lol.ranked = false; return send(200, {}); }
+        // partie classée (skins joués, 1.6.59) : sélection sur Kai'Sa (skin 1), puis partie 7654321
+        if (url === '/__classee') { lol.phase = 'ChampSelect'; lol.ranked = true; return send(200, {}); }
+        if (url === '/__classee-partie') { lol.phase = 'InProgress'; lol.ranked = true; return send(200, {}); }
         if (url === '/__partenaire') { if (lol.lobby) { const p = { gameName: 'Partenaire', tagLine: 'EUW' }; lol.lobby.members.push(p); lol.lobby.gameConfig.customTeam100.push(p); } return send(200, {}); }
         if (url === '/__equipe') { if (lol.lobby) { const g = lol.lobby.gameConfig; g.customTeam200 = g.customTeam100.filter(m => m.gameName === 'Partenaire'); g.customTeam100 = g.customTeam100.filter(m => m.gameName !== 'Partenaire'); } return send(200, {}); }
         if (url === '/__temps') return send(200, { t: lol.game ? gameTime() : 0 });
@@ -65,6 +68,9 @@ function startLol() {
         if (lol.closed) { req.socket.destroy(); return; }
         if (url === '/lol-gameflow/v1/gameflow-phase') return send(200, lol.phase);
         if (url === '/lol-summoner/v1/current-summoner') return send(200, { gameName: 'secretalmasty', tagLine: 'EUW', puuid: 'LCU-PUUID' });
+        if (url === '/lol-summoner/v1/current-summoner/summoner-profile') return send(200, { backgroundSkinId: 222003, backgroundSkinAugments: '' });
+        if (url === '/lol-champ-select/v1/session') return lol.ranked && lol.phase === 'ChampSelect' ? send(200, { localPlayerCellId: 3, myTeam: [{ cellId: 2, championId: 412, selectedSkinId: 412000 }, { cellId: 3, championId: 145, selectedSkinId: 145001 }] }) : send(404, { message: 'NO_ACTIVE_DELEGATE' });
+        if (url === '/lol-gameflow/v1/session') return lol.ranked && lol.phase === 'InProgress' ? send(200, { phase: 'InProgress', map: { gameMode: 'CLASSIC' }, gameData: { gameId: 7654321, queue: { id: 420, gameMode: 'CLASSIC' }, playerChampionSelections: [{ championId: 412, selectedSkinIndex: 0, puuid: 'AUTRE' }, { championId: 145, selectedSkinIndex: 1, puuid: 'LCU-PUUID' }] } }) : send(200, { phase: lol.phase, gameData: {} });
         // comme le vrai client depuis 26.22 : sans le queueId de la file practice tool, 500 INVALID_LOBBY
         if (url === '/lol-game-queues/v1/queues') return send(200, [{ id: 420, gameMode: 'CLASSIC', mapId: 11 }, { id: 3140, gameMode: 'PRACTICETOOL', mapId: 11, queueAvailability: 'Available', gameTypeConfig: { id: 19 } }]);
         if (url === '/lol-lobby/v2/lobby' && req.method === 'POST' && JSON.parse(body || '{}').queueId !== 3140) return send(500, { errorCode: 'RPC_ERROR', httpStatus: 500, message: 'INVALID_LOBBY' });
@@ -210,22 +216,33 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(/Aucun ADC ne correspond à « zzz »/.test(memo.recherche.rien), memo.recherche.rien);
   assert.strictEqual(memo.recherche.apres, 24);
   assert.deepStrictEqual([memo.parNom[0], memo.parNom[23]], ['Aphelios', 'Zeri']);
-  // accueil du joueur : plus de liens vers les pages ; stats, réservation puis Counterpicks affichée sur la page
-  assert.deepStrictEqual(rj.accueil.stats, ['Rang actuel', 'Victoires (20 dernières)', 'Forme récente', 'Prochaine séance']);
+  // accueil du joueur « Splash » (1.6.59) : tout sur un écran, Counterpicks en fenêtre depuis la carte « Matchups de … »
+  console.log('Accueil :', JSON.stringify(rj.accueil), JSON.stringify(rj.lire), JSON.stringify(rj.skins));
   assert.deepStrictEqual(rj.accueil.liens, [], 'plus de liens Tableau de bord, Parties, Séances, Mes objectifs');
-  assert.deepStrictEqual(rj.accueil.titres.filter(t => t !== 'Fiches à remplir'), ['Réserver un coaching', 'Counterpicks']);
-  // « Lire ton ADC » sur l'accueil : pas pour un mid ; un ADC voit son champion le plus joué (Kai'Sa), un support choisit son ADC
-  console.log('Lire ton ADC :', JSON.stringify(rj.lire));
-  assert.ok(!rj.lire.mid.titres.includes('Lire ton ADC'), rj.lire.mid.titres.join(' | '));
-  assert.ok(rj.lire.adc.titres.includes('Lire ton ADC'), rj.lire.adc.titres.join(' | '));
-  assert.strictEqual(rj.lire.adc.choisi, "Kai'Sa");
-  assert.strictEqual(rj.lire.adc.plan, 'Le plan de lane de ton support');
-  assert.ok(rj.lire.adc.icones >= 30, String(rj.lire.adc.icones));
+  assert.strictEqual(rj.accueil.cartes[0], 'Matchups de ton champion');
+  assert.ok(rj.accueil.cartes.includes('Top 3 en Mid') && rj.accueil.cartes.includes('Prochaine séance') && rj.accueil.cartes.includes('Dernières parties'), rj.accueil.cartes.join(' | '));
+  assert.deepStrictEqual(rj.accueil.stats, ['KDA', 'Participation aux kills', 'CS par minute', 'Dégâts par minute', 'CS à 10 min', 'Écart de gold à 15 min', 'Morts avant 15 min', 'Vision par minute']);
+  assert.ok(!rj.accueil.lire && rj.accueil.fenetre === false, 'pas de « Lire ton ADC » pour un mid, rien en fenêtre');
+  assert.ok(rj.accueil.hauteur <= 820, 'tient sur un écran : ' + rj.accueil.hauteur + ' px');
+  // skins joués relevés dans le client : partie 7654321 sur Kai'Sa skin 1, fond de profil Jinx skin 3
+  assert.deepStrictEqual(rj.skins.games['7654321'] && [rj.skins.games['7654321'].c, rj.skins.games['7654321'].n], ['Kaisa', 1]);
+  assert.deepStrictEqual(rj.skins.profile, { c: 'Jinx', n: 3 });
+  assert.strictEqual(rj.skins.fav.Kaisa, 1);
+  // ADC : Kai'Sa en grand sur son skin le plus joué, chaque partie sur son skin (Jinx : fond de profil), « Lire ton ADC »
+  assert.strictEqual(rj.lire.mid, false);
+  assert.strictEqual(rj.lire.adc.champ, "Kai'Sa");
+  assert.strictEqual(rj.lire.adc.fond, 'Kaisa_1.jpg');
+  assert.strictEqual(rj.lire.adc.mu, "Matchups de Kai'Sa");
+  assert.deepStrictEqual(rj.lire.adc.top, ["Kai'Sa", 'Jinx']);
+  assert.deepStrictEqual(rj.lire.adc.parties.slice(0, 2), ['EUW1_7654321:Kaisa_1.jpg', 'EUW1_101:Kaisa_1.jpg']);
+  assert.ok(rj.lire.adc.parties.some(x => /Jinx_3\.jpg$/.test(x)), rj.lire.adc.parties.join(' | '));
+  assert.ok(/Avec Kai'Sa, ton support : attend le level 3/i.test(rj.lire.adc.lire), rj.lire.adc.lire);
+  assert.deepStrictEqual(rj.lire.adcFenetre, { choisi: "Kai'Sa", plan: 'Le plan de lane de ton support' });
   assert.strictEqual(rj.lire.adcDraven.choisi, 'Draven');
-  assert.ok(rj.lire.support.titres.includes('Lire ton ADC'));
-  assert.strictEqual(rj.lire.support.choisi, 'Draven');
-  assert.strictEqual(rj.lire.support.plan, 'Ton gameplan en lane');
-  assert.ok(rj.accueil.ficheSurPage && !rj.accueil.boutonFiche && rj.memo.fenetre === false, 'fiche sur la page, pas en fenêtre');
+  assert.ok(/choisis-le pendant le loading screen/.test(rj.lire.support.lire), rj.lire.support.lire);
+  assert.ok(rj.lire.support.stats.includes('Wards posées') && !rj.lire.support.stats.includes('CS par minute'), rj.lire.support.stats.join(' | '));
+  assert.deepStrictEqual(rj.lire.supportFenetre, { choisi: 'Draven', plan: 'Ton gameplan en lane' });
+  assert.ok(rj.memo.fenetre === false, 'Counterpicks fermés avant la maintenance');
   assert.strictEqual(rj.memo.lignes.length, 24);
   assert.ok(/Counterpicks/.test(rc.memoCoach || ''), 'Counterpicks sur l\'accueil du coach : ' + rc.memoCoach);
   // page Entraînement

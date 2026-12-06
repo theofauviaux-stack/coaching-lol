@@ -24,66 +24,89 @@ module.exports = async function ({ app, win, fs, path }) {
       await until(`state.data.session && state.data.session.role === 'joueur'`);
       // Counterpicks ADC (Accueil) : ranges de Data Dragon (téléchargées au lancement), matchups
       await until(`!!(state.data.settings.ranges && state.data.settings.ranges.caitlyn)`, 40000);
-      // accueil du joueur : stats, réservation, puis la fiche affichée directement (pas de fenêtre)
-      out.accueil = await js(`({ titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), stats: [...document.querySelectorAll('#page .stats-strip .k')].map(k => k.textContent.trim()), liens: [...document.querySelectorAll('#page .row-link[data-action="go"]')].map(r => r.dataset.page), boutonFiche: !!document.querySelector('#page [data-action="adc-memo"]'), ficheSurPage: !!document.querySelector('#page .am-inline .am-grid') })`);
-      await until(`!!document.querySelector('#page .am-inline .am-tile')`);
+      // accueil du joueur « Splash » (1.6.59) : tout sur un écran ; les Counterpicks s'ouvrent en fenêtre depuis la carte « Matchups de … »
+      await until(`!!document.querySelector('#page .dash-hero')`);
+      out.accueil = await js(`({ cartes: [...document.querySelectorAll('#page .dash h3')].map(h => h.textContent.trim()), stats: [...document.querySelectorAll('#page .dash-sk')].map(k => k.textContent.trim()), liens: [...document.querySelectorAll('#page .row-link[data-action="go"]')].map(r => r.dataset.page), lire: !!document.querySelector('#page .dash-lire-c'), hauteur: Math.round(document.querySelector('#page .dash').getBoundingClientRect().height), fenetre: !$('#modal').classList.contains('hidden') })`);
+      await shot('e0-accueil');
+      await click('#page .dash-mu [data-action="dash-memo"]');
+      await until(`!!document.querySelector('#modal-box .am-tile')`);
       // poste du joueur (Mid) par défaut : pas de range, champions du mid du plus joué au moins joué
-      out.mid = { onglet: await js(`(document.querySelector('#page .am-roles button.on') || {}).textContent`), tuiles: (await js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => t.dataset.id + ':' + t.querySelector('.am-tr').textContent)`)), range: await js(`!!document.querySelector('#page .am-inline .am-range, #page .am-inline .am-diff')`), tri: await js(`document.querySelector('#page .am-inline [data-action="memo-sort"]').textContent`), placeholder: await js(`document.querySelector('#page [data-input="memoq"]').placeholder`) };
-      await click('#page .am-inline .am-tile[data-id="Ahri"]');
-      out.mid.ahri = await js(`(() => { const d = document.querySelector('#page .am-detail'); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { info: d.querySelector('.am-rank').innerText.replace(/\\s+/g, ' '), neutres: (d.querySelector('.am-neutral') || {}).innerText || '', bons: col[0], mauvais: col[1], charge: (d.querySelector('.am-load').innerText + ' · ' + d.querySelector('.am-duels').innerText).replace(/\\s+/g, ' '), range: !!d.querySelector('.am-range'), titres: d.querySelector('.am-cols').innerText.replace(/\\s+/g, ' ') }; })()`);
-      out.mid.info = await js(`document.querySelector('#page .am-inline .dr-info').innerText.replace(/\\s+/g, ' ')`);
-      await js(`document.querySelector('#page .am-inline .am-tools').scrollIntoView({ block: 'start' }); 0`);
+      out.mid = { onglet: await js(`(document.querySelector('#modal-box .am-roles button.on') || {}).textContent`), tuiles: (await js(`[...document.querySelectorAll('#modal-box .am-tile')].map(t => t.dataset.id + ':' + t.querySelector('.am-tr').textContent)`)), range: await js(`!!document.querySelector('#modal-box .am-range, #modal-box .am-diff')`), tri: await js(`document.querySelector('#modal-box [data-action="memo-sort"]').textContent`), placeholder: await js(`document.querySelector('#modal-box [data-input="memoq"]').placeholder`) };
+      await click('#modal-box .am-tile[data-id="Ahri"]');
+      out.mid.ahri = await js(`(() => { const d = document.querySelector('#modal-box .am-detail'); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { info: d.querySelector('.am-rank').innerText.replace(/\\s+/g, ' '), neutres: (d.querySelector('.am-neutral') || {}).innerText || '', bons: col[0], mauvais: col[1], charge: (d.querySelector('.am-load').innerText + ' · ' + d.querySelector('.am-duels').innerText).replace(/\\s+/g, ' '), range: !!d.querySelector('.am-range'), titres: d.querySelector('.am-cols').innerText.replace(/\\s+/g, ' ') }; })()`);
+      out.mid.info = await js(`document.querySelector('#modal-box .dr-info').innerText.replace(/\\s+/g, ' ')`);
+      await js(`document.querySelector('#modal-box .am-tools').scrollIntoView({ block: 'start' }); 0`);
       await shot('e0-fiche-memoire-mid');
-      await click('#page .am-inline [data-action="memo-role"][data-v="Jungle"]');
-      out.mid.jungle = await js(`document.querySelector('#page .am-inline').innerText.replace(/\\s+/g, ' ').slice(0, 600)`);
-      await click('#page .am-inline [data-action="memo-role"][data-v="ADC"]');
-      await until(`document.querySelectorAll('#page .am-inline .am-tile').length === 24`);
+      await click('#modal-box [data-action="memo-role"][data-v="Jungle"]');
+      out.mid.jungle = await js(`document.querySelector('#modal-box').innerText.replace(/\\s+/g, ' ').slice(0, 600)`);
+      await click('#modal-box [data-action="memo-role"][data-v="ADC"]');
+      await until(`document.querySelectorAll('#modal-box .am-tile').length === 24`);
       // grille d'icônes, puis la fiche de l'ADC cliqué
-      const tiles = () => js(`[...document.querySelectorAll('#page .am-inline .am-tile')].map(t => ({ id: t.dataset.id, nom: t.querySelector('b').textContent, range: t.querySelector('.am-tr').textContent, diff: (t.querySelector('.am-diff') || {}).textContent || '', pastille: t.dataset.st || '', img: !!t.querySelector('img') }))`);
+      const tiles = () => js(`[...document.querySelectorAll('#modal-box .am-tile')].map(t => ({ id: t.dataset.id, nom: t.querySelector('b').textContent, range: t.querySelector('.am-tr').textContent, diff: (t.querySelector('.am-diff') || {}).textContent || '', pastille: t.dataset.st || '', img: !!t.querySelector('img') }))`);
       const fiche = async id => {
-        if (!(await js(`!!document.querySelector('#page .am-inline .am-detail[data-id="${id}"]')`))) await click(`#page .am-inline .am-tile[data-id="${id}"]`);
-        return js(`(() => { const d = document.querySelector('#page .am-inline .am-detail'); const t = sel => ((d.querySelector(sel) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: d.dataset.id, nom: t('h3'), range: t('.am-rnum'), ext: t('.am-ext'), rang: t('.am-rank'), bons: col[0] || '', mauvais: col[1] || '', titres: t('.am-cols'), reste: t('.am-none'), neutres: t('.am-neutral'), charge: t('.am-load') + ' · ' + t('.am-duels') }; })()`);
+        if (!(await js(`!!document.querySelector('#modal-box .am-detail[data-id="${id}"]')`))) await click(`#modal-box .am-tile[data-id="${id}"]`);
+        return js(`(() => { const d = document.querySelector('#modal-box .am-detail'); const t = sel => ((d.querySelector(sel) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); const col = [...d.querySelectorAll('.am-cols > div')].map(c => c.querySelector('.am-picks') || c.querySelector('.am-none') || c).map(x => x.innerText.replace(/\\s+/g, ' ').trim()); return { id: d.dataset.id, nom: t('h3'), range: t('.am-rnum'), ext: t('.am-ext'), rang: t('.am-rank'), bons: col[0] || '', mauvais: col[1] || '', titres: t('.am-cols'), reste: t('.am-none'), neutres: t('.am-neutral'), charge: t('.am-load') + ' · ' + t('.am-duels') }; })()`);
       };
-      out.memo = { lignes: await tiles(), vide: await js(`document.querySelector('#page .am-inline .am-detail').innerText.replace(/\\s+/g, ' ')`), infos: await js(`[...document.querySelectorAll('#page .am-inline .dr-info, #page .am-inline .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
+      out.memo = { lignes: await tiles(), vide: await js(`document.querySelector('#modal-box .am-detail').innerText.replace(/\\s+/g, ' ')`), infos: await js(`[...document.querySelectorAll('#modal-box .dr-info, #modal-box .am-foot')].map(x => x.innerText.replace(/\\s+/g, ' '))`) };
       await shot('e0-fiche-memoire');
       const ez = await fiche('Ezreal');
-      await js(`document.querySelector('#page .am-inline .am-detail .am-cols').scrollIntoView({ block: 'center' }); 0`);
+      await js(`document.querySelector('#modal-box .am-detail .am-cols').scrollIntoView({ block: 'center' }); 0`);
       await shot('e0-fiche-memoire-ezreal');
       out.memo.fiches = { Ezreal: ez, Nilah: await fiche('Nilah'), Caitlyn: await fiche('Caitlyn'), Jinx: await fiche('Jinx') };
       out.memo.jinx = await tiles();
-      out.memo.aide = await js(`document.querySelector('#page .am-inline .am-help').innerText.replace(/\\s+/g, ' ')`);
-      out.memo.legende = await js(`document.querySelector('#page .am-detail .am-legend').innerText.replace(/\\s+/g, ' ')`);
-      await js(`document.querySelector('#page .am-inline .am-split').scrollIntoView({ block: 'start' }); 0`);
+      out.memo.aide = await js(`document.querySelector('#modal-box .am-help').innerText.replace(/\\s+/g, ' ')`);
+      out.memo.legende = await js(`document.querySelector('#modal-box .am-detail .am-legend').innerText.replace(/\\s+/g, ' ')`);
+      await js(`document.querySelector('#modal-box .am-split').scrollIntoView({ block: 'start' }); 0`);
       await shot('e0-fiche-memoire-jinx');
       // un clic sur un pick ouvre sa fiche
-      await click('#page .am-detail .am-pick[data-id="Twitch"]');
-      out.memo.viaPick = await js(`document.querySelector('#page .am-detail').dataset.id`);
-      // « Lire ton ADC » : seulement sur l'accueil des supports et des ADC ; un ADC voit son champion le plus joué
-      const lire = () => js(`(() => { const w = document.querySelector('#w-home-adc'); return { titres: [...document.querySelectorAll('#page h2')].map(h => h.textContent.trim()), choisi: w && ((w.querySelector('.cs-adc-h b') || {}).textContent || ''), plan: w && ((w.querySelector('.cs-adc h3') || w.querySelector('.cs-adc.empty') || {}).textContent || ''), icones: w ? [...w.querySelectorAll('.cs-champ')].length : 0 }; })()`);
-      out.lire = { mid: await lire() };
-      await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', win: i % 2 === 0, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
-      out.lire.adc = await lire();
-      await js(`document.querySelector('#w-home-adc').scrollIntoView({ block: 'center' }); 0`);
+      await click('#modal-box .am-detail .am-pick[data-id="Twitch"]');
+      out.memo.viaPick = await js(`document.querySelector('#modal-box .am-detail').dataset.id`);
+      // tableau de bord d'un ADC : Kai'Sa en main, parties sur le skin joué (relevé dans le faux client), « Lire ton ADC » en fenêtre
+      const dash = () => js(`(() => { const q = s => document.querySelector(s); const src = e => (e && e.getAttribute('src') || '').split('/').pop(); return { champ: (q('#page .dash-champ') || {}).textContent, lire: (q('#page .dash-lire-c p') || {}).innerText, fond: src(q('#page .dash-splash')), parties: [...document.querySelectorAll('#page .dg-row')].map(r => r.dataset.id + ':' + src(r.querySelector('.dg-bg'))), top: [...document.querySelectorAll('#page .dt-t b')].map(b => b.textContent), stats: [...document.querySelectorAll('#page .dash-sk')].map(k => k.textContent), mu: (q('#page .dash-mu h3') || {}).textContent }; })()`);
+      const lireW = () => js(`(() => { const w = document.querySelector('#modal-box #w-home-adc'); return { choisi: w && ((w.querySelector('.cs-adc-h b') || {}).textContent || ''), plan: w && ((w.querySelector('.cs-adc h3') || w.querySelector('.cs-adc.empty') || {}).textContent || '') }; })()`);
+      await js(`closeModal(); 0`);
+      out.lire = { mid: await js(`!!document.querySelector('#page .dash-lire-c')`) };
+      await lol('/__classee');
+      await until(`!!(D().skins && D().skins.profile)`, 15000);
+      await lol('/__classee-partie');
+      await until(`!!(D().skins && D().skins.games['7654321'])`, 15000);
+      out.skins = await js(`JSON.parse(JSON.stringify(D().skins))`);
+      await lol('/__repos');
+      await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_10' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 21 : -18, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
+      await wait(1500);
+      out.lire.adc = await dash();
+      await wait(3000); // fond d'ambiance chargé
+      await shot('e0-accueil-adc');
+      await click('#page [data-action="dash-lire"]');
+      await until(`!!document.querySelector('#modal-box #w-home-adc')`);
+      out.lire.adcFenetre = await lireW();
+      await click('#modal-box [data-action="c-adc"][data-v="Draven"]');
+      out.lire.adcDraven = await lireW();
       await shot('e0-lire-ton-adc');
-      await click('#w-home-adc [data-action="c-adc"][data-v="Draven"]');
-      out.lire.adcDraven = await lire();
-      await js(`(() => { const p = player(); p.role = 'Support'; render(); return 0; })()`);
-      out.lire.support = await lire();
-      await js(`(() => { const p = player(); p.role = 'Mid'; D().games = D().games.filter(g => g.test !== 'lire'); render(); return 0; })()`);
-      await click('#page .am-inline .am-tile[data-id="Jinx"]');
+      await js(`(() => { closeModal(); const p = player(); p.role = 'Support'; render(); return 0; })()`);
+      out.lire.support = await dash();
+      await click('#page [data-action="dash-lire"]');
+      await until(`!!document.querySelector('#modal-box #w-home-adc')`);
+      out.lire.supportFenetre = await lireW();
+      await js(`(() => { closeModal(); const p = player(); p.role = 'Mid'; D().games = D().games.filter(g => g.test !== 'lire'); render(); return 0; })()`);
+      await click('#page .dash-mu [data-action="dash-memo"]');
+      await until(`!!document.querySelector('#modal-box .am-tile')`);
+      await click('#modal-box [data-action="memo-role"][data-v="ADC"]');
+      await until(`document.querySelectorAll('#modal-box .am-tile').length === 24`);
+      await click('#modal-box .am-tile[data-id="Jinx"]');
       // barre de recherche (sans accents ni majuscules), en gardant le focus
-      const typeQ = async v => { await js(`(() => { const i = document.querySelector('#page [data-input="memoq"]'); i.focus(); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`); await wait(300); };
+      const typeQ = async v => { await js(`(() => { const i = document.querySelector('#modal-box [data-input="memoq"]'); i.focus(); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return 0; })()`); await wait(300); };
       await typeQ('KAI');
       out.memo.recherche = { kai: (await tiles()).map(t => t.id), focus: await js(`document.activeElement && document.activeElement.dataset.input`) };
       await shot('e0-fiche-memoire-recherche');
       await typeQ('zzz');
-      out.memo.recherche.rien = await js(`document.querySelector('#page .am-grid').innerText.replace(/\\s+/g, ' ')`);
-      await click('#page [data-action="memo-q-clear"]');
+      out.memo.recherche.rien = await js(`document.querySelector('#modal-box .am-grid').innerText.replace(/\\s+/g, ' ')`);
+      await click('#modal-box [data-action="memo-q-clear"]');
       out.memo.recherche.apres = (await tiles()).length;
-      await click('#page .am-inline [data-action="memo-sort"][data-v="nom"]');
+      await click('#modal-box [data-action="memo-sort"][data-v="nom"]');
       out.memo.parNom = (await tiles()).map(r => r.nom);
       // maintenance vue par un joueur : seulement Entraînement et Cours
-      await js(`state.data.settings.maintenance = { on: true, since: Date.now() }; state.page = 'parties'; render(); 0`);
+      await js(`closeModal(); state.data.settings.maintenance = { on: true, since: Date.now() }; state.page = 'parties'; render(); 0`);
       await wait(300);
       out.maint = { parties: await js(`document.querySelector('#page').innerText.replace(/\\s+/g, ' ').slice(0, 400)`) };
       await shot('e0-maintenance');
@@ -187,6 +210,9 @@ module.exports = async function ({ app, win, fs, path }) {
       await type('4821');
       await until(`state.data.coach && state.data.coach.cloud.linked`);
       out.memoCoach = await js(`(() => { const r = document.querySelector('#page [data-action="adc-memo"]'); return r ? r.innerText.replace(/\\s+/g, ' ') : null; })()`);
+      out.ambianceCoach = await js(`[...document.querySelectorAll('#ambient img')].map(i => i.getAttribute('src').split('/').pop())`);
+      await wait(2500);
+      await shot('e8-coach-accueil');
       await js(`state.playerId = state.data.players[0].id; state.page = 'entrainement'; render(); 0`);
       await until(`!!((player().courses || {})['jeu-farm']) && !!((player().courses || {})['jeu-esquive'])`, 30000);
       await js(`render(); 0`);
