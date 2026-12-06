@@ -182,6 +182,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(mid.tri, 'les plus joués');
   assert.strictEqual(mid.placeholder, 'Chercher un champion…');
   assert.strictEqual(mid.ahri.info, '', 'plus de phrase sous le nom');
+  assert.strictEqual(mid.fondVide, 'soft:Ahri_0.jpg', 'sans champion choisi : le plus joué du poste, flouté');
   assert.ok(/^Ahri_\d+\.jpg$/.test(mid.ahri.fond), 'fond : un skin d\'Ahri au hasard ' + mid.ahri.fond);
   assert.ok(/Bons picks contre Ahri.*Mauvais picks contre Ahri/.test(mid.ahri.titres), mid.ahri.titres);
   assert.strictEqual(mid.ahri.bons, '1 Orianna 54,0 % 2 500 parties · +200 sûr 2 Taliyah 53,3 % 1 200 parties · +80 sûr');

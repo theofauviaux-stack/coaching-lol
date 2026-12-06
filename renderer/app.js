@@ -333,6 +333,7 @@ function morphNode(x, y) {
   for (const a of Array.from(y.attributes)) if (x.getAttribute(a.name) !== a.value) x.setAttribute(a.name, a.value);
   const tag = x.tagName;
   if (tag === 'TEXTAREA') { if (x.value !== y.value) x.value = y.value; return; }
+  if (x.hasAttribute('data-keep')) return; // contenu géré à la main (fondu du fond des Counterpicks)
   morphChildren(x, y);
   if (tag === 'INPUT') {
     if (x.type === 'checkbox' || x.type === 'radio') x.checked = y.checked;
@@ -851,8 +852,28 @@ const memoRow = () => `<div class="row-link" data-action="adc-memo"><div class="
 const memoAgain = () => { if (memoIsOpen()) openMemo(); else render(); };
 const memoIsOpen = () => !$('#modal').classList.contains('hidden') && !!$('#modal-box .am-grid');
 function openMemo() {
-  if (memoIsOpen()) { morph($('#modal-box'), adcMemo()); hookImages(); return; } // déjà ouverte : seulement ce qui change
+  if (memoIsOpen()) { morph($('#modal-box'), adcMemo()); hookImages(); syncMemoBg(); return; } // déjà ouverte : seulement ce qui change
   openModal(adcMemo());
+  syncMemoBg();
+}
+
+// fond des Counterpicks : fondu enchaîné d'une image à l'autre, sans saccade (1.6.61)
+function syncMemoBg() {
+  const box = $('#modal-box .am-bg');
+  if (!box) return;
+  const src = box.dataset.src, fb = box.dataset.fb, mode = box.dataset.mode;
+  const imgs = [...box.querySelectorAll('img')];
+  const top = imgs[imgs.length - 1];
+  if (!src) { imgs.forEach(x => x.classList.remove('on')); return; }
+  if (top && top.dataset.src === src) { if (top.dataset.mode !== mode) { top.dataset.mode = mode; top.classList.toggle('soft', mode === 'soft'); } return; }
+  const im = new Image();
+  im.className = 'am-bgimg' + (mode === 'soft' ? ' soft' : '');
+  im.alt = '';
+  im.dataset.src = src; im.dataset.mode = mode;
+  im.onload = () => { requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('on'))); setTimeout(() => imgs.forEach(x => x.remove()), 1000); };
+  im.onerror = () => { if (fb && im.getAttribute('src') !== fb) im.src = fb; };
+  im.src = src;
+  box.appendChild(im);
 }
 
 // skin au hasard pour le fond de la fiche (1.6.60) : liste des skins du champion (Data Dragon, demandée une fois)
@@ -861,7 +882,7 @@ function chooseSkin(id, other) {
   if (!id) return;
   const list = skinLists[id];
   if (!list) {
-    state.memoSkin = { id, n: 0, name: '' };
+    state.memoSkin = { id, n: null, name: '' };
     if (window.api.champSkins) window.api.champSkins(id).then(l => { skinLists[id] = Array.isArray(l) && l.length ? l : [{ n: 0, name: '' }]; if (state.memoRef === id) { chooseSkin(id); memoAgain(); } }).catch(() => {});
     return;
   }
@@ -943,7 +964,7 @@ function adcMemoBody(closeBtn = '') {
     const st = !mu ? 'none' : pk.final ? 'ok' : pk.ready ? 'prov' : 'wait';
     const ring = Math.round((!mu ? 0 : pk.final ? 100 : pk.load) * 3.016);
     const chips = !mu ? '' : `<div class="am-chips"><span class="am-chip am-load ${st}" data-tip="${esc(tip)}">${pk.final ? 'Définitif' : (pk.ready ? 'Provisoire' : 'En attente') + ' · ' + pk.load + ' %'}</span><span class="am-chip am-duels">${nb(pk.duels)} duel${pk.duels > 1 ? 's' : ''}</span></div>`;
-    const sk = state.memoSkin && state.memoSkin.id === a.id ? state.memoSkin : { n: 0, name: '' };
+    const sk = state.memoSkin && state.memoSkin.id === a.id && state.memoSkin.n !== null ? state.memoSkin : { n: 0, name: '' };
     detail = `<div class="am-detail" data-id="${esc(a.id)}" data-skin="${sk.n}">
       <div class="am-dhead">
         <div class="am-port ${st}"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="48" class="trk"/><circle cx="52" cy="52" r="48" class="val" stroke-dasharray="${ring} 302" transform="rotate(-90 52 52)"/></svg>${img(a.id, 'am-dface') || '<i class="am-dface"></i>'}</div>
@@ -959,8 +980,22 @@ function adcMemoBody(closeBtn = '') {
     </div>`;
   }
   const sub = 'Diamant+ · 30 derniers jours';
-  const bgSkin = ref && state.memoSkin && state.memoSkin.id === ref ? state.memoSkin.n : 0;
-  return `<div class="am-wrap${ref ? ' has-bg' : ''}">${ref && s.ddVersion ? `<div class="am-bg" aria-hidden="true"><img class="am-bgimg" src="${splashUrl(ref, bgSkin)}" data-fb="${splashUrl(ref, 0)}" alt=""></div>` : ''}<div class="am-in">
+  // fond (1.6.61) : le champion choisi sur un skin au hasard ; sans champion choisi, le champion principal du joueur
+  // (ou le plus joué du poste), flouté. Le skin tiré n'est affiché qu'une fois connu : pas de passage par le skin de base.
+  let bg = null;
+  if (s.ddVersion) {
+    if (ref) {
+      const ms = state.memoSkin;
+      if (ms && ms.id === ref && ms.n !== null) bg = { src: splashUrl(ref, ms.n), fb: splashUrl(ref, 0), mode: 'sharp' };
+      else bg = state.memoBg || null; // skin pas encore tiré : on garde le fond actuel
+    } else {
+      const mine = me ? list.find(x => champNorm(x.a.id) === champNorm(mainChamp(me) || '')) : null;
+      const c = mine ? mine.a.id : list[0] ? list[0].a.id : null;
+      if (c) bg = { src: splashUrl(c, mine ? favSkin(c, me) : 0), fb: splashUrl(c, 0), mode: 'soft' };
+    }
+    if (bg) state.memoBg = bg;
+  }
+  return `<div class="am-wrap${bg ? ' has-bg' : ''}"><div class="am-bg" data-keep aria-hidden="true" data-src="${bg ? esc(bg.src) : ''}" data-fb="${bg ? esc(bg.fb) : ''}" data-mode="${bg ? bg.mode : ''}"></div><div class="am-in">
     <div class="am-tools">
       <div class="am-brand">${brandLogo(44)}<div><h2 class="am-title">Counterpicks</h2><span>${sub}</span></div></div>
       <div class="am-roles" role="tablist">${AdcMemo.ROLES.map(([r]) => `<button class="${role === r ? 'on' : ''}" role="tab" aria-selected="${role === r}" data-action="memo-role" data-v="${r}"${me && me.role === r ? ' data-tip="Ton poste"' : ''}>${r}${me && me.role === r ? ' •' : ''}</button>`).join('')}</div>
