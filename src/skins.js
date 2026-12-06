@@ -2,6 +2,9 @@
 // (dossier « Logs/GameLogs » de League of Legends, un dossier par partie jouée ou regardée sur l'ordinateur) :
 //   … -GameID=8067618782 …
 //   … ROST| CONNECTION READY | TeamOrder 3) 'SUPERMOVA#EUW' - Champion(DrMundo) SkinID(4) TeamBuilderRole(NONE) …
+//   … ROST| CONNECTION READY | TeamOrder 1) 'SecretAlmasty#EUW' **LOCAL** - Champion(Naafiri) SkinID(0) … (le joueur de l'ordinateur)
+//   … ROST| CONNECTION READY | TeamChaos 2) 'Hisoka Killua#420' - Champion(Katarina) SkinID(9) … (équipe rouge)
+// 1.6.64 : « **LOCAL** » et « TeamChaos » n'étaient pas lus (version du lecteur : PARSER, les journaux sont relus quand elle change).
 // L'app lit ces journaux (et le client LoL ouvert) et garde le skin de chaque partie des joueurs suivis.
 
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '');
@@ -13,7 +16,7 @@ function parseGameLog(text) {
   if (!m) return null;
   const players = [];
   const seen = new Set();
-  const re = /CONNECTION READY \| TeamOrder \d+\) '([^']{3,40})' - Champion\(([A-Za-z0-9]{2,30})\) SkinID\((\d{1,4})\)/g;
+  const re = /CONNECTION READY \| Team[A-Za-z]+ \d+\) '([^']{3,40})'(?: \*\*LOCAL\*\*)? - Champion\(([A-Za-z0-9]{2,30})\) SkinID\((\d{1,4})\)/g;
   let x;
   while ((x = re.exec(t))) {
     const k = norm(x[1]);
@@ -80,4 +83,6 @@ function serverRow(s, riotId, max = 7500) {
   return row;
 }
 
-module.exports = { norm, parseGameLog, empty, load, record, favorites, serverRow };
+const PARSER = 2;
+
+module.exports = { PARSER, norm, parseGameLog, empty, load, record, favorites, serverRow };

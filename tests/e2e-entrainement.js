@@ -43,8 +43,8 @@ function gameLogs() {
   fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, '2026-12-06T10-00-00_r3dlog.txt'), [
     '000000.024| ALWAYS|   CFG| Command Line:  "1.2.3.4 7464 x 1" "-Product=LoL" "-GameID=7654004"',
-    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 0) 'SecretAlmasty#EUW' - Champion(Jinx) SkinID(5) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)",
-    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 5) 'Autre#EUW' - Champion(Ahri) SkinID(2) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)"].join('\n'));
+    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamOrder 0) 'SecretAlmasty#EUW' **LOCAL** - Champion(Jinx) SkinID(5) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)",
+    "000008.291| ALWAYS|  ROST| CONNECTION READY | TeamChaos 0) 'Autre#EUW' - Champion(Ahri) SkinID(2) TeamBuilderRole(NONE) PUUID() ConnectionState(Connected)"].join('\n'));
   return path.join(DIR, 'gamelogs');
 }
 function startLol() {

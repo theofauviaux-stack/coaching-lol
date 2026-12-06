@@ -2011,7 +2011,7 @@ async function scanGameLogs() {
   try {
     const s = skinsData();
     const forWho = [...who].sort().join(',');
-    if (s.scannedFor !== forWho) { s.scanned = {}; s.scannedFor = forWho; } // nouveau joueur suivi : on relit tout
+    if (s.scannedFor !== forWho || s.parser !== skinsMod.PARSER) { s.scanned = {}; s.scannedFor = forWho; s.parser = skinsMod.PARSER; } // nouveau joueur suivi ou lecteur corrigé : on relit tout
     const names = fs.readdirSync(dir);
     for (const k of Object.keys(s.scanned)) if (!names.includes(k)) delete s.scanned[k];
     for (const f of names.filter(x => !s.scanned[x]).sort().slice(-500)) {
