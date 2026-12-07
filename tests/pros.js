@@ -82,5 +82,10 @@ pt.setApex('kr', [['gm', 'G', 900], ['top', 'C', 1500], ['pro', 'C', 1400]]);
   assert.strictEqual(pt2.summary().games.Varus.length, 2, 'relu depuis pros.json');
   t += 31 * 86400e3;
   assert.deepStrictEqual(pt2.summary().games, {}, 'plus de 30 jours : oubliées');
+    // liste des pros : seulement les équipes des ligues majeures
+  const lpRows = [{ id: 'Busio', team: 'Karmine Corp', short: 'KC', role: 'Support', res: 'EMEA', sq: "'''EUW:''' KC Busio#EUW", ret: '0' }, { id: 'Petit', team: 'Petite Équipe', short: 'PE', role: 'Mid', res: 'EMEA', sq: "'''EUW:''' Petit#EUW", ret: '0' }, { id: 'Coach', team: 'Karmine Corp', short: 'KC', role: 'Coach', res: 'EMEA', sq: "'''EUW:''' C#EUW", ret: '0' }];
+  const lpFetch = async u => ({ ok: true, json: async () => ({ cargoquery: (decodeURIComponent(u).includes('TournamentRosters') ? [{ team: 'Karmine Corp', league: 'LoL EMEA Championship' }] : lpRows).map(title => ({ title })) }) });
+  const d2 = await P.fetchDict(lpFetch);
+  assert.deepStrictEqual(d2.map(p => [p.id, p.short, p.league, p.reg]), [['Busio', 'KC', 'LEC', 'euw']]);
   console.log('✅ Builds des pros (Leaguepedia, comptes Challenger, parties et déroulé) : tests OK');
 })().catch(e => { console.error(e); process.exit(1); });

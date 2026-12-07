@@ -253,7 +253,7 @@ function render() {
   // maintenance des Counterpicks ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
   const maint = maintenance();
   const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
-  const dashWide = ((state.page === 'accueil' && !isCoach()) || state.page === 'dashboard' || state.page === 'draft') && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
+  const dashWide = ((state.page === 'accueil' && !isCoach()) || state.page === 'dashboard' || state.page === 'draft' || state.page === 'streams') && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
   const html = `<div class="wrap${dashWide ? ' wide' : ''}">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
   const view = [state.page, state.playerId, state.settingsTab].join('|');
   if (!state.shown || state.shown.view !== view || !$('#page .wrap')) {
@@ -514,6 +514,7 @@ function pages() {
     { id: 'accueil', label: 'Accueil', ico: 'home', sec: 'Espace' },
     { id: 'dashboard', label: 'Tableau de bord', ico: 'dashboard', sec: 'Espace' },
     { id: 'draft', label: 'Sélection', ico: 'sword', sec: 'Espace', badge: inChampSelect() ? '●' : 0 },
+    { id: 'streams', label: 'Pros en live', ico: 'video', sec: 'Espace' },
     { id: 'parties', label: 'Parties', ico: 'games', sec: 'Espace' },
     { id: 'seances', label: 'Séances', ico: 'sessions', sec: 'Espace' },
     { id: 'cours', label: 'Cours', ico: 'graduation', sec: 'Espace', badge: Cours.badge() },
@@ -625,7 +626,8 @@ function accueilCoach() {
     ${bkNote}<div class="rows">${rows}${add}</div>
     <h2>${icon('book', 18)} Counterpicks</h2>
     <div class="rows">${memoRow()}</div>
-    ${memoProgressBlock()}`;
+    ${memoProgressBlock()}
+    ${streamsStrip(null)}`;
 }
 
 // ======================================================================== AVANCEMENT DES COUNTERPICKS (1.6.66, coach)
@@ -843,7 +845,7 @@ function accueilJoueur() {
     <div class="dash-id">${main ? `<span class="dash-port">${img(main.name, 'dash-face') || '<i class="dash-face"></i>'}</span>` : ''}
       <div><h2 class="dash-champ">${main ? esc(champLabel(main.name)) : 'Tes stats'}</h2>
         <span>${main ? `Ton champion le plus joué · ${main.games} partie${main.games > 1 ? 's' : ''} sur tes ${Math.min(30, gs.length)} dernières · ${Math.round(main.winrate * 100)} % de victoires` : 'Tes parties classées arrivent toutes seules après la synchro.'}</span></div>
-      <span class="spacer"></span>${cur.length ? `<span class="dash-per">${cur.length} dernière${cur.length > 1 ? 's' : ''} partie${cur.length > 1 ? 's' : ''} en ${esc(p.role)}${prev.length >= 5 ? ` · comparé aux ${prev.length} d'avant` : ''}</span>` : ''}</div>
+      <span class="spacer"></span>${cur.length ? `<span class="dash-per">${cur.length} dernière${cur.length > 1 ? 's' : ''} partie${cur.length > 1 ? 's' : ''} en ${esc(p.role)}${prev.length >= 5 ? ` · comparé aux ${prev.length} d'avant` : ''}</span>` : ''}${streamPip(p.role)}</div>
     <div class="dash-stats">${kpis.map(k => dashStat(k, cur, prev)).join('')}</div></section>`;
 
   const topCard = `<section class="dash-card dash-top"><h3>Top 3 en ${esc(p.role)}</h3>
@@ -2358,7 +2360,7 @@ function quotaNote(mu) {
 }
 
 // ---------------------------------------------------------------- maintenance (Counterpicks ADC)
-const MAINT_OPEN = ['entrainement', 'cours', 'draft']; // pages qui n'utilisent pas l'API Riot
+const MAINT_OPEN = ['entrainement', 'cours', 'draft', 'streams']; // pages qui n'utilisent pas l'API Riot
 const maintenance = () => { const m = (D().settings || {}).maintenance; return m && m.on ? m : null; };
 function adcProgress() {
   const mu = (D().settings || {}).matchups;
@@ -2665,7 +2667,7 @@ function buildsPanel(id, lane, mine) {
         const key = g.m + '|' + g.rid, tc = g.pro ? teamColor(g.team) : '#7d8790';
         return `<button class="sel-pro${state.draftPro === key ? ' on' : ''} ${g.w ? 'win' : 'loss'}" data-action="draft-pro" data-id="${esc(key)}" data-tip="${esc((g.rid || '') + ' · ' + (g.w ? 'victoire' : 'défaite') + ' · ' + g.dur + ' min' + (g.vs ? ' contre ' + champLabel(g.vs) : ''))}">
           <span class="sel-pav" style="--c:${tc}">${esc(g.pro ? (g.team || '?').slice(0, 4) : 'CH')}</span>
-          <span class="sel-ptxt"><b>${esc(g.who)}</b><span>${agoFr(g.at)} · ${REG_FR[g.r] || ''}${g.pro ? '' : ' · Challenger'}</span></span>
+          <span class="sel-ptxt"><b>${esc(g.who)}</b><span>${agoFr(g.at)} · ${REG_FR[g.r] || ''}${g.pro ? (g.lg ? ' · ' + esc(g.lg) : '') : ' · Challenger'}</span></span>
           <span class="sel-pkda">${g.k}/${g.d}/${g.a}</span>
           <span class="sel-sitems">${g.pg ? perkImg(g.pg.k, 'sel-mini round') : ''}${(g.o && g.o.length ? g.o : g.it).filter(it => (s.itemCats || {})[it] !== 'boots').slice(0, 3).map(it => itemIco(it, 'sel-mini')).join('')}</span></button>`;
       }).join('') : `<p class="muted small">Pas encore de partie de pro ou de Challenger sur ${esc(champLabel(id))} : l’app du coach relit leurs parties classées toutes les 3 h.</p>`}
@@ -2835,7 +2837,53 @@ function pageDraft() {
     ${buildsPanel(inGame ? myChamp : sel, lane, inGame ? st.items : null)}</div>`;
 }
 
-const PAGES = { cours: () => Cours.page(), draft: pageDraft, entrainement: pageEntrainement, accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
+// ======================================================================== PROS EN LIVE (1.6.68)
+// Chaînes Twitch des joueurs pros (Leaguepedia) en live en ce moment (src/streams.js) : sur l'accueil, les pros du
+// poste du joueur en petit format ; la page « Pros en live » les montre tous, par poste. Un clic ouvre le stream.
+const STREAMS = () => (D() && D().streams) || { at: 0, n: 0, live: [] };
+const twPreview = (login, w = 440, h = 248) => `https://static-cdn.jtvnw.net/previews-ttv/live_user_${encodeURIComponent(login)}-${w}x${h}.jpg?t=${Math.floor(Date.now() / 120000)}`;
+const ST_LANES = ['Top', 'Jungle', 'Mid', 'ADC', 'Support'];
+function streamTile(x, big) {
+  return `<button class="st-tile${big ? ' big' : ''}" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
+    <span class="st-thumb"><img src="${twPreview(x.login, big ? 640 : 440, big ? 360 : 248)}" alt="" loading="lazy"><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 22)}</span></span>
+    <span class="st-meta"><span class="st-team" style="--c:${teamColor(x.team)}">${esc((x.team || '?').slice(0, 4))}</span>
+      <span class="st-txt"><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ` · <b class="st-lg">${esc(x.league)}</b>` : ''} · twitch.tv/${esc(x.login)}</span></span></span></button>`;
+}
+// accueil du joueur (1.6.68) : un stream en petit format dans la bannière (un pro de son poste d'abord), sans
+// agrandir la page ; « +N en live » ouvre la page des streams
+function streamPip(role) {
+  const live = STREAMS().live || [];
+  if (!live.length) return '';
+  const x = live.find(y => y.role === role) || live[0];
+  return `<div class="st-pipbox"><button class="st-pip" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
+      <img src="${twPreview(x.login, 320, 180)}" alt=""><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 20)}</span>
+      <span class="st-pipmeta"><span class="st-team" style="--c:${teamColor(x.team)}">${esc((x.team || '?').slice(0, 4))}</span><span><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ' · ' + esc(x.league) : ''}</span></span></span></button>
+    <button class="st-more" data-action="go" data-page="streams">${icon('video', 13)} ${live.length > 1 ? `+${live.length - 1} pro${live.length > 2 ? 's' : ''} en live` : 'Pros en live'}</button></div>`;
+}
+// sur l'accueil du coach : les pros en live, 4 au plus
+function streamsStrip(role) {
+  const S = STREAMS(), live = S.live || [];
+  if (!S.n) return '';
+  const mine = role ? live.filter(x => x.role === role) : live;
+  const list = (mine.length ? mine : live).slice(0, 4);
+  return `<section class="dash-card st-home"><div class="st-h"><h3>${icon('video', 16)} Pros en live${role && mine.length ? ` <span class="faint small">${esc(role)}</span>` : ''}</h3><span class="spacer"></span>
+      <span class="st-count"><span class="pulse"></span>${live.length} en live</span><button class="dash-link" data-action="go" data-page="streams">Tous les streams ${icon('arrow', 14)}</button></div>
+    ${list.length ? `<div class="st-row">${list.map(x => streamTile(x)).join('')}</div>` : `<div class="dash-none">Aucun pro en live sur Twitch pour le moment (${S.n} chaînes suivies).</div>`}</section>`;
+}
+function pageStreams() {
+  const S = STREAMS(), live = S.live || [];
+  const p = isCoach() ? null : player();
+  const cur = state.stLane || (p && live.some(x => x.role === p.role) ? p.role : 'Tous');
+  const list = cur === 'Tous' ? live : live.filter(x => x.role === cur);
+  const n = r => (r === 'Tous' ? live.length : live.filter(x => x.role === r).length);
+  return `<div class="st-page"><header class="dash-head"><div><h1>Pros en live</h1><div class="sub">Les joueurs des ligues majeures (LEC, LCK, LCS, LPL) en live sur Twitch${S.n ? ` · ${S.n} chaînes suivies (Leaguepedia)` : ''} · vérifié toutes les 4 min · un clic ouvre le stream</div></div><span class="spacer"></span>
+      <div class="am-roles">${['Tous'].concat(ST_LANES).map(r => `<button class="${r === cur ? 'on' : ''}" data-action="st-lane" data-v="${r}">${r} <span class="st-n">${n(r)}</span></button>`).join('')}</div></header>
+    ${!S.n ? `<div class="empty lv-empty">${icon('video', 26)}<b>Liste des streams en cours de chargement.</b><span>Les chaînes Twitch des joueurs pros viennent de Leaguepedia ; il faut une connexion à Internet.</span></div>`
+      : list.length ? `<div class="st-grid">${list.map(x => streamTile(x, true)).join('')}</div>`
+      : `<div class="empty lv-empty">${icon('video', 26)}<b>Aucun pro${cur === 'Tous' ? '' : ' ' + esc(cur)} en live pour le moment.</b><span>La page se met à jour toute seule dès qu'un pro lance son stream. Les joueurs de LCK et de LPL streament surtout sur des sites coréens et chinois, pas sur Twitch.</span></div>`}</div>`;
+}
+
+const PAGES = { cours: () => Cours.page(), streams: pageStreams, draft: pageDraft, entrainement: pageEntrainement, accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
 
 // le coach refuse un horaire en en proposant un autre
 function openProposeModal(bookingId) {
@@ -2978,6 +3026,8 @@ document.addEventListener('click', async e => {
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;
     case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; chooseSkin(state.memoRef); memoAgain(); break;
     case 'memo-skin': chooseSkin(state.memoRef, true); memoAgain(); break;
+    case 'open-stream': window.api.openExternal('https://www.twitch.tv/' + encodeURIComponent(el.dataset.v)); break;
+    case 'st-lane': state.stLane = el.dataset.v; render(); break;
     case 'mp-lane': state.mpLane = el.dataset.v; if ($('#modal').classList.contains('hidden') || !$('#modal-box .mp-list')) { openModal(memoProgressModal()); $('#modal-box').style.width = '820px'; } else { morph($('#modal-box'), memoProgressModal()); hookImages(); } break;
     case 'draft-pick': state.draftSel = id; state.draftStyle = null; state.draftPro = null; if (!inChampSelect()) state.draftQ = ''; render(); break;
     case 'draft-lane': state.draftLane = el.dataset.v; render(); break;
@@ -3561,6 +3611,14 @@ function showResult(r) {
 }
 window.api.onLiveResult(r => { if (isCoach()) showResult(r); }); // jamais chez un joueur
 // sélection des champions : reçue seule (toutes les 2 s au plus) ; la page s'ouvre une fois par sélection
+// streams des pros : la liste en live change (au plus toutes les 4 min)
+window.api.onStreams(v => {
+  if (!state.data || state.data.locked) return;
+  state.data.streams = v;
+  if (['accueil', 'streams'].includes(state.page) && !isTyping() && $('#modal').classList.contains('hidden')) render();
+});
+// aperçus des streams : rafraîchis toutes les 2 min (Twitch les renouvelle toutes les quelques minutes)
+setInterval(() => { if (state.data && ['accueil', 'streams'].includes(state.page) && (STREAMS().live || []).length && !isTyping() && $('#modal').classList.contains('hidden')) render(); }, 120000);
 window.api.onChampSelect(st => {
   if (!state.data || state.data.locked) return;
   const was = inChampSelect();

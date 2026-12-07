@@ -1,8 +1,8 @@
 'use strict';
 // Builds des pros (1.6.66) : les dernières parties classées des joueurs pros (et des meilleurs Challenger), lues par
 // l'app du coach avec l'API Riot, pour la Sélection : objets (ordre d'achat, départ), runes, sorts, compétences.
-//  - Qui est pro : la liste des joueurs pros et de leurs comptes soloQ de Leaguepedia (lol.fandom.com, relue chaque
-//    jour). Elle sert seulement de dictionnaire : un compte Challenger ou Grandmaster (API Riot, league-v4) est reconnu
+//  - Qui est pro : les joueurs des ligues majeures (LEC, LCK, LCS, LPL) et leurs comptes soloQ, d'après Leaguepedia
+//    (lol.fandom.com, relue chaque jour). Elle sert seulement de dictionnaire : un compte Challenger ou Grandmaster (API Riot, league-v4) est reconnu
 //    s'il porte un compte listé (Riot ID exact) ou « ÉQUIPE Pseudo » (ex. « HLE Gumayusi »).
 //  - Les Riot ID des comptes Challenger et Grandmaster viennent de l'API Riot (account-v1), gardés 7 jours.
 //  - Les 15 premiers Challenger de chaque région sont suivis aussi (étiquette « Challenger »), pros ou non.
@@ -20,7 +20,8 @@ const TOP_CHALL = 15;
 const KEEP = 20; // parties gardées par champion
 const SHOW = 8; // parties par champion dans le résumé
 const NAMES_PER_STEP = 8;
-const LP_API = 'https://lol.fandom.com/api.php';
+const LP = require('./leaguepedia');
+const LEAGUE_REG = { LCK: 'kr', LPL: 'kr', LEC: 'euw', LCS: 'na' };
 const RESIDENCY = { Korea: 'kr', China: 'kr', EMEA: 'euw', Europe: 'euw', 'North America': 'na' };
 const SOLOQ_REGION = { KR: 'kr', EUW: 'euw', NA: 'na' };
 
@@ -54,29 +55,22 @@ function parseSoloq(sq) {
   return out;
 }
 
-// liste des pros (Leaguepedia) : [{ id, team, short, role, reg, ids: { kr: [...] } }]
+// liste des pros des ligues majeures (LEC, LCK, LCS, LPL ; Leaguepedia) : [{ id, team, short, league, role, reg, ids }]
 async function fetchDict(fetchFn, opts = {}) {
+  const teams = opts.teams || await LP.majorTeams(fetchFn, opts.now);
+  if (!teams.size) throw new Error('Leaguepedia : pas d\'équipe des ligues majeures');
+  const rows = await LP.cargo(fetchFn, {
+    tables: 'Players=P,Teams=T', join_on: 'P.Team=T.Name',
+    fields: 'P.ID=id,P.Team=team,T.Short=short,P.Role=role,P.Residency=res,P.SoloqueueIds=sq,P.IsRetired=ret',
+    where: 'P.Team IS NOT NULL AND P.Team != "" AND P.SoloqueueIds IS NOT NULL'
+  }, opts.max || 12000);
   const out = [];
-  const max = opts.max || 6000;
-  for (let offset = 0; offset < max; offset += 500) {
-    const q = new URLSearchParams({
-      action: 'cargoquery', format: 'json', limit: '500', offset: String(offset),
-      tables: 'Players=P,Teams=T', join_on: 'P.Team=T.Name',
-      fields: 'P.ID=id,P.Team=team,T.Short=short,P.Role=role,P.Residency=res,P.SoloqueueIds=sq,P.IsRetired=ret',
-      where: `P.Team IS NOT NULL AND P.Team != "" AND P.SoloqueueIds IS NOT NULL AND P.Residency IN (${Object.keys(RESIDENCY).map(r => `"${r}"`).join(',')})`
-    });
-    const res = await fetchFn(LP_API + '?' + q.toString(), { headers: { 'User-Agent': 'CoachingLoL/1 (application de coaching)' } });
-    if (!res.ok) throw new Error('Leaguepedia ' + res.status);
-    const j = await res.json();
-    if (j.error) throw new Error('Leaguepedia : ' + (j.error.info || j.error.code));
-    const rows = (j.cargoquery || []).map(x => x.title || {});
-    for (const t of rows) {
-      if (/^(1|true|yes)$/i.test(String(t.ret || '')) || !/^(Top|Jungle|Mid|Bot|Support)$/i.test(String(t.role || '').trim())) continue; // joueurs en activité
-      const ids = parseSoloq(t.sq);
-      if (!t.id || !Object.keys(ids).length) continue;
-      out.push({ id: String(t.id), team: String(t.team || ''), short: String(t.short || ''), role: String(t.role || ''), reg: RESIDENCY[t.res] || '', ids });
-    }
-    if (rows.length < 500) break;
+  for (const t of rows) {
+    const league = teams.get(String(t.team || ''));
+    if (!league || !LP.active(t)) continue; // joueurs en activité des ligues majeures
+    const ids = parseSoloq(t.sq);
+    if (!t.id || !Object.keys(ids).length) continue;
+    out.push({ id: String(t.id), team: String(t.team || ''), short: String(t.short || ''), league, role: String(t.role || ''), reg: RESIDENCY[t.res] || LEAGUE_REG[league] || '', ids });
   }
   return out;
 }
@@ -242,7 +236,7 @@ class ProTracker {
       delete g.pid;
       g.r = region;
       g.rid = t.rid;
-      if (t.pro) { g.who = t.pro.id; g.team = t.pro.short || t.pro.team; g.pro = 1; } else { g.who = t.rid.split('#')[0] || 'Challenger'; g.lp = t.lp; }
+      if (t.pro) { g.who = t.pro.id; g.team = t.pro.short || t.pro.team; g.lg = t.pro.league || ''; g.pro = 1; } else { g.who = t.rid.split('#')[0] || 'Challenger'; g.lp = t.lp; }
       const L = (this.data.games[g.c] = this.data.games[g.c] || []);
       if (!L.some(x => x.m === g.m && x.rid === g.rid)) L.push(g);
       L.sort((a, b) => (b.pro || 0) - (a.pro || 0) || b.at - a.at);

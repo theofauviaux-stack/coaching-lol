@@ -1,0 +1,109 @@
+'use strict';
+// Streams des pros (1.6.68) : les chaînes Twitch des joueurs des ligues majeures (LEC, LCK, LCS, LPL ; Leaguepedia,
+// champ « Stream », relu chaque jour) et celles qui sont en live en ce moment. En live : l'image d'aperçu publique de Twitch
+// (static-cdn.jtvnw.net/previews-ttv/live_user_<chaîne>-…) existe ; hors ligne, Twitch renvoie vers son image
+// « 404_preview ». Aucune clé : chaque app vérifie elle-même, toutes les 4 min, quand elle est ouverte.
+const fs = require('fs');
+const path = require('path');
+const LP = require('./leaguepedia');
+
+const DICT_EVERY = 86400000;
+const ROLES = { Top: 'Top', Jungle: 'Jungle', Mid: 'Mid', Bot: 'ADC', Support: 'Support' };
+const PREVIEW = login => `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-80x45.jpg`;
+
+const loginOf = url => { const m = String(url || '').match(/twitch\.tv\/([A-Za-z0-9_]{2,25})(?:[/?#]|$)/i); return m ? m[1].toLowerCase() : null; };
+
+// joueurs des ligues majeures (LEC, LCK, LCS, LPL) qui ont une chaîne Twitch : [{ id, team, league, role, res, login }]
+async function fetchStreamers(fetchFn, opts = {}) {
+  const teams = opts.teams || await LP.majorTeams(fetchFn, opts.now);
+  if (!teams.size) throw new Error('Leaguepedia : pas d\'équipe des ligues majeures');
+  const rows = await LP.cargo(fetchFn, {
+    tables: 'Players=P,Teams=T', join_on: 'P.Team=T.Name',
+    fields: 'P.ID=id,P.Team=team,T.Short=short,P.Role=role,P.Residency=res,P.Stream=stream,P.IsRetired=ret',
+    where: 'P.Stream LIKE "%twitch.tv%" AND P.Team IS NOT NULL AND P.Team != ""'
+  });
+  const out = [];
+  const seen = new Set();
+  for (const t of rows) {
+    const role = ROLES[String(t.role || '').trim()];
+    const login = loginOf(t.stream);
+    const league = teams.get(String(t.team || ''));
+    if (!role || !login || !league || seen.has(login) || !LP.active(t)) continue;
+    seen.add(login);
+    out.push({ id: String(t.id), team: String(t.short || t.team || ''), league, role, res: String(t.res || ''), login });
+  }
+  return out;
+}
+
+// en live : l'aperçu existe (pas de renvoi vers « 404_preview »)
+async function isLive(fetchFn, login) {
+  const res = await fetchFn(PREVIEW(login), { method: 'HEAD', redirect: 'follow', cache: 'no-store' });
+  return !!res && res.status === 200 && !/404_preview/.test(res.url || '');
+}
+
+class StreamWatcher {
+  // opts : dir, fetchFn, now, every (ms), onChange(view), concurrency
+  constructor(opts) {
+    this.dir = opts.dir;
+    this.fetchFn = opts.fetchFn;
+    this.now = opts.now || Date.now;
+    this.every = opts.every || 4 * 60e3;
+    this.onChange = opts.onChange || (() => {});
+    this.conc = opts.concurrency || 6;
+    try { this.data = JSON.parse(fs.readFileSync(this.file(), 'utf8')); } catch (e) { this.data = null; }
+    if (!this.data || this.data.v !== 1) this.data = { v: 1, list: null, live: {} };
+    this.timer = null;
+    this.busy = false;
+  }
+  file() { return path.join(this.dir, 'streams.json'); }
+  save() { try { fs.mkdirSync(this.dir, { recursive: true }); fs.writeFileSync(this.file() + '.tmp', JSON.stringify(this.data)); fs.renameSync(this.file() + '.tmp', this.file()); } catch (e) { /* plus tard */ } }
+
+  async refreshList() {
+    const l = this.data.list;
+    if (l && this.now() - l.at < DICT_EVERY && l.players.length) return;
+    if (this.listFailAt && this.now() - this.listFailAt < 3600e3) return;
+    try {
+      const players = await fetchStreamers(this.fetchFn);
+      if (players.length) { this.data.list = { at: this.now(), players }; this.save(); } else this.listFailAt = this.now();
+    } catch (e) { this.listFailAt = this.now(); }
+  }
+
+  // un passage : toutes les chaînes, quelques-unes à la fois
+  async scan() {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await this.refreshList();
+      const players = (this.data.list && this.data.list.players) || [];
+      const live = {};
+      let i = 0, errors = 0;
+      const worker = async () => {
+        while (i < players.length) {
+          const p = players[i++];
+          try { if (await isLive(this.fetchFn, p.login)) live[p.login] = this.data.live[p.login] || this.now(); } catch (e) { errors++; if (this.data.live[p.login]) live[p.login] = this.data.live[p.login]; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(this.conc, players.length) }, worker));
+      if (players.length && errors > players.length / 2) return; // réseau coupé : on garde l'état d'avant
+      const before = Object.keys(this.data.live).sort().join(',');
+      this.data.live = live;
+      this.data.at = this.now();
+      if (Object.keys(live).sort().join(',') !== before) { this.save(); this.onChange(this.view()); }
+    } finally { this.busy = false; }
+  }
+  start(delay = 5000) {
+    if (this.timer) return;
+    const tick = () => { this.scan().catch(() => {}).finally(() => { this.timer = setTimeout(tick, this.every); }); };
+    this.timer = setTimeout(tick, delay);
+  }
+  stop() { clearTimeout(this.timer); this.timer = null; }
+
+  // pour l'interface : { at, n: chaînes suivies, live: [{ id, team, role, login, since }] (les plus récents d'abord) }
+  view() {
+    const players = (this.data.list && this.data.list.players) || [];
+    const live = players.filter(p => this.data.live[p.login]).map(p => Object.assign({ since: this.data.live[p.login] }, p)).sort((a, b) => b.since - a.since);
+    return { at: this.data.at || 0, n: players.length, live };
+  }
+}
+
+module.exports = { StreamWatcher, fetchStreamers, isLive, loginOf, ROLES };

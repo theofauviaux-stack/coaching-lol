@@ -1,0 +1,62 @@
+// Tests des streams des pros (1.6.68) : chaînes Twitch de Leaguepedia, en live d'après l'aperçu public de Twitch
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const S = require('../src/streams');
+
+assert.strictEqual(S.loginOf('https://www.twitch.tv/BusioLoL'), 'busiolol');
+assert.strictEqual(S.loginOf('twitch.tv/caps/videos'), 'caps');
+assert.strictEqual(S.loginOf('https://www.youtube.com/@x'), null);
+
+const rows = [
+  { id: 'Busio', team: 'Karmine Corp', short: 'KC', role: 'Support', res: 'EMEA', stream: 'https://www.twitch.tv/busiolol', ret: '0' },
+  { id: 'Caps', team: 'G2 Esports', short: 'G2', role: 'Mid', res: 'EMEA', stream: 'https://www.twitch.tv/caps', ret: '0' },
+  { id: 'Hans Sama', team: 'G2 Esports', short: 'G2', role: 'Bot', res: 'EMEA', stream: 'https://www.twitch.tv/hanssama', ret: '0' },
+  { id: 'Coachy', team: 'X', short: 'X', role: 'Coach', res: 'EMEA', stream: 'https://www.twitch.tv/coachy', ret: '0' },
+  { id: 'Old', team: 'Y', short: 'Y', role: 'Mid', res: 'EMEA', stream: 'https://www.twitch.tv/old', ret: '1' },
+  { id: 'Caps2', team: 'G2 Esports', short: 'G2', role: 'Mid', res: 'EMEA', stream: 'https://www.twitch.tv/Caps', ret: '0' },
+  { id: 'Erl', team: 'Petite Équipe', short: 'PE', role: 'Mid', res: 'EMEA', stream: 'https://www.twitch.tv/erl', ret: '0' }
+];
+let live = new Set(['busiolol']);
+let calls = 0;
+const fetchFn = async (u, o) => {
+  calls++;
+  if (u.startsWith('https://lol.fandom.com/')) {
+    if (decodeURIComponent(u).includes('TournamentRosters')) return { ok: true, status: 200, json: async () => ({ cargoquery: [{ title: { team: 'Karmine Corp', league: 'LoL EMEA Championship' } }, { title: { team: 'G2 Esports', league: 'LoL EMEA Championship' } }, { title: { team: 'TBD', league: 'LoL EMEA Championship' } }] }) };
+    return { ok: true, status: 200, json: async () => ({ cargoquery: rows.map(title => ({ title })) }) };
+  }
+  const login = u.match(/live_user_(\w+)-/)[1];
+  assert.strictEqual(o.method, 'HEAD');
+  return live.has(login) ? { status: 200, url: u } : { status: 200, url: 'https://static-cdn.jtvnw.net/ttv-static/404_preview-80x45.jpg' };
+};
+(async () => {
+  const list = await S.fetchStreamers(fetchFn);
+  assert.deepStrictEqual(list.map(p => [p.id, p.team, p.league, p.role, p.login]), [['Busio', 'KC', 'LEC', 'Support', 'busiolol'], ['Caps', 'G2', 'LEC', 'Mid', 'caps'], ['Hans Sama', 'G2', 'LEC', 'ADC', 'hanssama']], 'joueurs en activité des ligues majeures, une fois par chaîne');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'streams-'));
+  let t = Date.UTC(2026, 11, 7, 16);
+  const changes = [];
+  const w = new S.StreamWatcher({ dir, fetchFn, now: () => t, onChange: v => changes.push(v.live.map(x => x.login)) });
+  await w.scan();
+  assert.deepStrictEqual(w.view().live.map(x => [x.id, x.role, x.since]), [['Busio', 'Support', t]]);
+  assert.strictEqual(w.view().n, 3);
+  assert.deepStrictEqual(changes, [['busiolol']]);
+  // Caps lance son stream ; Busio garde l'heure où on l'a vu en live
+  const t0 = t; t += 4 * 60e3; live = new Set(['busiolol', 'caps']);
+  const before = calls;
+  await w.scan();
+  assert.strictEqual(calls - before, 3, 'liste gardée la journée : seulement les 3 aperçus');
+  assert.deepStrictEqual(w.view().live.map(x => [x.login, x.since]), [['caps', t], ['busiolol', t0]], 'les plus récents d\'abord');
+  // sans changement : pas d'appel à onChange
+  await w.scan();
+  assert.strictEqual(changes.length, 2);
+  // relu depuis le fichier
+  const w2 = new S.StreamWatcher({ dir, fetchFn, now: () => t });
+  assert.deepStrictEqual(w2.view().live.map(x => x.login), ['caps', 'busiolol']);
+  // réseau coupé : l'état d'avant est gardé
+  const down = async u => { if (u.startsWith('https://lol')) return fetchFn(u, {}); throw new Error('hors ligne'); };
+  const w3 = new S.StreamWatcher({ dir, fetchFn: down, now: () => t });
+  await w3.scan();
+  assert.deepStrictEqual(w3.view().live.map(x => x.login), ['caps', 'busiolol']);
+  console.log('✅ Streams des pros (Leaguepedia, aperçus Twitch) : tests OK');
+})().catch(e => { console.error(e); process.exit(1); });

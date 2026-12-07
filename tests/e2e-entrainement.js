@@ -106,10 +106,23 @@ function startLol() {
   });
 }
 
+// streams des pros de test (1.6.68) : 2 supports, 1 mid, 1 ADC en live
+function streamsFile() {
+  const f = path.join(DIR, 'streams-test.json');
+  const t = Date.now();
+  fs.mkdirSync(DIR, { recursive: true });
+  fs.writeFileSync(f, JSON.stringify({ at: t, n: 44, live: [
+    { id: 'Busio', team: 'KC', league: 'LEC', role: 'Support', login: 'busiolol', since: t - 600e3 },
+    { id: 'Send0o', team: 'G2', league: 'LEC', role: 'Top', login: 'send0o', since: t - 900e3 },
+    { id: 'BrokenBlade', team: 'MKOI', league: 'LEC', role: 'Top', login: 'brokenblade', since: t - 1200e3 },
+    { id: 'Hans Sama', team: 'G2', league: 'LEC', role: 'ADC', login: 'hanssama', since: t - 1500e3 },
+    { id: 'Caps', team: 'G2', league: 'LEC', role: 'Mid', login: 'caps', since: t - 1800e3 }] }));
+  return f;
+}
 function launch(phase, dataDir, url, lolUrl) {
   return new Promise(resolve => {
     const p = spawn('xvfb-run', ['-a', '-s', '-screen 0 1440x900x24', path.join(__dirname, '..', 'node_modules/.bin/electron'), path.join(__dirname, '..'), '--no-sandbox'], {
-      env: Object.assign({}, process.env, { COACHING_LOL_GAMELOGS: gameLogs(), PHASE: phase, SYNC_DIR: DIR, LOL_URL: lolUrl, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-entrainement.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_LCU: lolUrl, COACHING_LOL_REPLAY: lolUrl }),
+      env: Object.assign({}, process.env, { COACHING_LOL_GAMELOGS: gameLogs(), PHASE: phase, SYNC_DIR: DIR, LOL_URL: lolUrl, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-entrainement.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_LCU: lolUrl, COACHING_LOL_REPLAY: lolUrl, COACHING_LOL_STREAMS: streamsFile() }),
       stdio: 'ignore'
     });
     p.on('exit', resolve);
@@ -282,6 +295,13 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(rj.partieAvant.mesObjets, 3);
   assert.ok(rj.partieAvant.cercles >= 2, 'mes objets cerclés dans le build');
   assert.strictEqual(rj.draftFin.page, 'draft');
+  // pros en live (1.6.68)
+  console.log('Streams :', JSON.stringify(rj.streamsAccueil), JSON.stringify(rj.streamsPage), rj.streamsTous);
+  assert.strictEqual(rj.streamsAccueil.pro, 'Caps', 'un pro du poste du joueur (Mid) en petit format');
+  assert.ok(/\+4 pros en live/.test(rj.streamsAccueil.plus), rj.streamsAccueil.plus);
+  assert.ok(rj.streamsAccueil.hauteur <= 820, 'l\'accueil tient toujours sur un écran : ' + rj.streamsAccueil.hauteur);
+  assert.strictEqual(rj.streamsPage.onglet.replace(/\s*\d+$/, ''), 'Mid');
+  assert.strictEqual(rj.streamsTous, 5);
   assert.ok(/Partie en cours|Client ouvert/.test(rj.draftFin.vide), 'fin de la sélection : ' + rj.draftFin.vide);
   console.log('Hors partie :', JSON.stringify(rj.attente));
   assert.strictEqual(rj.attente.champ, "Kai'Sa");

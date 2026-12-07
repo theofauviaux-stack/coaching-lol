@@ -135,7 +135,20 @@ module.exports = async function ({ app, win, fs, path }) {
       await wait(2000);
       await js(withPros(`state.draftSel = 'Kaisa';`, '0'));
       await shot('e0-selection-attente');
+      // pros en live (1.6.68) : sur l'accueil (poste du joueur d'abord) et sur leur page
       await js(`state.page = 'accueil'; render(); 0`);
+      await until(`!!document.querySelector('#page .st-pip')`, 10000);
+      out.streamsAccueil = await js(`({ pro: document.querySelector('#page .st-pip .st-pipmeta b').textContent, plus: document.querySelector('#page .st-more').textContent.replace(/\\s+/g, ' ').trim(), hauteur: document.querySelector('#page .dash').getBoundingClientRect().height })`);
+      await wait(2500);
+      await shot('e0-streams-accueil');
+      await click('#page .st-more');
+      await until(`state.page === 'streams' && document.querySelectorAll('#page .st-grid .st-tile').length > 0`, 5000);
+      out.streamsPage = await js(`({ onglet: (document.querySelector('#page .am-roles button.on') || {}).textContent, tuiles: [...document.querySelectorAll('#page .st-grid .st-txt b:first-child')].map(b => b.textContent) })`);
+      await click('#page .am-roles [data-v="Tous"]');
+      out.streamsTous = await js(`document.querySelectorAll('#page .st-grid .st-tile').length`);
+      await wait(2000);
+      await shot('e0-streams-page');
+      await js(`state.page = 'accueil'; state.stLane = null; render(); 0`);
       await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_765400' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 29 : -31, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
       await wait(1500);
       out.lire.adc = await dash();

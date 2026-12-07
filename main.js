@@ -21,6 +21,19 @@ const skinsMod = require('./src/skins');
 const buildsMod = require('./src/builds');
 const champSelectMod = require('./src/champselect');
 const prosMod = require('./src/pros');
+const streamsMod = require('./src/streams');
+// streams des pros (1.6.68) : chaînes Twitch des pros (Leaguepedia) en live ; vérifié par chaque app, toutes les 4 min.
+// Tests : liste et lives lus dans COACHING_LOL_STREAMS (rien sur le réseau).
+let streams = null;
+function streamsView() {
+  if (process.env.COACHING_LOL_TEST) { try { return JSON.parse(fs.readFileSync(process.env.COACHING_LOL_STREAMS, 'utf8')); } catch (e) { return { at: 0, n: 0, live: [] }; } }
+  return streams ? streams.view() : { at: 0, n: 0, live: [] };
+}
+function startStreams() {
+  if (streams || process.env.COACHING_LOL_TEST) return;
+  streams = new streamsMod.StreamWatcher({ dir: path.join(app.getPath('userData'), 'streams'), fetchFn: (u, o) => net.fetch(u, o), onChange: v => send('streams', v) });
+  streams.start(8000);
+}
 const debriefMod = require('./src/debrief');
 const claudeMod = require('./src/claude');
 const trendsMod = require('./src/trends');
@@ -114,6 +127,7 @@ function viewData() {
   d.drill = drillView();
   d.skins = skinsView();
   d.champSelect = champSel.state;
+  d.streams = streamsView();
   for (const pl of d.players || []) if (pl.courses && pl.courses.skins) pl.courses.skins = fixServerSkins(pl.courses.skins);
   if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
@@ -3293,6 +3307,7 @@ app.whenReady().then(async () => {
     setInterval(pullCustomGames, FAST ? 2000 : 2 * 60 * 1000);
     setInterval(watchSkins, FAST ? 1000 : 15 * 1000); // skins joués : seulement chez un joueur, client LoL ouvert
     setInterval(watchChampSelect, FAST ? 700 : 2000); // sélection des champions : picks, builds et runes en direct
+    startStreams(); // streams des pros en live
     setTimeout(scanGameLogs, FAST ? 1500 : 20 * 1000); // skins joués : journaux de partie de LoL
     setInterval(scanGameLogs, FAST ? 3000 : 10 * 60 * 1000);
     setTimeout(purgeClips, 2 * 60 * 1000);
