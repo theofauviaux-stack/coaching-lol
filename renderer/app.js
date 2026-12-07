@@ -283,7 +283,11 @@ function restoreFocus(f) {
 }
 function hookImages() {
   document.querySelectorAll('img').forEach(i => {
-    const fail = () => { if (i.dataset.fb && i.getAttribute('src') !== i.dataset.fb) i.src = i.dataset.fb; else i.style.visibility = 'hidden'; };
+    const fail = () => {
+      if (i.dataset.fb && i.getAttribute('src') !== i.dataset.fb) i.src = i.dataset.fb;
+      else if (i.parentElement && i.parentElement.classList.contains('logo')) i.parentElement.classList.add('broken'); // logo d'équipe introuvable : le sigle à la place
+      else i.style.visibility = 'hidden';
+    };
     if (!i.dataset.hk) { i.dataset.hk = '1'; i.addEventListener('error', fail); }
     if (i.complete && i.getAttribute('src') && !i.naturalWidth) fail();
   });
@@ -2200,7 +2204,8 @@ function pageEntrainement() {
   }).join('');
   return `<h1>Entraînement</h1>
     <div class="sub">${me ? 'Des exercices dans le practice tool de LoL, seul ou à deux. Clique sur un exercice : l\'app crée la partie, tu choisis ton champion, et une note s\'affiche à côté du jeu avec ta consigne. Tes résultats s\'enregistrent tout seuls, ton coach les voit.' : `Les exercices en jeu de ${p ? esc(p.riotId) : 'ton joueur'} et ses résultats. Il les lance depuis son app ; tu peux les essayer sur ton ordinateur, sans rien enregistrer.`}</div>
-    <div class="dr-info">${icon('info', 16)}<span><b>Avant de lancer :</b> client League of Legends ouvert et connecté. Pour voir la note par-dessus le jeu, mets le mode d'affichage du jeu en <b>Sans bordure</b> (Paramètres › Vidéo).</span></div>
+    <div class="dr-info">${icon('info', 16)}<span><b>Avant de lancer :</b> client League of Legends ouvert et connecté. La note s'affiche par-dessus le jeu et s'adapte à ton écran ; si elle n'apparaît pas en plein écran, mets le jeu en <b>Sans bordure</b> (Paramètres › Vidéo).</span>
+      ${me ? `<button class="btn small dr-place" data-action="overlay-calib" data-tip="Glisse la note où tu veux sur l'écran du jeu et choisis sa taille : elle s'y mettra à chaque exercice, quel que soit le format de l'écran.">${icon('target', 14)}${(D().settings || {}).overlayPos ? 'Note placée · changer' : 'Placer la note'}</button>` : ''}</div>
     ${drillBanner(st)}
     <div class="dr-grid">${cards}</div>`;
 }
@@ -2505,6 +2510,15 @@ const liveOf = pid => liveGames().find(g => g.playerIds.includes(pid)) || null;
 const gameSecs = (start, len, at) => (start ? Math.max(0, Math.round((Date.now() - start) / 1000)) : Math.max(0, Math.round(len + (Date.now() - at) / 1000)));
 const fmtGame = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 const clockAttrs = g => `data-gstart="${g.startTime || ''}" data-glen="${g.length}" data-gat="${g.fetchedAt}"`;
+// sort du champion (Q, W, E, R) : son image avec la lettre dessus (1.6.71) ; sans données, la lettre seule
+function abilityIco(champ, k) {
+  const s = D().settings || {};
+  const all = s.champSpells || {};
+  const cid = all[champ] ? champ : ((s.champs || {})[String(champ || '').toLowerCase()] || [])[0];
+  const sp = cid && all[cid] ? all[cid]['QWER'.indexOf(k)] : null;
+  if (!sp || !s.ddVersion) return `<kbd class="k${k}">${k}</kbd>`;
+  return `<span class="sel-ab k${k}" data-tip="${esc(k + ' · ' + sp[1])}"><img src="https://ddragon.leagueoflegends.com/cdn/${s.ddVersion}/img/spell/${esc(sp[0])}" alt="${esc(sp[1])}"><kbd>${k}</kbd></span>`;
+}
 function spellImg(id) {
   const s = D().settings, sp = s.spellKeys && s.spellKeys[id];
   return sp && s.ddVersion ? `<img class="lv-spell" src="https://ddragon.leagueoflegends.com/cdn/${s.ddVersion}/img/spell/${sp[0]}.png" alt="" data-tip="${esc(sp[1])}">` : '<span class="lv-spell"></span>';
@@ -2682,7 +2696,7 @@ function buildsPanel(id, lane, mine) {
       ${pro.s0 && pro.s0.length ? `<h3>Départ</h3><div class="sel-row">${pro.s0.map(it => itemIco(it, 'sel-item' + has(it))).join('')}</div>` : ''}
       ${pro.o && pro.o.length ? `<h3>Ordre des objets</h3><div class="sel-row">${pro.o.map(it => itemIco(it, 'sel-item' + has(it))).join(arrow)}</div>` : ''}
       <h3>Objets en fin de partie</h3><div class="sel-row">${pro.it.map(it => itemIco(it, 'sel-item' + has(it))).join('')}</div>
-      ${pro.sk ? `<h3>Ordre des compétences</h3><div class="sel-row sel-keys">${[...pro.sk].map(k => `<kbd class="k${k}">${k}</kbd>`).join(arrow)}</div>` : ''}
+      ${pro.sk ? `<h3>Ordre des compétences</h3><div class="sel-row sel-keys">${[...pro.sk].map(k => abilityIco(id, k)).join(arrow)}</div>` : ''}
       <p class="faint tiny">${esc(pro.rid || '')} · ${pro.w ? 'Victoire' : 'Défaite'} en ${pro.dur} min${pro.vs ? ' contre ' + esc(champLabel(pro.vs)) : ''} · ${pro.cs} CS</p></div>`
     : `<div class="sel-br">
       <h3>Sorts d’invocateur</h3><div class="sel-row">${(sp || []).map(spellIco).join('')}${b && b.su ? `<span class="muted small">${pct1(b.su[1])}</span>` : ''}</div>
@@ -2867,7 +2881,7 @@ function syncStreamPlayers() {
 document.addEventListener('visibilitychange', () => syncStreamPlayers());
 // logo de l'équipe (Leaguepedia, 1.6.70), sinon son sigle sur une pastille de couleur
 const teamLogoUrl = t => (STREAMS().logos || {})[t] || '';
-const teamBadge = (t, cls = 'st-team') => { const u = teamLogoUrl(t); return u ? `<span class="${cls} logo" data-tip="${esc(t)}"><img src="${esc(u)}" alt="${esc(t)}"></span>` : `<span class="${cls}" style="--c:${teamColor(t)}">${esc((t || '?').slice(0, 4))}</span>`; };
+const teamBadge = (t, cls = 'st-team') => { const u = teamLogoUrl(t); return u ? `<span class="${cls} logo" data-tip="${esc(t)}" data-t="${esc((t || '?').slice(0, 4))}" style="--c:${teamColor(t)}"><img src="${esc(u)}" alt="${esc(t)}"></span>` : `<span class="${cls}" style="--c:${teamColor(t)}">${esc((t || '?').slice(0, 4))}</span>`; };
 function streamTile(x, big) {
   return `<button class="st-tile${big ? ' big' : ''}" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
     <span class="st-thumb"><img src="${twPreview(x.login, big ? 640 : 440, big ? 360 : 248)}" alt="" loading="lazy"><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 22)}</span></span>
@@ -3052,6 +3066,7 @@ document.addEventListener('click', async e => {
     case 'matchups-toggle': apply(await window.api.toggleMatchups(el.dataset.on === '1')); break;
     case 'maint-set': apply(await window.api.setMaintenance(el.dataset.on === '1')); break;
     case 'drill-undo': apply(await window.api.undoDrillHit()); break;
+    case 'overlay-calib': apply(await window.api.calibrateOverlay()); break;
     case 'memo-sort': state.memoSort = el.dataset.v; memoAgain(); break;
     case 'memo-role': state.memoRole = el.dataset.v; state.memoRef = null; if (state.memoSort !== 'nom') state.memoSort = null; memoAgain(); break;
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;

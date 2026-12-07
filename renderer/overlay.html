@@ -26,10 +26,18 @@
     .status { padding: 8px 10px; border-radius: 9px; background: rgba(105, 195, 216, .12); color: #cfe9ef; font-size: 12.5px; }
     .status.ok { background: rgba(195, 236, 127, .14); color: #d6f4a6; } .status.ko { background: rgba(239, 141, 145, .15); color: #f5c4c6; } .status.warn { background: rgba(220, 182, 122, .16); color: #f0d9b0; }
     .status:empty { display: none; }
+    /* « Placer la note » (1.6.71) : on la glisse à la souris, − / + pour la taille */
+    .cal { display: none; margin-top: 10px; gap: 6px; flex-wrap: wrap; }
+    body.calib .cal { display: flex; }
+    body.calib .card { -webkit-app-region: drag; cursor: move; border-color: #c3ec7f; box-shadow: 0 0 0 3px rgba(195, 236, 127, .25), 0 10px 30px rgba(0, 0, 0, .45); }
+    .cal button { -webkit-app-region: no-drag; flex: 1; min-width: 36px; padding: 7px 8px; border: 0; border-radius: 9px; font: 700 12px 'DM Sans', sans-serif; color: #ecefec; background: rgba(255, 255, 255, .09); cursor: pointer; }
+    .cal button:hover { background: rgba(255, 255, 255, .16); }
+    .cal .go { flex: 2; background: #c3ec7f; color: #0d1113; } .cal .go:hover { background: #d4f59b; }
+    .cal .lite { flex-basis: 100%; background: transparent; color: #8f989d; font-weight: 500; padding: 4px; }
   </style>
 </head>
 <body>
-  <div class="card" id="card"><div class="brand"><i></i>Coaching LoL · exercice</div><h1 id="t">Exercice</h1><ul id="note"></ul><div class="rows" id="rows"></div><div class="bar"><i id="bar" style="width:0"></i></div><div class="status" id="status"></div></div>
+  <div class="card" id="card"><div class="brand"><i></i>Coaching LoL · exercice</div><h1 id="t">Exercice</h1><ul id="note"></ul><div class="rows" id="rows"></div><div class="bar"><i id="bar" style="width:0"></i></div><div class="status" id="status"></div><div class="cal"><button data-a="smaller" title="Plus petite">A−</button><button data-a="bigger" title="Plus grande">A+</button><button class="go" data-a="save">Valider</button><button data-a="cancel">Annuler</button><button class="lite" data-a="reset">Remettre la place par défaut</button></div></div>
   <script src="overlay.js"></script>
 </body>
 </html>

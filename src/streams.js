@@ -61,8 +61,10 @@ class StreamWatcher {
 
   async refreshList() {
     const l = this.data.list;
-    if (l && this.now() - l.at < DICT_EVERY && l.players.length) return;
-    if (this.listFailAt && this.now() - this.listFailAt < 3600e3) return;
+    // liste d'avant la 1.6.70 (sans logos) ou logos ratés depuis plus d'une heure : on la refait tout de suite
+    const noLogos = l && (!l.logos || (!Object.keys(l.logos).length && this.now() - l.at > 3600e3));
+    if (l && this.now() - l.at < DICT_EVERY && l.players.length && !noLogos) return false;
+    if (this.listFailAt && this.now() - this.listFailAt < 3600e3) return false;
     try {
       const teams = await LP.majorTeams(this.fetchFn, this.now());
       const players = await fetchStreamers(this.fetchFn, { teams });
@@ -72,8 +74,10 @@ class StreamWatcher {
         const files = await LP.logoUrls(this.fetchFn, [...teams.values()].map(t => t.image));
         for (const t of teams.values()) if (t.short && files[t.image]) logos[t.short] = files[t.image];
       } catch (e) { logos = (this.data.list && this.data.list.logos) || {}; }
-      if (players.length) { this.data.list = { at: this.now(), players, logos }; this.save(); } else this.listFailAt = this.now();
+      if (players.length) { this.data.list = { at: this.now(), players, logos }; this.save(); return true; }
+      this.listFailAt = this.now();
     } catch (e) { this.listFailAt = this.now(); }
+    return false;
   }
 
   // un passage : toutes les chaînes, quelques-unes à la fois
@@ -81,7 +85,7 @@ class StreamWatcher {
     if (this.busy) return;
     this.busy = true;
     try {
-      await this.refreshList();
+      const fresh = await this.refreshList();
       const players = (this.data.list && this.data.list.players) || [];
       const live = {};
       let i = 0, errors = 0;
@@ -96,7 +100,7 @@ class StreamWatcher {
       const before = Object.keys(this.data.live).sort().join(',');
       this.data.live = live;
       this.data.at = this.now();
-      if (Object.keys(live).sort().join(',') !== before) { this.save(); this.onChange(this.view()); }
+      if (Object.keys(live).sort().join(',') !== before || fresh) { this.save(); this.onChange(this.view()); } // nouvelle liste : logos envoyés tout de suite
     } finally { this.busy = false; }
   }
   // les chaînes en live sont revérifiées chaque minute : un stream fini disparaît vite (1.6.70)

@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('api', {
   champSkins: id => call('champ:skins', id),
   toggleMatchups: on => call('matchups:toggle', on),
   undoDrillHit: () => call('drill:undo'),
+  calibrateOverlay: () => call('overlay:calibrate'),
   uiState: ui => ipcRenderer.send('ui:state', ui),
   booking: (action, id, start) => call('booking:action', { action, id, start }),
   saveReport: (sessionId, data) => call('report:save', { sessionId, data }),

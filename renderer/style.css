@@ -1607,3 +1607,13 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .dash-up .dash-top .dt-t span, .dash-up .dash-top .dt-w span { font-size: 12.5px; }
 .dash-up .dash-top .dt-w b { font-size: 18px; }
 .dash-up .dash-top .dash-none { flex: 1; display: grid; place-items: center; }
+/* logo d'équipe qui ne charge pas (1.6.71) : le sigle revient */
+.logo.broken img { display: none; }
+.logo.broken::after { content: attr(data-t); font: 800 9px Manrope, sans-serif; color: #fff; }
+.logo.broken { background: var(--c, #333) !important; }
+/* ordre des compétences (1.6.71) : image du sort avec la lettre */
+.sel-ab { position: relative; display: inline-block; width: 40px; height: 40px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: 0 0 0 2px var(--kc, #69c3d8), 0 4px 12px rgba(0, 0, 0, .35); }
+.sel-ab img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.sel-ab kbd { position: absolute; right: 0; bottom: 0; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 6px 0 0 0; display: grid; place-items: center; font: 800 10.5px Manrope, sans-serif; color: #0d1113; background: var(--kc, #69c3d8); }
+.sel-ab.kQ { --kc: #69c3d8; } .sel-ab.kW { --kc: #c3ec7f; } .sel-ab.kE { --kc: #f0a35e; } .sel-ab.kR { --kc: #ef8d91; }
+.dr-info .dr-place { margin-left: auto; flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }

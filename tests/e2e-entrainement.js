@@ -290,6 +290,8 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.strictEqual(rj.partie.proOn, 1, 'partie de Gumayusi choisie');
   assert.ok(rj.partie.ordre.includes('Ordre des objets') && rj.partie.ordre.includes('Départ') && rj.partie.ordre.includes('Ordre des compétences'), rj.partie.ordre.join(', '));
   assert.strictEqual(rj.partie.keys, 'QEW');
+  console.log('Sorts :', JSON.stringify(rj.partie.sorts));
+  assert.strictEqual(rj.partie.sorts.length, 3, 'images des sorts avec la lettre');
   assert.strictEqual(rj.partie.logos, 2, 'logos de HLE et GEN dans les builds des pros');
   assert.strictEqual(rj.partie.runes, 6);
   assert.ok(rj.partie.fond, 'fond coloré du champion');
@@ -365,6 +367,16 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(/chacun dans une équipe/.test(rj.memeEquipe), 'même équipe : ' + rj.memeEquipe);
   assert.deepStrictEqual(rj.resultatEsquive, { c: 'Twisted Fate', w: false, h: 3, x: 1, j: ['secretalmasty#EUW', 'Partenaire#EUW'], g: 'Partenaire#EUW', s: rj.resultatEsquive.s });
   assert.ok(rj.resultatEsquive.s >= 160 && rj.resultatEsquive.s < 170, 'perdu à la 3e touche qui compte (2:40) : ' + rj.resultatEsquive.s);
+  // « Placer la note » (1.6.71)
+  console.log('Placer la note :', JSON.stringify(rj.placer), JSON.stringify(rj.noteEsquivePlace));
+  assert.strictEqual(rj.placer.avant, 'Placer la note');
+  assert.ok(rj.placer.calib && rj.placer.focusable, 'mode placement : boutons, fenêtre qu\'on peut saisir');
+  assert.ok(rj.placer.tailles[1] > rj.placer.tailles[0], 'A+ agrandit la note : ' + rj.placer.tailles);
+  assert.ok(Math.abs(rj.placer.pos.fx - rj.placer.attendu.fx) < 0.002 && Math.abs(rj.placer.pos.fy - rj.placer.attendu.fy) < 0.002, 'place gardée en fraction de l\'écran');
+  assert.ok(rj.placer.ferme, 'la note d\'exemple se ferme après Valider');
+  assert.strictEqual(rj.placer.apres, 'Note placée · changer');
+  assert.ok(rj.noteEsquivePlace && Math.abs(rj.noteEsquivePlace.x - rj.placer.attendu.x) <= 2 && Math.abs(rj.noteEsquivePlace.y - rj.placer.attendu.y) <= 2 && rj.noteEsquivePlace.w === rj.placer.attendu.w, 'pendant l\'exercice, la note est là où le joueur l\'a mise, à sa taille');
+  assert.strictEqual(rj.noteEsquivePlace.clics, false, 'pendant l\'exercice : sans clic');
   assert.strictEqual(rj.raccourciPendant, true, 'Ctrl+Maj+Z actif pendant le duel');
   assert.strictEqual(rj.raccourciApres, false, 'Ctrl+Maj+Z rendu après le duel');
   assert.ok(/Touche annulée : carte du milieu/.test(rj.annulation), rj.annulation);

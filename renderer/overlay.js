@@ -11,3 +11,9 @@ window.overlay.onState(s => {
   st.className = 'status ' + (s.k || '');
   st.textContent = s.status || '';
 });
+
+// taille proportionnelle à l'écran du jeu (1.6.71) et mode « Placer la note »
+window.overlay.onZoom(k => { document.body.style.zoom = String(k || 1); });
+window.overlay.onCalib(on => { document.body.classList.toggle('calib', !!on); });
+document.addEventListener('click', e => { const b = e.target.closest('.cal button'); if (b) window.overlay.calib(b.dataset.a); });
+document.addEventListener('keydown', e => { if (!document.body.classList.contains('calib')) return; if (e.key === 'Escape') window.overlay.calib('cancel'); if (e.key === 'Enter') window.overlay.calib('save'); });

@@ -112,10 +112,12 @@ module.exports = async function ({ app, win, fs, path }) {
       // injection et mesure dans le même script : l'app peut recharger ses données à tout moment (synchro)
       const withPros = (pick, measure) => prosTest.replace('render(); return 0; })()', `${pick} render(); return ${measure}; })()`);
       out.partieAvant = await js(withPros('', `({ pros: document.querySelectorAll('#page .sel-pro').length, style: (document.querySelector('#page .sel-style.on .sel-stxt b') || {}).textContent, mesObjets: document.querySelectorAll('#page .sel-me .sel-item').length, cercles: document.querySelectorAll('#page .sel-builds .sel-item.has').length })`));
-      out.partie = await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, `({ page: state.page, ingame: !!document.querySelector('#page .sel-page.ingame'), me: (document.querySelector('#page .sel-me .sel-metxt > b') || {}).textContent, vs: (document.querySelector('#page .sel-me .sel-vs') || {}).textContent, picks: document.querySelectorAll('#page .sel-pk').length, pros: [...document.querySelectorAll('#page .sel-pro .sel-ptxt b')].map(b => b.textContent), proOn: document.querySelectorAll('#page .sel-pro.on').length, ordre: [...document.querySelectorAll('#page .sel-br h3')].map(h => h.textContent), keys: [...document.querySelectorAll('#page .sel-keys kbd')].map(k => k.textContent).join(''), runes: document.querySelectorAll('#page .sel-rune.on').length, live: (document.querySelector('#page .sel-head .live-chip') || {}).textContent, fond: !!document.querySelector('#page .sel-bg img'), logos: document.querySelectorAll('#page .sel-pro .sel-pav.logo img').length })`));
+      out.partie = await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, `({ page: state.page, ingame: !!document.querySelector('#page .sel-page.ingame'), me: (document.querySelector('#page .sel-me .sel-metxt > b') || {}).textContent, vs: (document.querySelector('#page .sel-me .sel-vs') || {}).textContent, picks: document.querySelectorAll('#page .sel-pk').length, pros: [...document.querySelectorAll('#page .sel-pro .sel-ptxt b')].map(b => b.textContent), proOn: document.querySelectorAll('#page .sel-pro.on').length, ordre: [...document.querySelectorAll('#page .sel-br h3')].map(h => h.textContent), keys: [...document.querySelectorAll('#page .sel-keys kbd')].map(k => k.textContent).join(''), sorts: [...document.querySelectorAll('#page .sel-keys .sel-ab img')].map(i => i.getAttribute('src').split('/').pop()), runes: document.querySelectorAll('#page .sel-rune.on').length, live: (document.querySelector('#page .sel-head .live-chip') || {}).textContent, fond: !!document.querySelector('#page .sel-bg img'), logos: document.querySelectorAll('#page .sel-pro .sel-pav.logo img').length })`));
       await wait(2500); // images
       await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, '0')); // données de test : remises (la synchro les remplace)
       await shot('e0-partie');
+      await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, `(document.querySelector('#page .sel-keys') || document.body).scrollIntoView({ block: 'center' }), 0`));
+      await shot('e0-partie-sorts');
       await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, '0'));
       await js(`document.querySelector('#page').scrollTop = 100000; 0`);
       await wait(600);
@@ -255,6 +257,34 @@ module.exports = async function ({ app, win, fs, path }) {
       out.fiche = await js(`({ cs: document.querySelector('[name="f|cs10-perso|cs"]').value, essais: document.querySelector('[name="f|cs10-perso|essais"]').value, auto: /Rempli avec tes essais en jeu/.test(document.querySelector('#modal-box').textContent) })`);
       await shot('e5-fiche');
       await click('[data-action="close-modal"]');
+      // « Placer la note » (1.6.71) : glissée, agrandie, validée ; gardée en fraction de l'écran
+      await js(`state.page = 'entrainement'; render(); 0`);
+      await until(`!!document.querySelector('#page .dr-place')`, 10000);
+      out.placer = { avant: await js(`document.querySelector('#page .dr-place').textContent.trim()`) };
+      await click('#page .dr-place');
+      let ovc = null;
+      for (let i = 0; i < 60 && !(ovc = overlay()); i++) await wait(150);
+      await wait(1200);
+      const b0 = ovc.getBounds();
+      out.placer.calib = await ovc.webContents.executeJavaScript(`document.body.classList.contains('calib') && !!document.querySelector('.cal .go')`);
+      out.placer.focusable = ovc.isFocusable();
+      await ovc.webContents.executeJavaScript(`document.querySelector('.cal [data-a="bigger"]').click(); 0`);
+      await wait(500);
+      const b1 = ovc.getBounds();
+      out.placer.zoom = await ovc.webContents.executeJavaScript(`document.body.style.zoom`);
+      ovc.setPosition(Math.max(0, b1.x - 400), b1.y + 60); // comme si le joueur l'avait glissée
+      await wait(300);
+      fs.writeFileSync(path.join(dir, 'e5-placer-note.png'), (await ovc.webContents.capturePage()).toPNG());
+      const b2 = ovc.getBounds();
+      const db = require('electron').screen.getDisplayMatching(b2).bounds;
+      out.placer.attendu = { fx: (b2.x - db.x) / db.width, fy: (b2.y - db.y) / db.height, x: b2.x, y: b2.y, w: b2.width };
+      out.placer.tailles = [b0.width, b1.width];
+      await ovc.webContents.executeJavaScript(`document.querySelector('.cal .go').click(); 0`);
+      await until(`!!(state.data.settings && state.data.settings.overlayPos)`, 10000);
+      out.placer.pos = await js(`state.data.settings.overlayPos`);
+      await wait(300);
+      out.placer.ferme = !overlay();
+      out.placer.apres = await js(`document.querySelector('#page .dr-place').textContent.trim()`);
       // Esquive à deux : on crée le salon, le partenaire arrive, la partie se lance
       await lol('/__repos');
       await js(`state.page = 'entrainement'; render(); 0`);
@@ -283,6 +313,7 @@ module.exports = async function ({ app, win, fs, path }) {
       out.raccourciApres = require('electron').globalShortcut.isRegistered('Control+Shift+Z');
       const ov2 = overlay();
       if (ov2) fs.writeFileSync(path.join(dir, 'e7-note-esquive.png'), (await ov2.webContents.capturePage()).toPNG());
+      if (ov2) { const b = ov2.getBounds(); out.noteEsquivePlace = { x: b.x, y: b.y, w: b.width, zoom: await ov2.webContents.executeJavaScript(`document.body.style.zoom`), clics: ov2.isFocusable() }; }
       out.resultatEsquive = await js(`state.data.drill.result`);
       out.messageEsquive = await js(`state.data.drill.msg`);
       await lol('/__fin');

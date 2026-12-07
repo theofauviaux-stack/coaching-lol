@@ -43,6 +43,19 @@ const fetchFn = async (u, o) => {
   assert.strictEqual(w.view().n, 3);
   assert.deepStrictEqual(changes, [['busiolol']]);
   assert.deepStrictEqual(w.view().logos, { KC: 'https://static.wikia.nocookie.net/lol/kc.png', G2: 'https://static.wikia.nocookie.net/lol/g2.png' }, 'logo « square » d\'abord, sinon « profile » ; seulement Leaguepedia');
+  // liste enregistrée par la 1.6.68/69 (sans logos, d'il y a une heure) : refaite tout de suite, logos envoyés à l'écran
+  {
+    const dirOld = fs.mkdtempSync(path.join(os.tmpdir(), 'streams-old-'));
+    fs.writeFileSync(path.join(dirOld, 'streams.json'), JSON.stringify({ v: 1, list: { at: t - 3600e3, players: list }, live: { busiolol: t - 600e3 } }));
+    const seen = [];
+    const wo = new S.StreamWatcher({ dir: dirOld, fetchFn, now: () => t, onChange: v => seen.push(Object.keys(v.logos).sort().join(',')) });
+    assert.deepStrictEqual(wo.view().logos, {});
+    await wo.scan();
+    assert.deepStrictEqual(Object.keys(wo.view().logos).sort(), ['G2', 'KC'], 'ancienne liste sans logos : refaite');
+    assert.deepStrictEqual(seen, ['G2,KC'], 'logos envoyés même si les lives n\'ont pas changé');
+    const n0 = calls; await wo.scan();
+    assert.strictEqual(calls - n0, 3, 'ensuite, la liste est gardée la journée');
+  }
   // Caps lance son stream ; Busio garde l'heure où on l'a vu en live
   const t0 = t; t += 4 * 60e3; live = new Set(['busiolol', 'caps']);
   const before = calls;

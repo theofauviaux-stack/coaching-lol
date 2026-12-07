@@ -7,6 +7,7 @@ const { RiotClient } = require('./src/riot');
 const { syncPlayer, gameFromMatch } = require('./src/sync');
 const customMod = require('./src/custom');
 const drillMod = require('./src/drill');
+const runQ = require('./src/runqueue');
 const matchupsMod = require('./src/matchups');
 const AdcMemo = require('./renderer/adcs');
 const mu = require('./src/macupdate');
@@ -112,11 +113,12 @@ function viewData() {
     d.settings.ddVersion = store.data.settings.ddVersion;
     d.settings.champs = store.data.settings.champs;
     d.settings.ranges = store.data.settings.ranges;
-    for (const k of ['champTags', 'runeTrees', 'items', 'itemCats', 'perkIcons', 'spellKeys']) d.settings[k] = store.data.settings[k];
+    for (const k of ['champTags', 'runeTrees', 'items', 'itemCats', 'perkIcons', 'spellKeys', 'champSpells']) d.settings[k] = store.data.settings[k];
   } else {
     d = access.filterForSession(store.data, session);
   }
   for (const k of SECRET_FIELDS) delete d.settings[k];
+  d.settings.overlayPos = store.data.settings.overlayPos || null; // note de l'exercice placée sur cet ordinateur (1.6.71)
   // ordinateur du coach : les matchups ADC en direct (la collecte tourne), pas seulement le dernier résumé enregistré
   if (matchups && isCoachMachine() && session.source !== 'cloud') d.settings.matchups = matchups.summary();
   d.session = { role: session.role, playerId: session.playerId, source: session.source, readOnly: !canEdit() };
@@ -456,7 +458,7 @@ async function refreshCourses() {
       const res = await cloud.coursesMine(session.token);
       const next = {};
       for (const r of res.courses || []) if (coursMod.validId(String(r.courseId || ''))) next[r.courseId] = Object.assign({}, r.data, { updatedAt: r.updatedAt });
-      for (const row of Object.keys(drillPending)) if (coursesState.mine[row]) next[row] = coursesState.mine[row]; // pas encore reçu par le serveur
+      for (const row of drillQueue().rows(session.playerId)) next[row] = runQ.mergeRuns(next[row], drillQueue().get(session.playerId, row), drillMod.KEEP); // pas encore reçus par le serveur
       dirty = JSON.stringify(next) !== JSON.stringify(coursesState.mine);
       coursesState.mine = next;
     }
@@ -1108,31 +1110,94 @@ function drillView() {
 }
 function drillSet(patch) { if (!drill) return; Object.assign(drill, patch); refreshView(); }
 const drillSleep = ms => new Promise(r => setTimeout(r, ms));
-function overlayOpen(title) {
+// note de l'exercice (1.6.71) : taille et place proportionnelles à l'écran du jeu (n'importe quel format : 16:9, 16:10 du Mac…).
+// Sans réglage : à droite, sous le tableau des scores. Avec « Placer la note » : là où le joueur l'a mise, en fraction de l'écran.
+const OV_W = 300, OV_H = 470; // zone transparente sous la note : invisible et sans clic
+let overlayCalib = null; // { k } pendant le placement
+function overlayDisplay() {
   const { screen } = require('electron');
   // l'écran du jeu (celui de la souris : on vient de lancer la partie), pas forcément l'écran principal (1.6.70)
-  const disp = (() => { try { return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()); } catch (e) { return screen.getPrimaryDisplay(); } })();
-  const wa = disp.workArea;
-  const W = 300, H = 470; // zone transparente sous la note : invisible et sans clic
+  try { return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()); } catch (e) { return screen.getPrimaryDisplay(); }
+}
+function overlayGeom(disp, kOver) {
+  const b = disp.bounds; // en plein écran, le jeu couvre tout l'écran (barre des menus et encoche comprises)
+  const pos = store.data.settings.overlayPos;
+  const fit = Math.max(0.75, Math.min(1.6, b.height / 1080)); // écran plus petit ou plus grand qu'un 1080p : la note suit
+  const k = Math.max(0.6, Math.min(2, kOver || (pos && Number(pos.k)) || fit));
+  const w = Math.round(OV_W * k), h = Math.round(OV_H * k);
+  let x = pos ? b.x + Math.round(Number(pos.fx) * b.width) : b.x + b.width - w - Math.round(b.width * 0.012);
+  let y = pos ? b.y + Math.round(Number(pos.fy) * b.height) : b.y + Math.round(b.height * 0.16);
+  x = Math.max(b.x, Math.min(b.x + b.width - w, x || 0));
+  y = Math.max(b.y, Math.min(b.y + b.height - Math.round(140 * k), y || 0));
+  return { x, y, width: w, height: h, k };
+}
+function overlayPlace() {
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  const g = overlayGeom(overlayCalib ? require('electron').screen.getDisplayMatching(overlayWin.getBounds()) : overlayDisplay(), overlayCalib && overlayCalib.k);
+  overlayWin.setBounds({ x: g.x, y: g.y, width: g.width, height: g.height });
+  overlayWin.webContents.send('overlay:zoom', g.k); // zoom CSS : pas celui de Chromium, partagé avec la fenêtre principale
+}
+function overlayCreate(calib) {
+  const g = overlayGeom(overlayDisplay(), calib && calib.k);
+  const w = new BrowserWindow({
+    // Mac (1.6.70) : une fenêtre « panel » (NSPanel) peut flotter au-dessus d'un jeu en plein écran
+    ...(process.platform === 'darwin' && !calib ? { type: 'panel' } : {}),
+    x: g.x, y: g.y, width: g.width, height: g.height, show: false, frame: false, transparent: true,
+    resizable: false, movable: !!calib, minimizable: false, maximizable: false, focusable: !!calib, skipTaskbar: true, hasShadow: false, alwaysOnTop: true,
+    title: 'Coaching LoL · exercice', backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
+  });
+  if (!calib) w.setIgnoreMouseEvents(true);
+  w.setAlwaysOnTop(true, 'screen-saver');
+  // sans changer le type de l'app (sinon la fenêtre principale et l'icône du Dock clignotent)
+  if (process.platform === 'darwin') w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  w.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
+  return { w, k: g.k };
+}
+function overlayOpen(title) {
+  if (overlayCalib) overlayClose();
   if (!overlayWin || overlayWin.isDestroyed()) {
-    overlayWin = new BrowserWindow({
-      // Mac (1.6.70) : une fenêtre « panel » (NSPanel) peut flotter au-dessus d'un jeu en plein écran
-      ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
-      width: W, height: H, x: wa.x + wa.width - W - 16, y: wa.y + Math.round(wa.height * 0.2), show: false, frame: false, transparent: true,
-      resizable: false, movable: false, minimizable: false, maximizable: false, focusable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true,
-      title: 'Coaching LoL · exercice', backgroundColor: '#00000000',
-      webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
-    });
-    overlayWin.setIgnoreMouseEvents(true);
-    overlayWin.setAlwaysOnTop(true, 'screen-saver');
-    // sans changer le type de l'app (sinon la fenêtre principale et l'icône du Dock clignotent)
-    if (process.platform === 'darwin') overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-    overlayWin.loadFile(path.join(__dirname, 'renderer', 'overlay.html'));
-    overlayWin.webContents.once('did-finish-load', () => { if (overlayWin && !overlayWin.isDestroyed()) { overlayWin.webContents.send('overlay:state', { title, note: [], rows: [], status: 'Chargement de la partie…' }); overlayWin.showInactive(); } });
+    const { w, k } = overlayCreate(null);
+    overlayWin = w;
+    w.webContents.once('did-finish-load', () => { if (overlayWin === w && !w.isDestroyed()) { w.webContents.send('overlay:zoom', k); w.webContents.send('overlay:state', { title, note: [], rows: [], status: 'Chargement de la partie…' }); w.showInactive(); } });
   }
 }
+// « Placer la note » : la note d'exemple se déplace à la souris, − / + pour sa taille, Valider pour la garder
+function overlayCalibrate() {
+  if (drill && !drill.over) throw new Error('Un exercice est en cours : place la note quand il est fini.');
+  overlayClose();
+  const { w, k } = overlayCreate({});
+  overlayWin = w; overlayCalib = { k };
+  w.webContents.once('did-finish-load', () => {
+    if (overlayWin !== w || w.isDestroyed()) return;
+    w.webContents.send('overlay:zoom', k);
+    w.webContents.send('overlay:calib', true);
+    w.webContents.send('overlay:state', { title: 'Duel de cartes', note: ['Exemple : ta consigne s\'affiche ici pendant l\'exercice.'], rows: [{ l: 'Touches', v: '2 / 3', k: 'ok' }, { l: 'Esquives', v: '5' }], progress: 0.6, status: 'Glisse la note à l\'endroit voulu, puis Valider.' });
+    w.show(); w.focus();
+  });
+  w.on('closed', () => { if (overlayWin === w) { overlayWin = null; overlayCalib = null; } });
+  return { ok: true, message: 'Glisse la note où tu veux sur l\'écran du jeu, choisis sa taille, puis « Valider ».' };
+}
+function overlayCalibAction(a) {
+  if (!overlayCalib || !overlayWin || overlayWin.isDestroyed()) return;
+  if (a === 'smaller' || a === 'bigger') {
+    overlayCalib.k = Math.max(0.6, Math.min(2, Math.round((overlayCalib.k + (a === 'bigger' ? 0.1 : -0.1)) * 10) / 10));
+    const b = overlayWin.getBounds();
+    overlayWin.setBounds({ x: b.x, y: b.y, width: Math.round(OV_W * overlayCalib.k), height: Math.round(OV_H * overlayCalib.k) });
+    overlayWin.webContents.send('overlay:zoom', overlayCalib.k);
+  } else if (a === 'save') {
+    const b = overlayWin.getBounds();
+    const d = require('electron').screen.getDisplayMatching(b).bounds;
+    store.data.settings.overlayPos = { fx: Math.round((b.x - d.x) / d.width * 1e4) / 1e4, fy: Math.round((b.y - d.y) / d.height * 1e4) / 1e4, k: overlayCalib.k };
+    store.save();
+    overlayClose(); refreshView();
+  } else if (a === 'reset') {
+    delete store.data.settings.overlayPos; store.save();
+    overlayClose(); refreshView();
+  } else if (a === 'cancel') overlayClose();
+}
 function overlaySend(state) { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('overlay:state', state); }
-function overlayClose() { try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.destroy(); } catch (e) { /* déjà fermée */ } overlayWin = null; }
+function overlayClose() { try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.destroy(); } catch (e) { /* déjà fermée */ } overlayWin = null; overlayCalib = null; }
 
 // duel de cartes : le joueur touché par la carte du milieu annule la touche (Ctrl+Maj+Z en jeu, ou le bouton de l'app)
 function drillUndo() {
@@ -1306,15 +1371,15 @@ async function drillSave(id, result) {
   const row = drillMod.rowId(id);
   if (!session || session.role !== 'joueur') return 'essai';
   if (session.source === 'cloud') {
-    const next = drillMod.addRun(coursesState.mine[row], run);
-    coursesState.mine[row] = next;
+    // 1.6.71 : gardé sur le disque tant que le serveur ne l'a pas reçu, et fusionné avec la version du serveur
+    // (avant : en mémoire seulement, et l'historique local pouvait écraser celui du serveur)
+    drillQueue().add(session.playerId, row, run);
+    coursesState.mine[row] = runQ.mergeRuns(coursesState.mine[row], [run], drillMod.KEEP); // affiché tout de suite
     try {
-      const res = await cloud.courseSave(session.token, row, next);
-      coursesState.mine[row] = Object.assign({}, next, { updatedAt: res.updatedAt || null });
-      delete drillPending[row];
-      return 'serveur';
+      await drillPush(row);
+      return drillQueue().get(session.playerId, row).length ? 'local' : 'serveur';
     } catch (e) {
-      drillPending[row] = true; // renvoyé au prochain passage
+      drillRetrySoon();
       return 'local';
     } finally { refreshView(); }
   }
@@ -1325,11 +1390,31 @@ async function drillSave(id, result) {
   refreshView();
   return 'local';
 }
-const drillPending = {};
+let drillQ = null;
+function drillQueue() { if (!drillQ) drillQ = new runQ.RunQueue(store.dir); return drillQ; }
+async function drillPush(row) {
+  if (!session || session.source !== 'cloud' || session.role !== 'joueur' || !cloud) return;
+  const next = await runQ.push({ queue: drillQueue(), cloud, token: session.token, player: session.playerId, row, keep: drillMod.KEEP });
+  if (next) coursesState.mine[row] = runQ.mergeRuns(next, drillQueue().get(session.playerId, row), drillMod.KEEP);
+}
+// envoi raté : nouvel essai dans 5 s, 20 s puis 1 min (ensuite, à chaque passage de synchro et au prochain lancement)
+let drillRetryT = null;
+function drillRetrySoon(i = 0) {
+  if (drillRetryT || i > 2) return;
+  drillRetryT = setTimeout(async () => {
+    drillRetryT = null;
+    const ok = await flushDrillPending();
+    if (!ok) drillRetrySoon(i + 1); else refreshView();
+  }, [5e3, 20e3, 60e3][i]);
+}
 async function flushDrillPending() {
-  for (const row of Object.keys(drillPending)) {
-    try { await cloud.courseSave(session.token, row, coursesState.mine[row]); delete drillPending[row]; } catch (e) { /* plus tard */ }
+  if (!session || session.source !== 'cloud' || session.role !== 'joueur') return true;
+  let ok = true;
+  for (const row of drillQueue().rows(session.playerId)) {
+    try { await drillPush(row); } catch (e) { ok = false; }
   }
+  if (ok && drill && drill.saved === 'local') drillSet({ saved: 'serveur' });
+  return ok;
 }
 
 // suppression par le coach : l'analyse disparaît chez lui et chez le joueur ; messages effacés aussitôt,
@@ -2610,7 +2695,7 @@ async function refreshDDragon() {
     const res = await fetch('https://ddragon.leagueoflegends.com/api/versions.json');
     const v = (await res.json())[0];
     const s = store.data.settings;
-    if (v && (v !== s.ddVersion || !s.champs || !s.champKeys || !s.spellKeys || !s.perkIcons || !s.items || !s.ranges || !s.itemCats || !s.runeTrees || !s.champTags)) {
+    if (v && (v !== s.ddVersion || !s.champs || !s.champKeys || !s.spellKeys || !s.perkIcons || !s.items || !s.ranges || !s.itemCats || !s.runeTrees || !s.champTags || !s.champSpells)) {
       // noms français des champions (l'API Riot donne « MonkeyKing », « JarvanIV »… : on affiche « Wukong », « Jarvan IV »)
       // et range d'auto de chaque champion (Counterpicks ADC)
       try {
@@ -2656,6 +2741,16 @@ async function refreshDDragon() {
         if (Object.keys(pk).length) s.perkIcons = pk;
         if (Object.keys(trees).length) s.runeTrees = trees; // rangées de chaque arbre (page de runes la plus jouée)
       } catch (e) { /* sans images de runes */ }
+      // ordre des compétences (1.6.71) : image et nom des 4 sorts de chaque champion (Q, W, E, R)
+      try {
+        const fj = await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${v}/data/fr_FR/championFull.json`)).json();
+        const cs = {};
+        for (const c of Object.values(fj.data || {})) {
+          const l = (c.spells || []).slice(0, 4).map(x => [String((x.image && x.image.full) || ''), String(x.name || '')]);
+          if (l.length === 4 && l.every(x => /^[\w.-]+\.png$/.test(x[0]))) cs[c.id] = l;
+        }
+        if (Object.keys(cs).length) s.champSpells = cs;
+      } catch (e) { /* ordre des compétences en lettres */ }
       s.ddVersion = v; store.save(); if (session) refreshView();
     }
   } catch (e) { /* hors ligne : on garde la version connue */ }
@@ -3098,6 +3193,8 @@ function registerIpc() {
   handle('drill:start', q => drillStart(q || {}));
   handle('drill:stop', () => drillStop());
   handle('drill:undo', () => drillUndo());
+  handle('overlay:calibrate', () => overlayCalibrate());
+  ipcMain.on('overlay:calib', (e, a) => { if (overlayWin && !overlayWin.isDestroyed() && e.sender === overlayWin.webContents && ['smaller', 'bigger', 'save', 'reset', 'cancel'].includes(a)) overlayCalibAction(a); });
   handle('champ:skins', id => champSkins(id));
   handle('maintenance:set', on => {
     requireEdit();
@@ -3257,6 +3354,8 @@ app.on('web-contents-created', (e, contents) => {
 if (process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_DATA) app.setPath('userData', path.join(process.env.COACHING_LOL_DATA, 'chromium'));
 
 app.whenReady().then(async () => {
+  // écran du jeu qui change de taille (passage en plein écran, autre résolution, écran branché) : la note se recale (1.6.71)
+  try { const { screen } = require('electron'); for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { if (!overlayCalib) overlayPlace(); }); } catch (e) { /* sans écran */ }
   store = new Store(process.env.COACHING_LOL_DATA || app.getPath('userData'));
   await restoreSession();
   if (isCoachMachine()) ensurePlayerCodes();
