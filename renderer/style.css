@@ -1558,17 +1558,25 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 14px; }
 .st-tile.big .st-txt b { font-size: 15px; }
 .st-txt span .st-lg { font: 800 10.5px Manrope, sans-serif; color: #b48bff; }
-/* stream en petit format dans la bannière de l'accueil (1.6.68) */
-.st-pipbox { position: relative; flex: none; align-self: flex-start; }
-.st-pip { position: relative; display: block; width: 208px; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #17121f; cursor: pointer; box-shadow: 0 0 0 2px rgba(145, 70, 255, .55), 0 10px 30px rgba(0, 0, 0, .5); transition: transform .2s var(--ease), box-shadow .2s; }
-.st-pip:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 0 0 2px #9146ff, 0 14px 34px rgba(145, 70, 255, .35); }
+/* accueil du joueur (1.6.68) : top 3 à côté des stats, stream en petit format à sa place */
+.dash-up { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 290px); gap: 16px; align-items: stretch; }
+.dash-up .dash-top { justify-content: flex-start; }
+.dash-hero { container-type: inline-size; }
+@container (max-width: 640px) { .dash-stat .spark { display: none; } .dash-stats { gap: 8px; } .dash-stat { padding: 10px 10px 8px; } .dash-sv { font-size: 20px; } }
+@media (max-width: 1120px) { .dash-up { grid-template-columns: 1fr; } }
+.st-card { gap: 10px; }
+.st-pip { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #17121f; cursor: pointer; box-shadow: 0 0 0 2px rgba(145, 70, 255, .5), 0 8px 24px rgba(0, 0, 0, .35); transition: transform .2s var(--ease), box-shadow .2s; }
+.st-pip:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px #9146ff, 0 12px 30px rgba(145, 70, 255, .35); }
 .st-pip img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .st-pip:hover .st-play { opacity: 1; }
-.st-pipmeta { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 7px; padding: 18px 8px 6px; background: linear-gradient(0deg, rgba(10, 8, 16, .92), rgba(10, 8, 16, 0)); color: #fff; text-align: left; }
-.st-pipmeta .st-team { width: 24px; height: 24px; font-size: 8.5px; }
+.st-pipmeta { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 20px 9px 7px; background: linear-gradient(0deg, rgba(10, 8, 16, .92), rgba(10, 8, 16, 0)); color: #fff; text-align: left; }
+.st-pipmeta .st-team { width: 26px; height: 26px; font-size: 8.5px; }
 .st-pipmeta > span:last-child { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.st-pipmeta b { font: 800 12.5px Manrope, sans-serif; }
-.st-pipmeta span span { font-size: 10.5px; color: #cfc6e6; }
-.st-more { position: absolute; top: 6px; right: 6px; z-index: 1; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 0; border-radius: 99px; background: rgba(15, 18, 20, .75); backdrop-filter: blur(6px); color: #d8c8ff; font: 700 10.5px 'DM Sans', sans-serif; cursor: pointer; }
-.st-more:hover { background: rgba(145, 70, 255, .3); color: #fff; }
-.dash-id .st-pipbox + .x, .dash-id .dash-per { align-self: flex-start; }
+.st-pipmeta b { font: 800 13px Manrope, sans-serif; }
+.st-pipmeta span span { font-size: 11px; color: #cfc6e6; }
+.st-others { display: flex; flex-direction: column; gap: 4px; position: relative; }
+.st-o { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 0; border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.st-o:hover { background: rgba(145, 70, 255, .16); }
+.st-o b { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-o span { color: var(--muted); font-size: 11.5px; }
+.st-dot { width: 7px; height: 7px; border-radius: 50%; background: #eb0400; box-shadow: 0 0 8px rgba(235, 4, 0, .7); flex: none; }

@@ -245,8 +245,9 @@ function launch(phase, dataDir, url, lolUrl) {
   // accueil du joueur « Splash » (1.6.59) : tout sur un écran, Counterpicks en fenêtre depuis la carte « Matchups de … »
   console.log('Accueil :', JSON.stringify(rj.accueil), JSON.stringify(rj.lire), JSON.stringify(rj.skins));
   assert.deepStrictEqual(rj.accueil.liens, [], 'plus de liens Tableau de bord, Parties, Séances, Mes objectifs');
-  assert.strictEqual(rj.accueil.cartes[0], 'Matchups de ton champion');
-  assert.ok(rj.accueil.cartes.includes('Top 3 en Mid') && rj.accueil.cartes.includes('Prochaine séance') && rj.accueil.cartes.includes('Dernières parties'), rj.accueil.cartes.join(' | '));
+  // 1.6.68 : le top 3 monte à côté des stats, « Pros en live » prend sa place dans la rangée du bas
+  assert.deepStrictEqual(rj.accueil.cartes.slice(0, 4), ['Top 3 en Mid', 'Matchups de ton champion', 'Pros en live', 'Prochaine séance'], rj.accueil.cartes.join(' | '));
+  assert.ok(rj.accueil.cartes.includes('Dernières parties'), rj.accueil.cartes.join(' | '));
   assert.deepStrictEqual(rj.accueil.stats, ['KDA', 'Participation aux kills', 'CS par minute', 'Dégâts par minute', 'CS à 10 min', 'Écart de gold à 15 min', 'Morts avant 15 min', 'Vision par minute']);
   assert.ok(!rj.accueil.lire && rj.accueil.fenetre === false, 'pas de « Lire ton ADC » pour un mid, rien en fenêtre');
   assert.ok(rj.accueil.hauteur <= 820, 'tient sur un écran : ' + rj.accueil.hauteur + ' px');
@@ -298,7 +299,9 @@ function launch(phase, dataDir, url, lolUrl) {
   // pros en live (1.6.68)
   console.log('Streams :', JSON.stringify(rj.streamsAccueil), JSON.stringify(rj.streamsPage), rj.streamsTous);
   assert.strictEqual(rj.streamsAccueil.pro, 'Caps', 'un pro du poste du joueur (Mid) en petit format');
-  assert.ok(/\+4 pros en live/.test(rj.streamsAccueil.plus), rj.streamsAccueil.plus);
+  assert.deepStrictEqual(rj.streamsAccueil.autres, ['Busio', 'Send0o', 'BrokenBlade'], 'les autres pros en live dessous');
+  assert.ok(rj.streamsAccueil.top3, 'top 3 monté à côté des stats');
+  assert.deepStrictEqual(rj.streamsAccueil.rangee, ['dash-mu', 'st-card', 'dash-seance'], 'le stream à la place du top 3');
   assert.ok(rj.streamsAccueil.hauteur <= 820, 'l\'accueil tient toujours sur un écran : ' + rj.streamsAccueil.hauteur);
   assert.strictEqual(rj.streamsPage.onglet.replace(/\s*\d+$/, ''), 'Mid');
   assert.strictEqual(rj.streamsTous, 5);

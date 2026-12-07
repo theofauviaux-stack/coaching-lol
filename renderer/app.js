@@ -845,7 +845,7 @@ function accueilJoueur() {
     <div class="dash-id">${main ? `<span class="dash-port">${img(main.name, 'dash-face') || '<i class="dash-face"></i>'}</span>` : ''}
       <div><h2 class="dash-champ">${main ? esc(champLabel(main.name)) : 'Tes stats'}</h2>
         <span>${main ? `Ton champion le plus joué · ${main.games} partie${main.games > 1 ? 's' : ''} sur tes ${Math.min(30, gs.length)} dernières · ${Math.round(main.winrate * 100)} % de victoires` : 'Tes parties classées arrivent toutes seules après la synchro.'}</span></div>
-      <span class="spacer"></span>${cur.length ? `<span class="dash-per">${cur.length} dernière${cur.length > 1 ? 's' : ''} partie${cur.length > 1 ? 's' : ''} en ${esc(p.role)}${prev.length >= 5 ? ` · comparé aux ${prev.length} d'avant` : ''}</span>` : ''}${streamPip(p.role)}</div>
+      <span class="spacer"></span>${cur.length ? `<span class="dash-per">${cur.length} dernière${cur.length > 1 ? 's' : ''} partie${cur.length > 1 ? 's' : ''} en ${esc(p.role)}${prev.length >= 5 ? ` · comparé aux ${prev.length} d'avant` : ''}</span>` : ''}</div>
     <div class="dash-stats">${kpis.map(k => dashStat(k, cur, prev)).join('')}</div></section>`;
 
   const topCard = `<section class="dash-card dash-top"><h3>Top 3 en ${esc(p.role)}</h3>
@@ -887,7 +887,7 @@ function accueilJoueur() {
       <span class="spacer"></span>
       ${todo.length ? `<button class="dash-todo" data-action="open-session" data-id="${todo[0].id}">${icon('edit', 15)} ${todo.length} fiche${todo.length > 1 ? 's' : ''} de séance à remplir</button>` : ''}</header>
     <div class="dash-grid">
-      <div class="dash-main">${hero}<div class="dash-row">${dashMatchups(p, main)}${topCard}${seance}</div></div>
+      <div class="dash-main"><div class="dash-up">${hero}${topCard}</div><div class="dash-row">${dashMatchups(p, main)}${streamsCard(p.role)}${seance}</div></div>
       <aside class="dash-side">${rankCard}${games}${lireCard}</aside>
     </div></div>`;
 }
@@ -2849,16 +2849,19 @@ function streamTile(x, big) {
     <span class="st-meta"><span class="st-team" style="--c:${teamColor(x.team)}">${esc((x.team || '?').slice(0, 4))}</span>
       <span class="st-txt"><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ` · <b class="st-lg">${esc(x.league)}</b>` : ''} · twitch.tv/${esc(x.login)}</span></span></span></button>`;
 }
-// accueil du joueur (1.6.68) : un stream en petit format dans la bannière (un pro de son poste d'abord), sans
-// agrandir la page ; « +N en live » ouvre la page des streams
-function streamPip(role) {
-  const live = STREAMS().live || [];
-  if (!live.length) return '';
+// accueil du joueur (1.6.68) : carte « Pros en live » à la place du top 3 (monté à côté des stats) : un stream en petit
+// format (un pro de son poste d'abord), les autres en dessous ; « Tous les streams » ouvre la page
+function streamsCard(role) {
+  const S = STREAMS(), live = S.live || [];
   const x = live.find(y => y.role === role) || live[0];
-  return `<div class="st-pipbox"><button class="st-pip" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
-      <img src="${twPreview(x.login, 320, 180)}" alt=""><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 20)}</span>
-      <span class="st-pipmeta"><span class="st-team" style="--c:${teamColor(x.team)}">${esc((x.team || '?').slice(0, 4))}</span><span><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ' · ' + esc(x.league) : ''}</span></span></span></button>
-    <button class="st-more" data-action="go" data-page="streams">${icon('video', 13)} ${live.length > 1 ? `+${live.length - 1} pro${live.length > 2 ? 's' : ''} en live` : 'Pros en live'}</button></div>`;
+  const others = x ? live.filter(y => y !== x).sort((a, b) => (b.role === role) - (a.role === role)).slice(0, 3) : [];
+  return `<section class="dash-card st-card"><div class="st-h"><h3>${icon('video', 16)} Pros en live</h3><span class="spacer"></span>${live.length ? `<span class="st-count"><span class="pulse"></span>${live.length}</span>` : ''}</div>
+    ${x ? `<button class="st-pip" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
+        <img src="${twPreview(x.login, 440, 248)}" alt=""><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 22)}</span>
+        <span class="st-pipmeta"><span class="st-team" style="--c:${teamColor(x.team)}">${esc((x.team || '?').slice(0, 4))}</span><span><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ' · ' + esc(x.league) : ''}</span></span></span></button>
+      ${others.length ? `<div class="st-others">${others.map(y => `<button class="st-o" data-action="open-stream" data-v="${esc(y.login)}" data-tip="${esc('Ouvrir le stream de ' + y.id + ' sur Twitch')}"><i class="st-dot"></i><b>${esc(y.id)}</b><span>${esc(y.role)}</span></button>`).join('')}</div>` : ''}`
+      : `<div class="dash-none">${S.n ? `Aucun pro des ligues majeures en live sur Twitch pour le moment (${S.n} chaînes suivies).` : 'Chargement des streams des pros…'}</div>`}
+    <button class="dash-link" data-action="go" data-page="streams">Tous les streams ${icon('arrow', 14)}</button></section>`;
 }
 // sur l'accueil du coach : les pros en live, 4 au plus
 function streamsStrip(role) {

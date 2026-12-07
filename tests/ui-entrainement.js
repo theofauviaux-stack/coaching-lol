@@ -137,11 +137,11 @@ module.exports = async function ({ app, win, fs, path }) {
       await shot('e0-selection-attente');
       // pros en live (1.6.68) : sur l'accueil (poste du joueur d'abord) et sur leur page
       await js(`state.page = 'accueil'; render(); 0`);
-      await until(`!!document.querySelector('#page .st-pip')`, 10000);
-      out.streamsAccueil = await js(`({ pro: document.querySelector('#page .st-pip .st-pipmeta b').textContent, plus: document.querySelector('#page .st-more').textContent.replace(/\\s+/g, ' ').trim(), hauteur: document.querySelector('#page .dash').getBoundingClientRect().height })`);
+      await until(`!!document.querySelector('#page .st-card .st-pip')`, 10000);
+      out.streamsAccueil = await js(`({ pro: document.querySelector('#page .st-card .st-pipmeta b').textContent, autres: [...document.querySelectorAll('#page .st-card .st-o b')].map(b => b.textContent), top3: !!document.querySelector('#page .dash-up .dash-top'), rangee: [...document.querySelectorAll('#page .dash-row > section')].map(x => x.className.split(' ')[1]), hauteur: document.querySelector('#page .dash').getBoundingClientRect().height })`);
       await wait(2500);
       await shot('e0-streams-accueil');
-      await click('#page .st-more');
+      await click('#page .st-card [data-action="go"][data-page="streams"]');
       await until(`state.page === 'streams' && document.querySelectorAll('#page .st-grid .st-tile').length > 0`, 5000);
       out.streamsPage = await js(`({ onglet: (document.querySelector('#page .am-roles button.on') || {}).textContent, tuiles: [...document.querySelectorAll('#page .st-grid .st-txt b:first-child')].map(b => b.textContent) })`);
       await click('#page .am-roles [data-v="Tous"]');
