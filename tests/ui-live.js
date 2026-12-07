@@ -10,7 +10,8 @@ module.exports = async function ({ app, win, fs, path }) {
   const riot = p => new Promise((resolve, reject) => require('http').get(process.env.COACHING_LOL_RIOT + p, r => { r.resume(); r.on('end', resolve); }).on('error', reject));
   const toastText = async () => { await until(`!document.querySelector('#toast').classList.contains('hidden')`, 15000); return js(`document.querySelector('#toast').textContent.trim()`); };
   const hideToast = () => js(`document.querySelector('#toast').classList.add('hidden'); 0`);
-  const out = {};
+  const out = { console: [] };
+  win.webContents.on('console-message', (e, level, msg, line) => { if (level >= 2 || /error/i.test(String(msg))) out.console.push(String(msg).slice(0, 400) + ' @' + line); });
   try {
     win.setSize(1440, 900);
     await wait(1200);
@@ -32,9 +33,11 @@ module.exports = async function ({ app, win, fs, path }) {
       titre: c.querySelector('.lv-title').textContent.replace(/\\s+/g, ' ').trim(),
       lignes: c.querySelectorAll('.lv-row').length, nous: c.querySelectorAll('.lv-row.me').length,
       bans: c.querySelectorAll('.lv-ban').length, chrono: c.querySelector('.lv-clock').textContent.trim(),
-      postes: [...c.querySelectorAll('.lv-pos')].map(x => x.textContent.trim()),
-      allies: [...c.querySelectorAll('.lv-face .lv-row:not(.mirror) .lv-cname')].map(x => x.childNodes[0].textContent.trim()),
-      adversaires: [...c.querySelectorAll('.lv-face .lv-row.mirror .lv-cname')].map(x => x.childNodes[0].textContent.trim()),
+      postes: [...c.querySelectorAll('.lvc-blue .lv-pos')].map(x => x.textContent.trim()),
+      postesEnFace: [...c.querySelectorAll('.lvc-red .lv-pos')].map(x => x.textContent.trim()),
+      allies: [...c.querySelectorAll('.lvc-blue .lv-row .lv-cname')].map(x => x.textContent.trim()),
+      adversaires: [...c.querySelectorAll('.lvc-red .lv-row.mirror .lv-cname')].map(x => x.textContent.trim()),
+      fonds: c.querySelectorAll('.lvc-card img.lvc-img').length, infos: c.querySelectorAll('.lvc-card .lvc-info .lvc-rank').length,
       texte: c.textContent.replace(/\\s+/g, ' ').trim() }))`);
     await shot('l2-en-direct');
     await js(`document.querySelectorAll('.lv-card')[1].scrollIntoView({ block: 'start' }); 0`);
@@ -78,8 +81,13 @@ module.exports = async function ({ app, win, fs, path }) {
     const avant = await js(`JSON.parse(JSON.stringify(state.data))`);
     const apres = JSON.parse(JSON.stringify(avant));
     apres.players[0].riotId = 'Renommé Pendant#SYNC';
-    win.webContents.send('data:changed', apres);
-    await wait(600);
+    // l'app peut recevoir ses propres données au même moment : jusqu'à 3 essais
+    for (let i = 0; i < 3; i++) {
+      win.webContents.send('data:changed', apres);
+      const t0 = Date.now();
+      while (Date.now() - t0 < 1500 && !(await js(`document.querySelector('#page').textContent.includes('Renommé Pendant')`))) await wait(100);
+      if (await js(`document.querySelector('#page').textContent.includes('Renommé Pendant')`)) break;
+    }
     out.stable = await js(`({ wrap: document.querySelector('#page .wrap') === __n.wrap, img: !__n.img || document.querySelector('#page img') === __n.img || document.contains(__n.img),
       logo: document.querySelector('#sidebar .brand-logo') === __n.logo, nav: document.querySelector('#sidebar .nav.active') === __n.nav,
       lignes: !!__n.row && document.contains(__n.row),

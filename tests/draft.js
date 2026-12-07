@@ -86,4 +86,8 @@ assert.ok(a.wr > a.base);
 // tier
 assert.strictEqual(Draft.tier({ g: 1000, wr: 53, pr: 10 }), 'S+');
 assert.strictEqual(Draft.tier({ g: 1000, wr: 47, pr: 2 }), 'D');
+// résumé sans victoires par champion (avant 1.6.65) : winrate inconnu, pas de tier
+const old = Draft.model({ matchups: { roles: { MIDDLE: { games: 100, champs: { Ahri: 120 }, pairs: {} } } } });
+assert.strictEqual(Draft.stat(old, 'Ahri', 'M').wr, null);
+assert.strictEqual(Draft.tier(Draft.stat(old, 'Ahri', 'M')), '');
 console.log('✅ Sélection des champions (client, postes estimés, score Draft Lab) : tests OK');

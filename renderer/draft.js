@@ -28,10 +28,11 @@
     for (const L of LANES) {
       const o = (lanes[L] = {});
       const r = R[ROLE_KEY[L]];
-      if (r && r.champs) for (const [c, g] of Object.entries(r.champs)) o[c] = [(r.wins || {})[c] || 0, g];
+      // résumés d'avant la 1.6.65 : pas de victoires par champion (winrate inconnu, seulement la part de jeu)
+      if (r && r.champs) for (const [c, g] of Object.entries(r.champs)) o[c] = r.wins ? [r.wins[c] || 0, g] : [g / 2, g, 1];
       if (L === 'A' && mu.pairs) for (const [k, [w, g]] of Object.entries(mu.pairs)) { const [a, b] = k.split('|'); put(o, a, w, g); put(o, b, g - w, g); }
       // builds : tous les champions du poste (même ceux sans duel compté, ex. un mage au bot)
-      for (const [c, x] of Object.entries(B[ROLE_KEY[L]] || {})) if (!o[c] || o[c][1] < x.g) o[c] = [x.w, x.g];
+      for (const [c, x] of Object.entries(B[ROLE_KEY[L]] || {})) if (!o[c] || o[c][2] || o[c][1] < x.g) o[c] = [x.w, x.g];
       tot[L] = Object.values(o).reduce((a, t) => a + t[1], 0) / 2;
     }
     const champs = s.champs || {};
@@ -45,12 +46,12 @@
   function stat(m, id, L) {
     const t = m.lanes[L] && m.lanes[L][id];
     if (!t || !t[1]) return null;
-    return { g: t[1], w: t[0], wr: (100 * t[0]) / t[1], pr: m.tot[L] ? (100 * t[1]) / m.tot[L] : 0 };
+    return { g: t[1], w: t[0], wr: t[2] ? null : (100 * t[0]) / t[1], pr: m.tot[L] ? (100 * t[1]) / m.tot[L] : 0 };
   }
   // winrate lissé pour le score (comme Draft Lab : ±4 points au plus autour de 50 %)
   function scoreWr(m, id, L) {
     const t = m.lanes[L] && m.lanes[L][id];
-    if (!t || t[1] < 30) return null;
+    if (!t || t[1] < 30 || t[2]) return null;
     return 50 + clamp(-4, 4, ((t[0] + 100) / (t[1] + 200)) * 100 - 50);
   }
   // face-à-face de a contre b au même poste (duels comptés) : { wr, n, edge }
@@ -234,7 +235,7 @@
 
   // tier d'un champion à son poste (winrate et part de jeu en Diamant+)
   function tier(st) {
-    if (!st || st.g < 60) return '';
+    if (!st || st.g < 60 || st.wr === null) return '';
     const v = st.wr - 50 + Math.min(1.5, Math.log10(1 + st.pr) * 0.8);
     return v >= 2.5 ? 'S+' : v >= 1.5 ? 'S' : v >= 0.6 ? 'A' : v >= -0.4 ? 'B' : v >= -1.4 ? 'C' : 'D';
   }

@@ -163,6 +163,7 @@ function startRiot() {
   const r = JSON.parse(fs.readFileSync(path.join(DIR, 'resultat.json'), 'utf8'));
   assert.ok(!r.exception, r.exception);
   assert.strictEqual(r.parties, 2, 'deux parties classées : l\'ARAM de Questinou est ignorée');
+  if (r.console && r.console.length) console.log('Console :', JSON.stringify(r.console));
   assert.deepStrictEqual(r.stable, { wrap: true, img: true, logo: true, nav: true, lignes: true, nom: true }, 'mise à jour sans recréer la page : ' + JSON.stringify(r.stable));
   assert.deepStrictEqual(r.stableRetour, { wrap: true, nom: true });
   assert.deepStrictEqual(r.pastilles.sort(), ['HaveHope#305', 'UCE KasKet#BOMBA', 'UCE Kioga#EUWWW'], 'pastille « En partie » sur l\'accueil');
@@ -179,6 +180,9 @@ function startRiot() {
   assert.ok(/^1[45]:\d\d$/.test(r.cartes[0].chrono), 'chrono de la partie : ' + r.cartes[0].chrono);
   // face à face, poste par poste (l'API les donne dans le désordre)
   assert.deepStrictEqual(r.cartes[0].postes, ['Top', 'Jungle', 'Mid', 'ADC', 'Support']);
+  assert.deepStrictEqual(r.cartes[0].postesEnFace, ['Top', 'Jungle', 'Mid', 'ADC', 'Support']);
+  assert.strictEqual(r.cartes[0].fonds, 10, 'chaque champion en fond de sa carte (1.6.67)');
+  assert.strictEqual(r.cartes[0].infos, 10, 'les infos par-dessus');
   assert.deepStrictEqual(r.cartes[0].allies, ['Darius', 'Lee Sin', 'Ahri', 'Jinx', 'Thresh']);
   assert.deepStrictEqual(r.cartes[0].adversaires, ['Garen', "Kha'Zix", 'LeBlanc', 'Caitlyn', 'Blitzcrank']);
   assert.ok(/Postes devinés/.test(r.cartes[0].texte));
@@ -192,7 +196,7 @@ function startRiot() {
   assert.deepStrictEqual(r.smurfsEnregistres, [{ riotId: 'Quest Smurf#EUW', puuid: 'S-QUEST' }]);
   assert.strictEqual(r.partiesAvecSmurf, 3);
   assert.ok(/UCE Questinou sur son smurf Quest Smurf/.test(r.carteSmurf.titre), r.carteSmurf.titre);
-  assert.ok(/smurf de UCE Questinou/.test(r.carteSmurf.texte));
+  assert.ok(/[Ss]murf de UCE Questinou/.test(r.carteSmurf.texte));
   assert.ok(/Smurfs : Quest Smurf#EUW/.test(r.ficheJoueur), r.ficheJoueur);
   assert.ok(/Emplacement de League of Legends/.test(r.reglage) && /League of Legends trouvé/.test(r.reglage) && !/Regarder/.test(r.reglage), r.reglage);
   // fin de partie, nouvelle partie, plus rien

@@ -109,16 +109,14 @@ module.exports = async function ({ app, win, fs, path }) {
           { m: 'KR_1', at: Date.now() - 5 * 3600e3, ro: 'BOTTOM', c: 'Kaisa', w: 1, k: 9, d: 2, a: 7, cs: 287, dur: 31, vs: 'Ezreal', it: [3124, 3115, 3006, 3091, 3153, 3302], sp: [4, 7], pg, s0: [1055, 2003], o: [3124, 3006, 3115, 3091, 3153], sk: 'QEW', r: 'kr', rid: 'HLE Gumayusi#KL1', who: 'Gumayusi', team: 'HLE', pro: 1 },
           { m: 'KR_2', at: Date.now() - 30 * 3600e3, ro: 'BOTTOM', c: 'Kaisa', w: 0, k: 4, d: 5, a: 6, cs: 240, dur: 28, vs: 'Varus', it: [3031, 3006, 3036, 3072], sp: [4, 7], pg: Object.assign({}, pg, { k: 8021 }), s0: [1055, 2003], o: [3031, 3006, 3036, 3072], sk: 'QWE', r: 'kr', rid: 'Peyz#KR1', who: 'Peyz', team: 'GEN', pro: 1 }] } };
         D().champSelect.items = [3124, 3006, 1055]; state.draftPro = null; state.draftStyle = null; render(); return 0; })()`;
-      await js(prosTest);
-      await until(`document.querySelectorAll('#page .sel-pro').length === 2`, 5000);
-      out.partieAvant = await js(`({ style: (document.querySelector('#page .sel-style.on .sel-stxt b') || {}).textContent, mesObjets: document.querySelectorAll('#page .sel-me .sel-item').length, cercles: document.querySelectorAll('#page .sel-builds .sel-item.has').length })`);
-      await click('#page .sel-pro');
-      out.partie = await js(`({ page: state.page, ingame: !!document.querySelector('#page .sel-page.ingame'), me: (document.querySelector('#page .sel-me .sel-metxt > b') || {}).textContent, vs: (document.querySelector('#page .sel-me .sel-vs') || {}).textContent, picks: document.querySelectorAll('#page .sel-pk').length, pros: [...document.querySelectorAll('#page .sel-pro .sel-ptxt b')].map(b => b.textContent), ordre: [...document.querySelectorAll('#page .sel-br h3')].map(h => h.textContent), keys: [...document.querySelectorAll('#page .sel-keys kbd')].map(k => k.textContent).join(''), runes: document.querySelectorAll('#page .sel-rune.on').length, live: (document.querySelector('#page .sel-head .live-chip') || {}).textContent, fond: !!document.querySelector('#page .sel-bg img') })`);
+      // injection et mesure dans le même script : l'app peut recharger ses données à tout moment (synchro)
+      const withPros = (pick, measure) => prosTest.replace('render(); return 0; })()', `${pick} render(); return ${measure}; })()`);
+      out.partieAvant = await js(withPros('', `({ pros: document.querySelectorAll('#page .sel-pro').length, style: (document.querySelector('#page .sel-style.on .sel-stxt b') || {}).textContent, mesObjets: document.querySelectorAll('#page .sel-me .sel-item').length, cercles: document.querySelectorAll('#page .sel-builds .sel-item.has').length })`));
+      out.partie = await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, `({ page: state.page, ingame: !!document.querySelector('#page .sel-page.ingame'), me: (document.querySelector('#page .sel-me .sel-metxt > b') || {}).textContent, vs: (document.querySelector('#page .sel-me .sel-vs') || {}).textContent, picks: document.querySelectorAll('#page .sel-pk').length, pros: [...document.querySelectorAll('#page .sel-pro .sel-ptxt b')].map(b => b.textContent), proOn: document.querySelectorAll('#page .sel-pro.on').length, ordre: [...document.querySelectorAll('#page .sel-br h3')].map(h => h.textContent), keys: [...document.querySelectorAll('#page .sel-keys kbd')].map(k => k.textContent).join(''), runes: document.querySelectorAll('#page .sel-rune.on').length, live: (document.querySelector('#page .sel-head .live-chip') || {}).textContent, fond: !!document.querySelector('#page .sel-bg img') })`));
       await wait(2500); // images
-      await js(prosTest); await click('#page .sel-pro'); // données de test : remises (la synchro les remplace)
-      await wait(600);
+      await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, '0')); // données de test : remises (la synchro les remplace)
       await shot('e0-partie');
-      await js(prosTest); await click('#page .sel-pro');
+      await js(withPros(`state.draftPro = 'KR_1|HLE Gumayusi#KL1';`, '0'));
       await js(`document.querySelector('#page').scrollTop = 100000; 0`);
       await wait(600);
       await shot('e0-partie-builds');
@@ -131,7 +129,12 @@ module.exports = async function ({ app, win, fs, path }) {
       out.skinsServeur = await js(`JSON.parse(JSON.stringify(player().courses.skins))`);
       await lol('/__repos');
       await until(`!D().champSelect.cs`, 10000);
-      out.draftFin = await js(`({ page: state.page, vide: (document.querySelector('#page .sel-empty b') || {}).textContent })`);
+      out.draftFin = await js(`({ page: state.page, vide: (document.querySelector('#page .selw-status') || {}).textContent })`);
+      // hors partie (1.6.67) : présentation de l'accueil, builds du champion choisi
+      out.attente = await js(withPros(`state.draftSel = 'Kaisa';`, `({ champ: (document.querySelector('#page .selw-hero .dash-champ') || {}).textContent, tuiles: [...document.querySelectorAll('#page .selw-stat')].map(x => x.innerText.replace(/\\s+/g, ' ')), pool: document.querySelectorAll('#page .selw-pool .selw-row').length, etapes: document.querySelectorAll('#page .selw-step').length, pros: document.querySelectorAll('#page .sel-pro').length, styles: document.querySelectorAll('#page .sel-style').length })`));
+      await wait(2000);
+      await js(withPros(`state.draftSel = 'Kaisa';`, '0'));
+      await shot('e0-selection-attente');
       await js(`state.page = 'accueil'; render(); 0`);
       await js(`(() => { const p = player(); p.role = 'ADC'; const t = Date.now(); for (let i = 0; i < 6; i++) D().games.push({ id: 'lire-' + i, matchId: i === 0 ? 'EUW1_7654321' : 'EUW1_765400' + i, playerId: p.id, role: 'ADC', champion: i < 4 ? 'Kaisa' : 'Jinx', opponent: 'Draven', kills: 5 + i, deaths: 3, assists: 7, teamKills: 25, cs: 200, duration: 30, gold: 11000, damage: 20000, vision: 20, win: i % 2 === 0, lpDelta: i % 2 === 0 ? 29 : -31, date: t - i * 36e5, test: 'lire' }); render(); return 0; })()`);
       await wait(1500);

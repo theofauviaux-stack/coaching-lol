@@ -273,6 +273,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(/Partie en cours/.test(rj.partie.live), rj.partie.live);
   assert.ok(/53,0/.test(rj.partie.vs), 'face-à-face contre Miss Fortune : ' + rj.partie.vs);
   assert.deepStrictEqual(rj.partie.pros, ['Gumayusi', 'Peyz']);
+  assert.strictEqual(rj.partie.proOn, 1, 'partie de Gumayusi choisie');
   assert.ok(rj.partie.ordre.includes('Ordre des objets') && rj.partie.ordre.includes('Départ') && rj.partie.ordre.includes('Ordre des compétences'), rj.partie.ordre.join(', '));
   assert.strictEqual(rj.partie.keys, 'QEW');
   assert.strictEqual(rj.partie.runes, 6);
@@ -282,6 +283,14 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(rj.partieAvant.cercles >= 2, 'mes objets cerclés dans le build');
   assert.strictEqual(rj.draftFin.page, 'draft');
   assert.ok(/Partie en cours|Client ouvert/.test(rj.draftFin.vide), 'fin de la sélection : ' + rj.draftFin.vide);
+  console.log('Hors partie :', JSON.stringify(rj.attente));
+  assert.strictEqual(rj.attente.champ, "Kai'Sa");
+  assert.strictEqual(rj.attente.tuiles.length, 4);
+  assert.ok(/53|51|5\d,\d/.test(rj.attente.tuiles[1]) || /Victoires/.test(rj.attente.tuiles[1]), rj.attente.tuiles.join(' | '));
+  assert.ok(/Builds des pros 2/.test(rj.attente.tuiles[3]), rj.attente.tuiles[3]);
+  assert.strictEqual(rj.attente.etapes, 3);
+  assert.strictEqual(rj.attente.pros, 2);
+  assert.strictEqual(rj.attente.styles, 2, 'builds du champion choisi sous la bannière');
   assert.strictEqual(rj.lire.mid, false);
   assert.strictEqual(rj.lire.adc.champ, "Kai'Sa");
   assert.strictEqual(rj.lire.adc.fond, 'Kaisa_1.jpg');
