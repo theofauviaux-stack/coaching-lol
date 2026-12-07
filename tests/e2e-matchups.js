@@ -82,6 +82,7 @@ function launch(dataDir, cloudUrl, riotUrl) {
   await launch(path.join(DIR, 'coach'), fake.url, riotUrl);
   srv.close();
   const r = JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-matchups.json'), 'utf8'));
+  { const agg = {}; for (const c of riot.calls) { const k = c.split("/").slice(0, 6).join("/").replace(/EUW1_\d+|p\d+/g, "*"); agg[k] = (agg[k] || 0) + 1; } console.log("Appels Riot :", JSON.stringify(agg)); }
   assert.ok(!r.exception, r.exception);
 
   // appels Riot : listes Diamant+, listes de parties, parties ; avec la clé du coach
@@ -119,6 +120,12 @@ function launch(dataDir, cloudUrl, riotUrl) {
   assert.ok(/(Provisoire|En attente) · \d+ % · [\d  ]+ duels/.test(r.chargeJinx), r.chargeJinx);
 
   assert.ok(r.ficheOuverte && r.chargeJinx2 !== r.chargeJinx, 'la fiche ouverte se met à jour : ' + r.chargeJinx + ' → ' + r.chargeJinx2);
+  // avancement de la collecte (coach, 1.6.66)
+  console.log('Avancement :', JSON.stringify(r.avancement), JSON.stringify((r.avancementBot || []).slice(0, 3)));
+  assert.strictEqual((r.avancement || []).length, 5);
+  assert.ok(/^ADC /.test(r.avancement[3]) && /définitive/.test(r.avancement[3]) && /duels/.test(r.avancement[3]), r.avancement[3]);
+  assert.ok(r.avancement.some(t => /≈ \d|Terminé|Pas de fin/.test(t)), 'fin estimée : ' + r.avancement.join(' | '));
+  assert.ok((r.avancementBot || []).length >= 10 && r.avancementBot.every(t => /\d+ %/.test(t)), 'un ADC par ligne');
   // serveur : les totaux partent aux joueurs avec le reste
   const row = (await fake.db.query(`select settings from meta where id = 1`)).rows[0];
   assert.ok(row && row.settings.matchups && row.settings.matchups.pairs['Caitlyn|Jinx'], 'totaux sur le serveur : ' + JSON.stringify(row && row.settings).slice(0, 300));

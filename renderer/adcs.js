@@ -141,7 +141,60 @@ const AdcMemo = (() => {
     return { pos, ids, pairs: R.pairs || {}, duels: R.games || 0, champs: R.champs || {} };
   }
 
-  const api = { edge, MIN_LIST, GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks };
+  // ---------------------------------------------------------------- avancement de la collecte (1.6.66, coach)
+  // Historique des duels comptés par poste (relevé par l'app du coach à chaque résumé) : [[date ms, { TOP: duels, … }]]
+  const POS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+  function laneTotals(mu) {
+    const o = {};
+    for (const p of POS) o[p] = p === 'BOTTOM' ? (mu && mu.games) || 0 : ((mu && mu.roles && mu.roles[p]) || {}).games || 0;
+    return o;
+  }
+  // ajoute un relevé (au plus un toutes les 20 min, 8 jours gardés)
+  function recordHist(hist, mu, now) {
+    const h = (Array.isArray(hist) ? hist : []).filter(x => Array.isArray(x) && now - x[0] < 8 * 864e5);
+    if (!h.length || now - h[h.length - 1][0] >= 20 * 60e3) h.push([now, laneTotals(mu)]);
+    return h;
+  }
+  // duels gagnés par jour et par poste (net : les parties de plus de 30 jours sortent du total), sur les dernières 24 h
+  // (au moins 1 h de relevés) ; null tant que la mesure manque
+  function laneRate(hist) {
+    const h = Array.isArray(hist) ? hist : [];
+    if (h.length < 2) return null;
+    const last = h[h.length - 1];
+    const first = h.find(x => last[0] - x[0] <= 24 * 3600e3 + 30 * 60e3) || h[0];
+    const span = (last[0] - first[0]) / 864e5;
+    if (span < 1 / 24) return null;
+    const lanes = {};
+    for (const p of POS) lanes[p] = ((last[1][p] || 0) - (first[1][p] || 0)) / span;
+    return { at: last[0], hours: Math.round(span * 24), lanes };
+  }
+  // jours avant qu'une fiche soit définitive (ses FULL matchups les plus joués à MIN_GAMES parties) : chaque matchup
+  // grandit comme le poste (croissance relative perDay / duels) ; 0 si déjà définitive, Infinity si pas de fin à ce rythme
+  function eta(pk, duels, perDay) {
+    if (!pk) return Infinity;
+    if (pk.final) return 0;
+    if (!(perDay > 0) || !(duels > 0) || pk.tops.length < FULL) return Infinity;
+    const r = perDay / duels;
+    let t = 0;
+    for (const g of pk.tops) if (g < MIN_GAMES) t = Math.max(t, g > 0 ? (MIN_GAMES - g) / (g * r) : Infinity);
+    return t;
+  }
+  // avancement d'un poste : ses champions (chargement, définitive, fin estimée) et le total
+  function laneProgress(mu, pos, rate) {
+    const L = lane(mu, pos);
+    const perDay = rate && rate.lanes ? rate.lanes[pos] : null;
+    const rows = L.ids.map(id => { const pk = picks(id, L.pairs, L.ids); return { id, pk, load: !pk ? 0 : pk.final ? 100 : pk.load, final: !!(pk && pk.final), eta: rate ? eta(pk, L.duels, perDay) : null }; });
+    const left = rows.filter(x => !x.final);
+    const finite = left.filter(x => x.eta !== null && isFinite(x.eta));
+    return {
+      pos, duels: L.duels || 0, perDay, rows, total: rows.length, done: rows.length - left.length,
+      load: rows.length ? Math.round(rows.reduce((t, x) => t + x.load, 0) / rows.length) : 0,
+      eta: !rate || !rows.length ? null : !left.length ? 0 : finite.length ? Math.max(...finite.map(x => x.eta)) : Infinity,
+      unknown: rate ? left.length - finite.length : 0
+    };
+  }
+
+  const api = { edge, MIN_LIST, GOOD_ABOVE, BAD_BELOW, LIST, EXTRA, ROLES, posOf, lane, CHAMP_MIN, CHAMP_SHARE, extras, MIN_GAMES, PROV_MIN, FULL, byId, key, pairKey, pct, picks, POS, laneTotals, recordHist, laneRate, eta, laneProgress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   return api;
 })();

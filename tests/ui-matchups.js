@@ -57,6 +57,17 @@ module.exports = async function ({ app, win, fs, path }) {
     out.ficheOuverte = await js(`!$('#modal').classList.contains('hidden')`);
     await shot('m2-fiche');
     await js(`document.querySelector('[data-action="close-modal"]').click(); 0`);
+    // avancement de la collecte (coach, 1.6.66) : chaque poste et sa fin estimée (relevés de 12 h simulés)
+    await js(`(() => { const s = state.data.settings, t = AdcMemo.laneTotals(s.matchups), now = Date.now(); s.muHist = [[now - 12 * 3600e3, Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 0.6)]))], [now, t]]; render(); return 0; })()`);
+    await until(`document.querySelectorAll('#page .mp-lane').length === 5`);
+    out.avancement = await js(`[...document.querySelectorAll('#page .mp-lane')].map(x => x.innerText.replace(/\\s+/g, ' '))`);
+    await js(`document.querySelector('#page .mp-grid').scrollIntoView(); 0`);
+    await shot('m3-avancement');
+    await js(`document.querySelector('#page .mp-lane[data-v="BOTTOM"]').click(); 0`);
+    await until(`document.querySelectorAll('#modal-box .mp-row').length > 0`);
+    out.avancementBot = await js(`[...document.querySelectorAll('#modal-box .mp-row')].map(x => x.innerText.replace(/\\s+/g, ' '))`);
+    await shot('m4-avancement-bot');
+    await js(`document.querySelector('[data-action="close-modal"]').click(); 0`);
     await wait(2500); // le temps d'un envoi au serveur
   } catch (e) {
     out.exception = e.stack || String(e);

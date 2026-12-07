@@ -180,9 +180,13 @@
     const guess = assignLanes(m, allyRaw.filter(x => !x.lane || x.lane === myLane).map(x => x.champ || x.hover), freeLanes);
     let gi = 0;
     const allies = allyRaw.map((x, i) => profile(m, allyIds[i], x.lane && x.lane !== myLane ? x.lane : guess[gi++], { locked: !!x.champ }));
-    const enemyIds = (cs.theirs || []).map(x => x.champ).filter(Boolean);
-    const elanes = assignLanes(m, enemyIds);
-    const enemies = enemyIds.map((id, i) => profile(m, id, elanes[i]));
+    // équipe d'en face : postes connus pendant la partie (API de la partie), sinon estimés
+    const enemyRaw = (cs.theirs || []).filter(x => x.champ);
+    const enemyIds = enemyRaw.map(x => x.champ);
+    const knownE = enemyRaw.filter(x => x.lane).map(x => x.lane);
+    const guessE = assignLanes(m, enemyRaw.filter(x => !x.lane).map(x => x.champ), LANES.filter(L => !knownE.includes(L)));
+    let ge = 0;
+    const enemies = enemyRaw.map(x => profile(m, x.champ, x.lane || guessE[ge++]));
     const pool = opts.pool || {};
     const taken = new Set([...allyIds, ...enemyIds, ...(cs.bans || [])]);
     const base = evaluate(m, allies, enemies);

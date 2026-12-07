@@ -110,6 +110,7 @@ class Collector {
     this.adcOf = opts.adcOf;
     this.champOf = opts.champOf || null; // sans lui, seulement le bot (anciens tests)
     this.builds = opts.builds || null; // builds et runes par champion et poste (1.6.65, src/builds.js)
+    this.pros = opts.pros || null; // parties des pros et des meilleurs Challenger (1.6.66, src/pros.js)
     // Ciblage des ADC rares (fin de chargement) : les joueurs vus sur un ADC ciblé passent en priorité,
     // pour TARGET_SHARE des joueurs lus ; le reste reste au hasard parmi les Diamant+.
     this.targets = new Set();
@@ -260,6 +261,7 @@ class Collector {
     const full = this.countToday() >= this.quota ? this.data.today.day : '';
     const out = { v: 1, at: this.data.lastAt || now, from: days[0], to: days[days.length - 1], matches, games, regions: this.regions.map(r => REGION_LABEL[r] || r), quota: this.quota, full, pairs, roles };
     if (withBuilds && this.builds) out.builds = this.builds.summary();
+    if (withBuilds && this.pros) out.pros = this.pros.summary();
     return out;
   }
 
@@ -282,10 +284,15 @@ class Collector {
   async refill(region, c) {
     const { platform } = c.routes(region);
     const entries = [];
+    const apex = []; // Challenger et Grandmaster : comptes des pros (1.6.66)
     for (const t of ['challengerleagues', 'grandmasterleagues', 'masterleagues']) {
       const r = await c.get(c.url(platform, `/lol/league/v4/${t}/by-queue/RANKED_SOLO_5x5`));
-      if (r && Array.isArray(r.entries)) entries.push(...r.entries);
+      if (r && Array.isArray(r.entries)) {
+        entries.push(...r.entries);
+        if (t !== 'masterleagues') for (const e of r.entries) if (e.puuid) apex.push([e.puuid, t[0].toUpperCase(), e.leaguePoints || 0]);
+      }
     }
+    if (this.pros && apex.length) this.pros.setApex(region, apex);
     for (const div of ['I', 'II', 'III', 'IV']) {
       for (let i = 0; i < this.diamondPages; i++) {
         const page = 1 + Math.floor(this.rnd() * 20);
@@ -327,6 +334,12 @@ class Collector {
   async step(region, c) {
     this.state[region] = this.state[region] || {};
     if (this.countToday() >= this.quota) return 'quota';
+    if (this.pros && this.now() - (this.state[region].proAt || 0) >= this.pros.every) {
+      this.state[region].proAt = this.now();
+      if (!(this.queues[region] || []).length && !this.state[region].refilled) await this.refill(region, c); // comptes Challenger d'abord
+      const n = await this.pros.step(region, c, this);
+      if (n) { this.state[region].error = ''; this.tick(); return n; }
+    }
     const puuid = await this.nextPlayer(region, c);
     if (!puuid) return 'vide';
     const ids = shuffle((await c.matchIds(puuid, region, { queue: 420, count: 100, startTime: this.now() - WINDOW_DAYS * DAY_MS })) || [], this.rnd).slice(0, this.perPlayer);
@@ -369,7 +382,7 @@ class Collector {
   // sauvegarde régulière et résumé envoyé à l'app (toutes les summaryEvery ms)
   tick(force) {
     const now = this.now();
-    if (force || now - (this.lastSaveAt || 0) > 60e3) { this.save(); this.lastSaveAt = now; if (this.builds) this.builds.save(force); }
+    if (force || now - (this.lastSaveAt || 0) > 60e3) { this.save(); this.lastSaveAt = now; if (this.builds) this.builds.save(force); if (this.pros) this.pros.save(force); }
     if (now - (this.lastProgressAt || 0) > this.progressEvery) { this.lastProgressAt = now; this.onProgress(); }
     if (force || now - (this.lastSummaryAt || 0) > this.summaryEvery) {
       this.prune();
@@ -389,6 +402,7 @@ class Collector {
     this.stopping = true;
     this.save();
     if (this.builds) this.builds.save(true);
+    if (this.pros) this.pros.save(true);
   }
 }
 

@@ -34,4 +34,24 @@ function parse(cs, champOfKey) {
   return { mine, theirs, bans: [...bans], bansMine: [...bansMine], bansTheirs: [...bansTheirs], phase: ph, ranked: mine.some(m => m.lane) };
 }
 
-module.exports = { parse, POS };
+// Partie en cours (1.6.66) : l'API de la partie (https://127.0.0.1:2999/liveclientdata/allgamedata) quand la sélection
+// n'a pas été vue (app ouverte en pleine partie) ; et mes objets du moment, pour les repérer dans les builds.
+const LIVE_POS = { TOP: 'T', JUNGLE: 'J', MIDDLE: 'M', BOTTOM: 'A', UTILITY: 'S' };
+function parseLive(g, idOfName) {
+  const players = (g && Array.isArray(g.allPlayers)) ? g.allPlayers : [];
+  if (!players.length) return null;
+  const ap = g.activePlayer || {};
+  const key = p => p.riotId || p.summonerName || '';
+  const meName = ap.riotId || ap.summonerName || '';
+  const me = players.find(p => key(p) === meName) || null;
+  const team = me ? me.team : 'ORDER';
+  const champ = p => { const raw = String(p.rawChampionName || '').replace(/^game_character_displayname_/, ''); return raw || idOfName(p.championName) || null; };
+  const side = (t, mine) => players.filter(p => (p.team === team) === mine).map((p, i) => ({ cell: i + (mine ? 0 : 5), champ: champ(p), hover: null, lane: LIVE_POS[p.position] || '', me: p === me }));
+  const items = me ? (me.items || []).slice().sort((a, b) => (a.slot || 0) - (b.slot || 0)).map(x => Number(x.itemID)).filter(Boolean) : [];
+  return {
+    cs: { mine: side(team, true), theirs: side(team, false).map(x => ({ cell: x.cell, champ: x.champ, lane: x.lane })), bans: [], bansMine: [], bansTheirs: [], phase: '', ranked: players.some(p => p.position), live: true },
+    items, min: Math.floor(((g.gameData && g.gameData.gameTime) || 0) / 60), mode: String((g.gameData && g.gameData.gameMode) || '')
+  };
+}
+
+module.exports = { parse, parseLive, POS };

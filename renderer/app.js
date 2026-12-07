@@ -624,8 +624,52 @@ function accueilCoach() {
     <div class="sub">${n ? n + ' joueur' + (n > 1 ? 's' : '') + ' suivi' + (n > 1 ? 's' : '') + '. Les parties arrivent automatiquement.' : 'Ajoute ton premier joueur pour commencer.'}</div>
     ${bkNote}<div class="rows">${rows}${add}</div>
     <h2>${icon('book', 18)} Counterpicks</h2>
-    <div class="rows">${memoRow()}</div>`;
+    <div class="rows">${memoRow()}</div>
+    ${memoProgressBlock()}`;
 }
+
+// ======================================================================== AVANCEMENT DES COUNTERPICKS (1.6.66, coach)
+// Chaque poste : fiches définitives, chargement moyen et fin estimée ; un clic ouvre le détail champion par champion.
+// Fin estimée : d'après les duels gagnés par jour sur les dernières 24 h (relevés de l'app du coach, AdcMemo.laneRate).
+const etaTxt = d => d === null || d === undefined ? '—' : d === 0 ? 'Terminé' : !isFinite(d) ? 'Pas de fin à ce rythme' : d < 1 ? '≈ ' + Math.max(1, Math.round(d * 24)) + ' h' : d > 60 ? '> 2 mois' : '≈ ' + String(d < 10 ? Math.round(d * 2) / 2 : Math.round(d)).replace('.', ',') + ' j';
+const etaDate = d => (d && isFinite(d) && d <= 60 ? new Date(Date.now() + d * 864e5).toLocaleDateString('fr-FR', d < 1 ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', day: 'numeric', month: 'short' }) : '');
+const nbK = n => Math.round(n || 0).toLocaleString('fr-FR');
+function memoProgressData() {
+  const s = D().settings || {};
+  const mu = s.matchups && s.matchups.pairs ? s.matchups : null;
+  const rate = AdcMemo.laneRate(s.muHist);
+  return { mu, rate, lanes: mu ? AdcMemo.ROLES.map(([label, pos]) => Object.assign({ label }, AdcMemo.laneProgress(mu, pos, rate))) : [] };
+}
+function memoProgressBlock() {
+  const { mu, rate, lanes } = memoProgressData();
+  if (!mu) return '';
+  const note = rate ? `Fin estimée d’après les duels comptés sur les dernières ${rate.hours} h.` : (D().settings.muHist ? 'Fin estimée : mesure en cours (environ 1 h de collecte).' : 'Fin estimée : calculée sur l’ordinateur du coach, pendant la collecte.');
+  return `<h2>${icon('target', 18)} Avancement des Counterpicks</h2><div class="muted small mp-note">${esc(note)}</div>
+    <div class="mp-grid">${lanes.map(l => {
+      const done = l.total && l.done === l.total;
+      return `<button class="mp-lane${done ? ' done' : ''}" data-action="mp-lane" data-v="${l.pos}" data-tip="${esc('Détail champion par champion' + (l.unknown ? ' · ' + l.unknown + ' champion' + (l.unknown > 1 ? 's' : '') + ' sans fin estimée à ce rythme' : ''))}">
+        <div class="mp-top"><b>${esc(l.label)}</b><span class="mp-eta ${done ? 'ok' : ''}">${done ? 'Terminé' : !l.total ? 'En attente' : etaTxt(l.eta)}</span></div>
+        <div class="mp-bar"><i style="width:${l.load}%"></i></div>
+        <div class="mp-meta"><b>${l.load}&nbsp;%</b><span>${l.total ? l.done + '/' + l.total + ' définitive' + (l.done > 1 ? 's' : '') : 'pas encore de champion'}</span></div>
+        <div class="mp-sub">${nbK(l.duels)} duels${l.perDay ? ' · ' + (l.perDay >= 0 ? '+' : '−') + nbK(Math.abs(l.perDay)) + '/j' : ''}${!done && etaDate(l.eta) ? ' · fin ' + esc(etaDate(l.eta)) : ''}</div></button>`;
+    }).join('')}</div>`;
+}
+function memoProgressModal() {
+  const { lanes, rate } = memoProgressData();
+  const l = lanes.find(x => x.pos === state.mpLane) || lanes[0];
+  if (!l) return '<p class="muted">Matchups pas encore reçus.</p>';
+  const nameOf = id => { const ci = champInfo(id); return ci ? ci[1] : (AdcMemo.byId(id) || { name: id }).name; };
+  const rows = l.rows.slice().sort((a, b) => (a.final - b.final) || ((a.eta === null ? Infinity : a.eta) - (b.eta === null ? Infinity : b.eta)) || b.load - a.load);
+  const slow = x => { const t = x.pk && x.pk.tops ? x.pk.tops : []; if (t.length < AdcMemo.FULL) return `${t.length} adversaire${t.length > 1 ? 's' : ''} sur ${AdcMemo.FULL} pour l’instant`; const m = Math.min(...t); return m >= AdcMemo.MIN_GAMES ? '' : `Matchup le moins avancé : ${nbK(m)} / ${nbK(AdcMemo.MIN_GAMES)} parties`; };
+  return `<div class="mp-head"><h1>Avancement des Counterpicks</h1><button class="icon-btn" data-action="close-modal" aria-label="Fermer">${icon('close', 18)}</button></div>
+    <div class="am-roles mp-tabs" role="tablist">${lanes.map(x => `<button class="${x.pos === l.pos ? 'on' : ''}" data-action="mp-lane" data-v="${x.pos}">${esc(x.label)} <span class="muted">${x.load} %</span></button>`).join('')}</div>
+    <p class="muted small">${l.done}/${l.total} fiches définitives · chargement moyen ${l.load} % · ${nbK(l.duels)} duels${l.perDay ? ' · ' + (l.perDay >= 0 ? '+' : '−') + nbK(Math.abs(l.perDay)) + ' par jour' : ''} · fin du poste : ${l.total && l.done === l.total ? 'terminé' : l.eta === null ? 'pas encore estimée' : !isFinite(l.eta) ? 'pas à ce rythme' : etaTxt(l.eta) + (etaDate(l.eta) ? ' (' + esc(etaDate(l.eta)) + ')' : '')}.
+      Une fiche est définitive quand ses ${AdcMemo.FULL} matchups les plus joués ont chacun ${nbK(AdcMemo.MIN_GAMES)} parties.${rate ? '' : ' Fin estimée : pas encore de mesure.'}</p>
+    <div class="mp-list">${rows.map(x => `<div class="mp-row${x.final ? ' done' : ''}">${img(x.id, 'mp-ico') || '<i class="mp-ico"></i>'}<b>${esc(nameOf(x.id))}</b>
+      <div class="mp-rbar"><i style="width:${x.load}%"></i></div><span class="mp-pct">${x.load} %</span>
+      <span class="mp-reta ${x.final ? 'ok' : ''}" data-tip="${esc(slow(x))}">${x.final ? 'Définitive' : etaTxt(x.eta)}${!x.final && etaDate(x.eta) ? `<small>${esc(etaDate(x.eta))}</small>` : ''}</span></div>`).join('')}</div>`;
+}
+
 
 // ======================================================================== FOND D'AMBIANCE (1.6.59)
 // Au lieu d'un noir uni : le splash du champion, très flouté et assombri, qui dérive lentement.
@@ -2559,44 +2603,90 @@ function draftPool(p, lane) {
   }
   return pool;
 }
-function itemIco(id, cls = 'sel-item') {
+function itemIco(id, cls = 'sel-item', extra = '') {
   const s = D().settings, it = s.items && s.items[id];
-  return s.ddVersion ? `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${s.ddVersion}/img/item/${id}.png" alt="" data-tip="${esc(it ? it[0] : '')}">` : '';
+  return s.ddVersion ? `<img class="${cls}" src="https://ddragon.leagueoflegends.com/cdn/${s.ddVersion}/img/item/${id}.png" alt="" data-tip="${esc((it ? it[0] : '') + extra)}">` : '';
 }
 function spellIco(id) {
   const s = D().settings, sp = s.spellKeys && s.spellKeys[id];
   return sp && s.ddVersion ? `<img class="sel-spell" src="https://ddragon.leagueoflegends.com/cdn/${s.ddVersion}/img/spell/${sp[0]}.png" alt="" data-tip="${esc(sp[1])}">` : '';
 }
-// page de runes : les arbres complets, runes jouées en clair
+// couleurs (1.6.66) : styles de build et arbres de runes
+const STYLE_COLORS = { crit: '#f0a35e', onhit: '#b7a3f0', leta: '#ef6b6b', ap: '#6fb6ff', bruiser: '#e8c15a', ad: '#ff8a5c', tank: '#7fd18b', enchant: '#5fd6c6', autre: '#9aa3ab' };
+const TREE_COLORS = { 8000: '#d8b56a', 8100: '#e0525a', 8200: '#9f9bff', 8300: '#4cc3d4', 8400: '#9fd67f' };
+const TEAM_COLORS = ['#69c3d8', '#c3ec7f', '#f0a35e', '#b7a3f0', '#ef8d91', '#e8c15a', '#5fd6c6'];
+const teamColor = t => TEAM_COLORS[[...String(t || '')].reduce((h, ch) => h + ch.charCodeAt(0), 0) % TEAM_COLORS.length];
+const agoFr = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60e3)); return m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.round(m / 60) + ' h' : m < 2880 ? 'hier' : 'il y a ' + Math.round(m / 1440) + ' j'; };
+const REG_FR = { kr: 'KR', euw: 'EUW', na: 'NA' };
+// page de runes : les arbres complets, runes jouées en clair, aux couleurs de leur arbre
 function runePage(pg) {
-  const T = D().settings.runeTrees || {};
+  const T = D().settings.runeTrees || {}, P = D().settings.perkIcons || {};
   if (!pg || !T[pg.p]) return '';
   const rows = (ids, picked, start) => (ids || []).slice(start).map((r, i) => `<div class="sel-rrow${!start && !i ? ' key' : ''}">${r.map(k => perkImg(k, 'sel-rune' + (picked.includes(k) ? ' on' : ''))).join('')}</div>`).join('');
+  const tree = (id, body, sec) => `<div class="sel-tree${sec ? ' sec' : ''}" style="--c:${TREE_COLORS[id] || '#c3ec7f'}"><div class="sel-tname">${perkImg(id, 'sel-treeico')}<span>${esc((P[id] || [])[1] || '')}</span></div>${body}</div>`;
   return `<div class="sel-runes">
-    <div class="sel-tree"><div class="sel-tname">${perkImg(pg.p, 'sel-treeico')}<span>${esc((D().settings.perkIcons[pg.p] || [])[1] || '')}</span></div>${rows(T[pg.p], [pg.k].concat(pg.pr), 0)}
-      ${pg.kp ? `<div class="faint tiny">Clé de voûte prise dans ${pct1(pg.kp)} des parties de ce build</div>` : ''}</div>
-    <div class="sel-tree sec"><div class="sel-tname">${perkImg(pg.s, 'sel-treeico')}<span>${esc((D().settings.perkIcons[pg.s] || [])[1] || '')}</span></div>${rows(T[pg.s], pg.sr, 1)}
-      <div class="sel-shards">${(pg.sh || []).filter(Boolean).map(id => `<span>${esc(SHARDS[id] || 'Fragment')}</span>`).join('')}</div></div>
+    ${tree(pg.p, rows(T[pg.p], [pg.k].concat(pg.pr || []), 0) + (pg.kp ? `<div class="faint tiny">Clé de voûte prise dans ${pct1(pg.kp)} des parties de ce build</div>` : ''))}
+    ${tree(pg.s, rows(T[pg.s], pg.sr || [], 1) + `<div class="sel-shards">${(pg.sh || []).filter(Boolean).map(id => `<span>${esc(SHARDS[id] || 'Fragment')}</span>`).join('')}</div>`, true)}
   </div>`;
 }
-function buildsPanel(id, lane) {
+// parties des pros (et des meilleurs Challenger) sur ce champion, à ce poste d'abord
+function proGames(id, lane) {
+  const all = ((D().settings.pros || {}).games || {})[id] || [];
+  const here = all.filter(g => !g.ro || g.ro === Draft.ROLE_KEY[lane]);
+  return here.length ? here : all;
+}
+// panneau des builds (présentation de DPM) : à gauche les builds Diamant+ et ceux des pros, au centre les runes,
+// à droite les sorts, les objets (ordre d'achat pour un pro) et les compétences ; mine : mes objets pendant la partie
+function buildsPanel(id, lane, mine) {
   const s = D().settings, b = id && ((s.builds || {})[Draft.ROLE_KEY[lane]] || {})[id];
+  const pros = id ? proGames(id, lane) : [];
+  const own = new Set(mine || []);
   const head = `<div class="sel-bh">${img(id, 'sel-bico')}<div><h2>Builds et runes ${id ? 'de ' + champ(id) : ''}</h2><span class="muted small">${Draft.LANE_FR[lane]} · Diamant+ · 30 derniers jours${b ? ' · ' + nbFr(b.g) + ' parties' : ''}</span></div></div>`;
-  if (!b || !b.st || !b.st.length) {
+  if (!id || ((!b || !b.st || !b.st.length) && !pros.length)) {
     return `<section class="sel-sec sel-builds">${head}<p class="muted">${id ? 'Pas encore assez de parties Diamant+ de ce champion à ce poste : l’app du coach compte les builds au fil des parties lues (il en faut 30).' : 'Choisis un champion pour voir ses builds.'}</p></section>`;
   }
-  const i = Math.min(state.draftStyle || 0, b.st.length - 1), x = b.st[i];
-  const wr = (w, g) => `<b class="${w / g >= 0.5 ? 'ok' : 'red'}">${pct1((100 * w) / g)}</b>`;
-  return `<section class="sel-sec sel-builds">${head}
-    <div class="sel-styles">${b.st.map((y, j) => `<button class="sel-style${j === i ? ' on' : ''}" data-action="draft-style" data-v="${j}"><b>${esc(champLabel(id))} ${esc(BUILD_STYLES[y.k] || y.k)}</b><span>${nbFr(y.g)} parties</span>${wr(y.w, y.g)}</button>`).join('')}</div>
-    <div class="sel-bgrid">
-      <div class="sel-card"><h3>Runes</h3>${runePage(x.pg) || '<p class="muted small">Page de runes indisponible.</p>'}</div>
-      <div class="sel-card"><h3>Sorts d’invocateur</h3><div class="row">${b.su ? b.su[0].map(spellIco).join('') + `<span class="muted small">${pct1(b.su[1])}</span>` : ''}</div>
-        <h3 style="margin-top:16px">Objets</h3>
-        <div class="sel-items">${x.it.map(([it, pc]) => `<div class="sel-it">${itemIco(it)}<span>${Math.round(pc)}&nbsp;%</span></div>`).join('')}</div>
-        ${x.bo ? `<h3 style="margin-top:16px">Bottes</h3><div class="sel-items"><div class="sel-it">${itemIco(x.bo[0])}<span>${Math.round(x.bo[1])}&nbsp;%</span></div></div>` : ''}
-        <p class="faint tiny" style="margin-top:12px">Pourcentage : part des parties de ce build où l’objet est fini à la fin de la partie.</p></div>
-    </div></section>`;
+  const styles = b && b.st ? b.st : [];
+  // style choisi : celui cliqué ; pendant la partie, celui qui ressemble le plus à mes objets
+  let i = Math.min(state.draftStyle || 0, Math.max(0, styles.length - 1));
+  if (state.draftStyle == null && own.size && styles.length) {
+    const sc = styles.map(y => y.it.filter(([it]) => own.has(it)).length);
+    i = sc.indexOf(Math.max(...sc));
+  }
+  const pro = state.draftPro ? pros.find(g => g.m + '|' + g.rid === state.draftPro) : null;
+  const x = pro ? null : styles[i] || null;
+  const wr = (w, g) => `<b class="sel-wr ${w / g >= 0.5 ? 'ok' : 'red'}">${pct1((100 * w) / g)}</b>`;
+  const has = it => (own.has(it) ? ' has' : '');
+  const left = `<div class="sel-bl">
+      ${styles.length ? `<h3>Builds <span class="faint">Diamant+</span></h3>${styles.map((y, j) => `<button class="sel-style${!pro && j === i ? ' on' : ''}" style="--c:${STYLE_COLORS[y.k] || '#9aa3ab'}" data-action="draft-style" data-v="${j}">
+        <span class="sel-stxt"><b>${esc(BUILD_STYLES[y.k] || y.k)}</b><span>${nbFr(y.g)} parties</span></span>
+        <span class="sel-sitems">${y.it.slice(0, 3).map(([it]) => itemIco(it, 'sel-mini')).join('')}</span>${wr(y.w, y.g)}</button>`).join('')}` : ''}
+      <h3>Builds des pros <span class="faint">${(s.pros && s.pros.pros) ? s.pros.pros + ' pros suivis' : 'parties classées'}</span></h3>
+      ${pros.length ? pros.map(g => {
+        const key = g.m + '|' + g.rid, tc = g.pro ? teamColor(g.team) : '#7d8790';
+        return `<button class="sel-pro${state.draftPro === key ? ' on' : ''} ${g.w ? 'win' : 'loss'}" data-action="draft-pro" data-id="${esc(key)}" data-tip="${esc((g.rid || '') + ' · ' + (g.w ? 'victoire' : 'défaite') + ' · ' + g.dur + ' min' + (g.vs ? ' contre ' + champLabel(g.vs) : ''))}">
+          <span class="sel-pav" style="--c:${tc}">${esc(g.pro ? (g.team || '?').slice(0, 4) : 'CH')}</span>
+          <span class="sel-ptxt"><b>${esc(g.who)}</b><span>${agoFr(g.at)} · ${REG_FR[g.r] || ''}${g.pro ? '' : ' · Challenger'}</span></span>
+          <span class="sel-pkda">${g.k}/${g.d}/${g.a}</span>
+          <span class="sel-sitems">${g.pg ? perkImg(g.pg.k, 'sel-mini round') : ''}${(g.o && g.o.length ? g.o : g.it).filter(it => (s.itemCats || {})[it] !== 'boots').slice(0, 3).map(it => itemIco(it, 'sel-mini')).join('')}</span></button>`;
+      }).join('') : `<p class="muted small">Pas encore de partie de pro ou de Challenger sur ${esc(champLabel(id))} : l’app du coach relit leurs parties classées toutes les 3 h.</p>`}
+    </div>`;
+  const pg = pro ? pro.pg : x ? x.pg : null;
+  const center = `<div class="sel-bc"><h3>Runes ${pro ? `<span class="faint">de ${esc(pro.who)}</span>` : ''}</h3>${runePage(pg) || '<p class="muted small">Page de runes indisponible.</p>'}</div>`;
+  const sp = pro ? pro.sp : b && b.su ? b.su[0] : null;
+  const arrow = '<i class="sel-arrow">›</i>';
+  const right = pro ? `<div class="sel-br">
+      <h3>Sorts d’invocateur</h3><div class="sel-row">${(sp || []).map(spellIco).join('')}</div>
+      ${pro.s0 && pro.s0.length ? `<h3>Départ</h3><div class="sel-row">${pro.s0.map(it => itemIco(it, 'sel-item' + has(it))).join('')}</div>` : ''}
+      ${pro.o && pro.o.length ? `<h3>Ordre des objets</h3><div class="sel-row">${pro.o.map(it => itemIco(it, 'sel-item' + has(it))).join(arrow)}</div>` : ''}
+      <h3>Objets en fin de partie</h3><div class="sel-row">${pro.it.map(it => itemIco(it, 'sel-item' + has(it))).join('')}</div>
+      ${pro.sk ? `<h3>Ordre des compétences</h3><div class="sel-row sel-keys">${[...pro.sk].map(k => `<kbd class="k${k}">${k}</kbd>`).join(arrow)}</div>` : ''}
+      <p class="faint tiny">${esc(pro.rid || '')} · ${pro.w ? 'Victoire' : 'Défaite'} en ${pro.dur} min${pro.vs ? ' contre ' + esc(champLabel(pro.vs)) : ''} · ${pro.cs} CS</p></div>`
+    : `<div class="sel-br">
+      <h3>Sorts d’invocateur</h3><div class="sel-row">${(sp || []).map(spellIco).join('')}${b && b.su ? `<span class="muted small">${pct1(b.su[1])}</span>` : ''}</div>
+      ${x ? `<h3>Objets les plus finis</h3><div class="sel-items">${x.it.map(([it, pc]) => `<div class="sel-it">${itemIco(it, 'sel-item' + has(it))}<span>${Math.round(pc)}&nbsp;%</span></div>`).join('')}</div>
+      ${x.bo ? `<h3>Bottes</h3><div class="sel-items"><div class="sel-it">${itemIco(x.bo[0], 'sel-item' + has(x.bo[0]))}<span>${Math.round(x.bo[1])}&nbsp;%</span></div></div>` : ''}
+      <p class="faint tiny">Part des parties de ce build où l’objet est fini à la fin de la partie.${own.size ? ' Objets cerclés : tu les as.' : ''}</p>` : ''}</div>`;
+  return `<section class="sel-sec sel-builds">${head}<div class="sel-bgrid">${left}${center}${right}</div></section>`;
 }
 function pageDraft() {
   const st = D().champSelect || { client: false };
@@ -2663,24 +2753,39 @@ function pageDraft() {
   const enemyLeft = 5 - st.cs.theirs.filter(x => x.champ).length;
   const nPool = Object.keys(pool).length;
   const wr = Math.round(a.wr);
-  return `<div class="sel-page">${head(`${Draft.LANE_FR[lane]}${a.ranked ? ' · poste donné par le client' : ' · poste de ton profil'}${p ? ' · ' + esc(gameName(p)) : ''}`, a.locked ? 'Champion verrouillé' : 'Sélection en cours')}
-    <section class="sel-board">
-      <div class="sel-top">${bans(st.cs.bansMine)}
-        <div class="sel-win" data-tip="Estimation de Draft Lab : pentagone des compos, face-à-face des lanes (Diamant+), synergies, maîtrise de tes champions${enemyLeft ? ' · ' + enemyLeft + ' pick' + (enemyLeft > 1 ? 's' : '') + ' adverse' + (enemyLeft > 1 ? 's' : '') + ' à venir' : ''}">
-          <div class="sel-wnum"><b class="blue">${wr}&nbsp;%</b><span>Probabilité de victoire</span><b class="red">${100 - wr}&nbsp;%</b></div>
-          <div class="sel-wbar"><i style="width:${a.wr}%"></i></div></div>
-        ${bans(st.cs.bansTheirs)}</div>
-      <div class="sel-teams">${team(mineSlots, 1)}<div class="sel-mid" data-tip="Profil des deux compos (pentagone de Draft Lab) : bleu, ton équipe ; rouge, l’équipe d’en face">${penta()}</div>${team(theirSlots, -1)}</div>
-    </section>
-    <section class="sel-picksec">
+  const inGame = !!st.game;
+  const myChamp = a.mine;
+  // fond (1.6.66) : le splash du champion choisi (ou le mien), très flouté, pour colorer la page
+  const bgId = inGame ? myChamp : sel;
+  const bg = bgId ? `<div class="sel-bg" aria-hidden="true"><img src="${splashUrl(bgId, inGame || bgId === myChamp ? favSkin(bgId, p || undefined) : 0)}" data-fb="${splashUrl(bgId, 0)}" alt=""></div>` : '';
+  // pendant la partie : la draft gardée, puis mon champion, ses builds et ceux des pros
+  const opp = a.opp, vs = opp && myChamp ? Draft.laneEdge(m, myChamp, opp.id, lane) : null;
+  const gameSec = !inGame ? '' : `<section class="sel-ingame">
+      <div class="sel-me">${myChamp ? `<img class="sel-meimg" src="${loadingUrl(myChamp, favSkin(myChamp, p || undefined))}" data-fb="${loadingUrl(myChamp, 0)}" alt="">` : ''}
+        <div class="sel-metxt"><span class="sel-kicker">Ton champion</span><b>${myChamp ? esc(champLabel(myChamp)) : '?'}</b><span class="muted">${Draft.LANE_FR[lane]}${opp ? ' · contre ' + esc(champLabel(opp.id)) : ''}</span>
+          ${vs && vs.n >= 20 ? `<span class="sel-vs ${vs.wr >= 50 ? 'up' : 'down'}">${pct1(vs.wr)} <i>de victoires dans ce face-à-face (Diamant+, ${nbFr(vs.n)} parties)</i></span>` : ''}
+          ${(st.items || []).length ? `<span class="sel-kicker">Tes objets</span><div class="sel-row">${st.items.filter(it => (D().settings.itemCats || {})[it] || (D().settings.items || {})[it]).map(it => itemIco(it, 'sel-item has')).join('')}</div>` : ''}</div></div>
+    </section>`;
+  const picksSec = inGame ? '' : `<section class="sel-picksec">
       <div class="sel-bar"><h2>Ton pick <span class="muted small">${Draft.LANE_FR[lane]} · du meilleur au moins bon</span></h2><span class="spacer"></span>
         <button class="sel-switch${state.draftPool ? ' on' : ''}" data-action="draft-pool" data-v="${state.draftPool ? '0' : '1'}" data-tip="Seulement tes champions à ce poste">Mon pool <span class="muted">(${nPool})</span><i></i></button>
         <input id="draft-q" class="sel-q" data-input="draftq" placeholder="Chercher un champion" value="${esc(state.draftQ || '')}"></div>
       ${a.picks.length ? `<div class="sel-cards">${a.picks.map(card).join('')}</div>` : `<p class="muted">${state.draftPool ? 'Aucun champion de ton pool à ce poste (encore disponible).' : 'Aucun champion trouvé.'}</p>`}
       ${selPick && selPick.why.length ? `<div class="sel-why"><b>${esc(selPick.name)}</b>${selPick.why.map(w => `<span class="${w.k}">${esc(w.t)}</span>`).join('')}</div>` : ''}
       ${a.data.games ? '' : '<p class="faint tiny">Winrates Diamant+ pas encore reçus : le score se fonde sur les compos, les synergies et tes parties.</p>'}
+    </section>`;
+  const live = inGame ? 'Partie en cours' + (st.min ? ' · ' + st.min + ' min' : '') : a.locked ? 'Champion verrouillé' : 'Sélection en cours';
+  return `<div class="sel-page${inGame ? ' ingame' : ''}">${bg}${head(`${Draft.LANE_FR[lane]}${a.ranked ? ' · poste donné par le client' : ' · poste de ton profil'}${p ? ' · ' + esc(gameName(p)) : ''}`, live)}
+    <section class="sel-board">
+      <div class="sel-top">${bans(st.cs.bansMine)}
+        <div class="sel-win" data-tip="Estimation de Draft Lab${inGame ? ' faite sur la draft' : ''} : pentagone des compos, face-à-face des lanes (Diamant+), synergies, maîtrise de tes champions${!inGame && enemyLeft ? ' · ' + enemyLeft + ' pick' + (enemyLeft > 1 ? 's' : '') + ' adverse' + (enemyLeft > 1 ? 's' : '') + ' à venir' : ''}">
+          <div class="sel-wnum"><b class="blue">${wr}&nbsp;%</b><span>Probabilité de victoire${inGame ? ' (draft)' : ''}</span><b class="red">${100 - wr}&nbsp;%</b></div>
+          <div class="sel-wbar"><i style="width:${a.wr}%"></i></div></div>
+        ${bans(st.cs.bansTheirs)}</div>
+      <div class="sel-teams">${team(mineSlots, 1).replace('class="sel-team"', 'class="sel-team blue"')}<div class="sel-mid" data-tip="Profil des deux compos (pentagone de Draft Lab) : bleu, ton équipe ; rouge, l’équipe d’en face">${penta()}</div>${team(theirSlots, -1).replace('class="sel-team"', 'class="sel-team red"')}</div>
     </section>
-    ${buildsPanel(sel, lane)}</div>`;
+    ${gameSec}${picksSec}
+    ${buildsPanel(inGame ? myChamp : sel, lane, inGame ? st.items : null)}</div>`;
 }
 
 const PAGES = { cours: () => Cours.page(), draft: pageDraft, entrainement: pageEntrainement, accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
@@ -2826,8 +2931,10 @@ document.addEventListener('click', async e => {
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;
     case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; chooseSkin(state.memoRef); memoAgain(); break;
     case 'memo-skin': chooseSkin(state.memoRef, true); memoAgain(); break;
-    case 'draft-pick': state.draftSel = id; state.draftStyle = 0; render(); break;
-    case 'draft-style': state.draftStyle = Number(el.dataset.v) || 0; render(); break;
+    case 'mp-lane': state.mpLane = el.dataset.v; if ($('#modal').classList.contains('hidden') || !$('#modal-box .mp-list')) { openModal(memoProgressModal()); $('#modal-box').style.width = '820px'; } else { morph($('#modal-box'), memoProgressModal()); hookImages(); } break;
+    case 'draft-pick': state.draftSel = id; state.draftStyle = null; state.draftPro = null; render(); break;
+    case 'draft-style': state.draftStyle = Number(el.dataset.v) || 0; state.draftPro = null; render(); break;
+    case 'draft-pro': state.draftPro = state.draftPro === id ? null : id; render(); break;
     case 'draft-pool': state.draftPool = el.dataset.v === '1'; render(); break;
     case 'upd-check': updCheck(); break;
     case 'upd-install': updInstall(); break;
@@ -3411,7 +3518,7 @@ window.api.onChampSelect(st => {
   const was = inChampSelect();
   state.data.champSelect = st;
   if (st && st.cs && st.since && state.draftSince !== st.since) {
-    state.draftSince = st.since; state.draftSel = null; state.draftStyle = 0; state.draftQ = '';
+    state.draftSince = st.since; state.draftSel = null; state.draftStyle = null; state.draftPro = null; state.draftQ = '';
     state.page = 'draft';
     closeModal(); render(); $('#page').scrollTop = 0;
     return;

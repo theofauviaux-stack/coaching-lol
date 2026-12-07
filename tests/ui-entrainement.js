@@ -13,7 +13,8 @@ module.exports = async function ({ app, win, fs, path }) {
   const lolJson = p => new Promise((resolve, reject) => require('http').get(LOL + p, res => { let b = ''; res.on('data', c => { b += c; }); res.on('end', () => { try { resolve(JSON.parse(b)); } catch (e) { resolve(null); } }); }).on('error', reject));
   const overlay = () => BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w.getTitle() === 'Coaching LoL · exercice');
   const toastAfter = async sel => { await js(`document.querySelector('#toast').textContent = ''; 0`); await click(sel); await until(`document.querySelector('#toast').textContent.trim().length > 0`, 10000); return js(`document.querySelector('#toast').textContent.trim()`); };
-  const out = { phase: process.env.PHASE };
+  const out = { phase: process.env.PHASE, console: [] };
+  win.webContents.on('console-message', (e, level, msg, line) => { if (level >= 2 || /error/i.test(String(msg))) out.console.push(String(msg).slice(0, 400) + ' @' + line); });
   try {
     await wait(1200);
     if (process.env.PHASE === 'coach') {
@@ -71,20 +72,26 @@ module.exports = async function ({ app, win, fs, path }) {
       await lol('/__classee');
       // Sélection des champions (1.6.65) : la page s'ouvre toute seule pendant la sélection et propose 6 picks
       await until(`state.page === 'draft' && document.querySelectorAll('#page .sel-pk').length > 0`, 15000);
-      const draft = () => js(`(() => { const t = sel => [...document.querySelectorAll('#page .sel-teams > .sel-team' + sel + ' .sel-tc')]; const l = sel => [...document.querySelectorAll('#page .sel-teams > .sel-team' + sel + ' .sel-tl i')].map(i => i.textContent); const name = c => (c.dataset.tip || '').split(' · ')[0]; const lm = l(':first-child'); return { page: state.page, menu: !!document.querySelector('.sidebar [data-page="draft"]'), mine: t(':first-child').map((c, i) => c.classList.contains('empty') ? '' : lm[i] + ':' + name(c) + (c.classList.contains('me') ? '*' : '')).filter(Boolean), theirs: t(':last-child').filter(c => !c.classList.contains('empty')).map(name), picks: [...document.querySelectorAll('#page .sel-pk .sel-pkname')].map(b => b.textContent), deltas: [...document.querySelectorAll('#page .sel-pk .sel-delta')].map(x => parseFloat(x.textContent.replace('−', '-').replace(',', '.'))), win: (document.querySelector('#page .sel-wnum b') || {}).textContent, penta: document.querySelectorAll('#page .sel-penta polygon.b, #page .sel-penta polygon.r').length, styles: [...document.querySelectorAll('#page .sel-style > b:first-child')].map(b => b.textContent), items: document.querySelectorAll('#page .sel-items .sel-item').length, runes: document.querySelectorAll('#page .sel-rune.on').length, sel: (document.querySelector('#page .sel-builds h2') || {}).textContent, why: [...document.querySelectorAll('#page .sel-why span')].map(x => x.textContent) }; })()`);
+      const draft = () => js(`(() => { const t = sel => [...document.querySelectorAll('#page .sel-teams > .sel-team' + sel + ' .sel-tc')]; const l = sel => [...document.querySelectorAll('#page .sel-teams > .sel-team' + sel + ' .sel-tl i')].map(i => i.textContent); const name = c => (c.dataset.tip || '').split(' · ')[0]; const lm = l(':first-child'); return { page: state.page, menu: !!document.querySelector('.sidebar [data-page="draft"]'), mine: t(':first-child').map((c, i) => c.classList.contains('empty') ? '' : lm[i] + ':' + name(c) + (c.classList.contains('me') ? '*' : '')).filter(Boolean), theirs: t(':last-child').filter(c => !c.classList.contains('empty')).map(name), picks: [...document.querySelectorAll('#page .sel-pk .sel-pkname')].map(b => b.textContent), deltas: [...document.querySelectorAll('#page .sel-pk .sel-delta')].map(x => parseFloat(x.textContent.replace('−', '-').replace(',', '.'))), win: (document.querySelector('#page .sel-wnum b') || {}).textContent, penta: document.querySelectorAll('#page .sel-penta polygon.b, #page .sel-penta polygon.r').length, styles: [...document.querySelectorAll('#page .sel-style .sel-stxt b')].map(b => b.textContent), items: document.querySelectorAll('#page .sel-items .sel-item').length, runes: document.querySelectorAll('#page .sel-rune.on').length, sel: (document.querySelector('#page .sel-builds h2') || {}).textContent, why: [...document.querySelectorAll('#page .sel-why span')].map(x => x.textContent) }; })()`);
       out.draft = await draft();
       // builds Diamant+ de test (comptés par l'app du coach dans la vraie vie) : Kai'Sa on-hit et crit
-      await js(`(() => { const s = D().settings; s.builds = { BOTTOM: { Kaisa: { g: 4210, w: 2150, su: [[4, 7], 96.5], st: [
+      const buildsTest = `const s = D().settings; s.builds = { BOTTOM: { Kaisa: { g: 4210, w: 2150, su: [[4, 7], 96.5], st: [
         { k: 'onhit', g: 2300, w: 1190, it: [[3124, 88], [3115, 71], [3091, 40], [3153, 35], [3302, 20], [3026, 18]], bo: [3006, 92], pg: { p: 8000, k: 8008, kp: 81, pr: [9111, 9104, 8017], s: 8100, sr: [8139, 8135], sh: [5005, 5008, 5011] } },
         { k: 'crit', g: 1400, w: 690, it: [[3031, 80], [3036, 60], [3072, 44], [3046, 30], [3026, 20], [3033, 15]], bo: [3006, 95], pg: { p: 8000, k: 8021, kp: 70, pr: [9111, 9103, 8014], s: 8100, sr: [8139, 8135], sh: [5005, 5008, 5011] } }] } } };
-        s.matchups = Object.assign({}, s.matchups, { games: 5000, pairs: Object.assign({}, (s.matchups || {}).pairs, { 'Kaisa|MissFortune': [530, 1000], 'Ezreal|MissFortune': [480, 1000], 'Jinx|MissFortune': [510, 1000], 'MissFortune|Varus': [470, 1000], 'Caitlyn|MissFortune': [495, 1000] }) });
+        s.matchups = Object.assign({}, s.matchups, { games: 5000, pairs: Object.assign({}, (s.matchups || {}).pairs, { 'Kaisa|MissFortune': [530, 1000], 'Ezreal|MissFortune': [480, 1000], 'Jinx|MissFortune': [510, 1000], 'MissFortune|Varus': [470, 1000], 'Caitlyn|MissFortune': [495, 1000] }) });`;
+      await js(`(() => { ${buildsTest}
         const p = player(); for (let i = 0; i < 12; i++) D().games.push({ id: 'draft-' + i, matchId: 'EUW1_76550' + i, playerId: p.id, role: 'ADC', champion: 'Kaisa', opponent: 'Ezreal', kills: 6, deaths: 3, assists: 6, cs: 200, duration: 30, win: i < 8, date: Date.now() - (i + 1) * 864e5, test: 'draft' });
-        state.draftSel = null; render(); return 0; })()`);
+        state.draftSel = null; try { render(); } catch (e) { return String(e.stack); } return 0; })()`).then(r => { if (r) out.erreurRendu = r; });
+      if (out.erreurRendu) throw new Error(out.erreurRendu);
       await until(`document.querySelectorAll('#page .sel-style').length === 2`, 5000);
       out.draftBuilds = await draft();
       await wait(2500); // images chargées
+      await js(`(() => { ${buildsTest} render(); return 0; })()`);
+      await wait(500);
       await shot('e0-selection');
+      await js(`(() => { ${buildsTest} render(); return 0; })()`);
       await js(`document.querySelector('#page').scrollTop = 100000; 0`);
+      await wait(500);
       await shot('e0-selection-builds');
       await js(`document.querySelector('#page').scrollTop = 0; 0`);
       await click('#page .sel-style:not(.on)');
@@ -95,6 +102,27 @@ module.exports = async function ({ app, win, fs, path }) {
       await js(`(() => { D().games = D().games.filter(g => g.test !== 'draft'); render(); return 0; })()`);
       await until(`!!(D().skins && D().skins.profile && D().skins.profile['secretalmasty#euw'])`, 15000);
       await lol('/__classee-partie');
+      // pendant la partie (1.6.66) : la page reste ouverte, la draft gardée, avec mon champion, ses builds et ceux des pros
+      await until(`!!(D().champSelect.game && D().champSelect.cs) && !!document.querySelector('#page .sel-page.ingame .sel-me')`, 15000);
+      const prosTest = `(() => { ${buildsTest} const pg = { p: 8000, k: 8008, pr: [9111, 9104, 8017], s: 8100, sr: [8139, 8135], sh: [5005, 5008, 5011] };
+        s.pros = { at: Date.now(), pros: 42, dict: 581, games: { Kaisa: [
+          { m: 'KR_1', at: Date.now() - 5 * 3600e3, ro: 'BOTTOM', c: 'Kaisa', w: 1, k: 9, d: 2, a: 7, cs: 287, dur: 31, vs: 'Ezreal', it: [3124, 3115, 3006, 3091, 3153, 3302], sp: [4, 7], pg, s0: [1055, 2003], o: [3124, 3006, 3115, 3091, 3153], sk: 'QEW', r: 'kr', rid: 'HLE Gumayusi#KL1', who: 'Gumayusi', team: 'HLE', pro: 1 },
+          { m: 'KR_2', at: Date.now() - 30 * 3600e3, ro: 'BOTTOM', c: 'Kaisa', w: 0, k: 4, d: 5, a: 6, cs: 240, dur: 28, vs: 'Varus', it: [3031, 3006, 3036, 3072], sp: [4, 7], pg: Object.assign({}, pg, { k: 8021 }), s0: [1055, 2003], o: [3031, 3006, 3036, 3072], sk: 'QWE', r: 'kr', rid: 'Peyz#KR1', who: 'Peyz', team: 'GEN', pro: 1 }] } };
+        D().champSelect.items = [3124, 3006, 1055]; state.draftPro = null; state.draftStyle = null; render(); return 0; })()`;
+      await js(prosTest);
+      await until(`document.querySelectorAll('#page .sel-pro').length === 2`, 5000);
+      out.partieAvant = await js(`({ style: (document.querySelector('#page .sel-style.on .sel-stxt b') || {}).textContent, mesObjets: document.querySelectorAll('#page .sel-me .sel-item').length, cercles: document.querySelectorAll('#page .sel-builds .sel-item.has').length })`);
+      await click('#page .sel-pro');
+      out.partie = await js(`({ page: state.page, ingame: !!document.querySelector('#page .sel-page.ingame'), me: (document.querySelector('#page .sel-me .sel-metxt > b') || {}).textContent, vs: (document.querySelector('#page .sel-me .sel-vs') || {}).textContent, picks: document.querySelectorAll('#page .sel-pk').length, pros: [...document.querySelectorAll('#page .sel-pro .sel-ptxt b')].map(b => b.textContent), ordre: [...document.querySelectorAll('#page .sel-br h3')].map(h => h.textContent), keys: [...document.querySelectorAll('#page .sel-keys kbd')].map(k => k.textContent).join(''), runes: document.querySelectorAll('#page .sel-rune.on').length, live: (document.querySelector('#page .sel-head .live-chip') || {}).textContent, fond: !!document.querySelector('#page .sel-bg img') })`);
+      await wait(2500); // images
+      await js(prosTest); await click('#page .sel-pro'); // données de test : remises (la synchro les remplace)
+      await wait(600);
+      await shot('e0-partie');
+      await js(prosTest); await click('#page .sel-pro');
+      await js(`document.querySelector('#page').scrollTop = 100000; 0`);
+      await wait(600);
+      await shot('e0-partie-builds');
+      await js(`document.querySelector('#page').scrollTop = 0; 0`);
       await until(`!!(D().skins && D().skins.games['7654321|secretalmasty#euw'])`, 15000);
       await until(`!!(D().skins.games['7654004|secretalmasty#euw'] && D().skins.games['7654004|secretalmasty#euw'].n === 2)`, 20000); // journal de partie de LoL (chroma ramené à son skin)
       out.skins = await js(`JSON.parse(JSON.stringify(D().skins))`);

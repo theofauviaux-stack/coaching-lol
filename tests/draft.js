@@ -28,6 +28,16 @@ assert.deepStrictEqual([cs.bansMine, cs.bansTheirs], [['Yasuo'], ['Jinx']]);
 assert.strictEqual(CS.parse(null, k => keys[k]), null);
 assert.strictEqual(CS.parse(Object.assign({}, sess, { isCustomGame: true }), k => keys[k]), null, 'practice tool : rien');
 
+// pendant la partie : équipes et mes objets lus dans l'API de la partie (app ouverte en pleine partie)
+const live = CS.parseLive({ activePlayer: { riotId: 'Moi#EUW' }, gameData: { gameTime: 754, gameMode: 'CLASSIC' }, allPlayers: [
+  { riotId: 'Moi#EUW', team: 'ORDER', position: 'BOTTOM', rawChampionName: 'game_character_displayname_Varus', championName: 'Varus', items: [{ itemID: 3006, slot: 1 }, { itemID: 6672, slot: 0 }] },
+  { riotId: 'Ami#EUW', team: 'ORDER', position: 'UTILITY', rawChampionName: 'game_character_displayname_Nautilus', items: [] },
+  { riotId: 'Eux#EUW', team: 'CHAOS', position: 'BOTTOM', rawChampionName: '', championName: 'Miss Fortune', items: [] }] }, n => (n === 'Miss Fortune' ? 'MissFortune' : null));
+assert.deepStrictEqual(live.cs.mine.map(x => [x.champ, x.lane, x.me]), [['Varus', 'A', true], ['Nautilus', 'S', false]]);
+assert.deepStrictEqual(live.cs.theirs.map(x => [x.champ, x.lane]), [['MissFortune', 'A']]);
+assert.deepStrictEqual([live.items, live.min, live.mode], [[6672, 3006], 12, 'CLASSIC']);
+assert.strictEqual(CS.parseLive({ allPlayers: [] }, () => null), null);
+
 // données Diamant+ de test : bot (ADC contre ADC), support, mid ; builds
 const settings = {
   champs: Object.fromEntries(['Varus', 'Nautilus', 'MissFortune', 'Thresh', 'Orianna', 'Vi', 'Garen', 'Jinx', 'Yasuo', 'Ezreal', 'Kaisa', 'Caitlyn'].map(id => [id.toLowerCase(), [id, id === 'MissFortune' ? 'Miss Fortune' : id === 'Kaisa' ? "Kai'Sa" : id]])),

@@ -20,6 +20,7 @@ const replayMod = require('./src/replay');
 const skinsMod = require('./src/skins');
 const buildsMod = require('./src/builds');
 const champSelectMod = require('./src/champselect');
+const prosMod = require('./src/pros');
 const debriefMod = require('./src/debrief');
 const claudeMod = require('./src/claude');
 const trendsMod = require('./src/trends');
@@ -98,7 +99,7 @@ function viewData() {
     d.settings.ddVersion = store.data.settings.ddVersion;
     d.settings.champs = store.data.settings.champs;
     d.settings.ranges = store.data.settings.ranges;
-    for (const k of ['champTags', 'runeTrees', 'items', 'perkIcons', 'spellKeys']) d.settings[k] = store.data.settings[k];
+    for (const k of ['champTags', 'runeTrees', 'items', 'itemCats', 'perkIcons', 'spellKeys']) d.settings[k] = store.data.settings[k];
   } else {
     d = access.filterForSession(store.data, session);
   }
@@ -2069,7 +2070,10 @@ function lcuLockfile() {
 const skinWatch = { busy: false, pending: null, me: null, profileAt: 0 };
 // Sélection des champions (1.6.65) : la sélection en cours dans le client LoL, lue toutes les 2 s (API locale du client).
 // L'interface la reçoit seule (canal « champselect ») et propose des picks, puis les builds et les runes.
-const champSel = { busy: false, state: { client: false }, sig: '', since: 0, riotId: '' };
+const champSel = { busy: false, state: { client: false }, sig: '', since: 0, riotId: '', last: null, live: null, liveAt: 0 };
+// pendant la partie (1.6.66) : la page reste active avec la draft gardée, et mes objets lus dans l'API de la partie
+const GAME_PHASES = new Set(['GameStart', 'InProgress', 'Reconnect', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame']);
+const champIdOfName = n => { const k = String(n || '').toLowerCase().replace(/[^a-z]/g, ''); const c = Object.values(store.data.settings.champs || {}).find(v => v[1].toLowerCase().replace(/[^a-z]/g, '') === k || v[0].toLowerCase() === k); return c ? c[0] : null; };
 async function watchChampSelect() {
   if (champSel.busy || !session) return;
   champSel.busy = true;
@@ -2085,8 +2089,21 @@ async function watchChampSelect() {
       if (st.phase === 'ChampSelect') {
         const cs = await get('/lol-champ-select/v1/session').catch(() => null);
         st.cs = champSelectMod.parse(cs, champOfKey);
-      }
-    } else champSel.riotId = '';
+        champSel.last = st.cs || null;
+        champSel.live = null;
+      } else if (GAME_PHASES.has(st.phase)) {
+        st.game = true;
+        // API de la partie : toutes les 10 s au plus (mes objets, chrono ; les équipes si la draft n'a pas été vue)
+        if (st.phase === 'InProgress' && Date.now() - champSel.liveAt > (FAST ? 500 : 10000)) {
+          champSel.liveAt = Date.now();
+          const g = await localJson(REPLAY_BASE, 'GET', '/liveclientdata/allgamedata').catch(() => null);
+          const lv = g ? champSelectMod.parseLive(g, champIdOfName) : null;
+          champSel.live = lv && lv.mode === 'CLASSIC' ? lv : null; // Faille de l'invocateur seulement : pas le practice tool (exercices)
+        }
+        st.cs = champSel.last || (champSel.live && champSel.live.cs) || null;
+        if (champSel.live) { st.items = champSel.live.items; st.min = champSel.live.min; }
+      } else { champSel.last = null; champSel.live = null; }
+    } else { champSel.riotId = ''; champSel.last = null; champSel.live = null; }
   } catch (e) { st = { client: false }; champSel.riotId = ''; } finally { champSel.busy = false; }
   if (st.cs && !champSel.since) champSel.since = Date.now(); // nouvelle sélection : l'interface ouvre la page une fois
   if (!st.cs) champSel.since = 0;
@@ -2720,13 +2737,24 @@ function startMatchups() {
       adcOf: matchupsMod.makeAdcOf(AdcMemo.LIST.map(a => a.id), () => store.data.settings.champKeys),
       champOf: matchupsMod.makeChampOf(() => store.data.settings.champKeys), // top, jungle, mid, support
       builds: new buildsMod.BuildStore({ dir: matchupsDir(), itemCat: id => (store.data.settings.itemCats || {})[id] || null, runeTrees: () => store.data.settings.runeTrees || {} }),
+      // parties des pros (1.6.66) : qui est pro d'après Leaguepedia, leurs parties par l'API Riot
+      pros: process.env.COACHING_LOL_TEST && !process.env.COACHING_LOL_PROS ? null : new prosMod.ProTracker({ // tests : seulement quand on le demande
+        dir: matchupsDir(), every: FAST ? 100 : 4000, log: (...a) => console.warn(...a),
+        itemCat: id => (store.data.settings.itemCats || {})[id] || null,
+        champOf: matchupsMod.makeChampOf(() => store.data.settings.champKeys),
+        fetchDict: () => process.env.COACHING_LOL_TEST
+          ? Promise.resolve(process.env.COACHING_LOL_PROS ? JSON.parse(fs.readFileSync(process.env.COACHING_LOL_PROS, 'utf8')) : [])
+          : prosMod.fetchDict((u, o) => net.fetch(u, o))
+      }),
       summaryEvery: FAST ? 1500 : 10 * 60e3,
       busy: region => region === 'euw' && (syncing || polling), // l'EUW laisse la place aux synchros des joueurs
       progressEvery: FAST ? 400 : 30000,
       onProgress: () => { if (session && canEdit()) refreshView(); }, // Counterpicks et Paramètres suivent le chargement
       onSummary: sm => {
         if (sm.builds) { store.data.settings.builds = sm.builds; delete sm.builds; } // builds et runes : à part (Sélection)
+        if (sm.pros) { store.data.settings.pros = sm.pros; delete sm.pros; } // parties des pros (Sélection)
         store.data.settings.matchups = sm;
+        store.data.settings.muHist = AdcMemo.recordHist(store.data.settings.muHist, sm, Date.now()); // avancement (coach) : fin estimée
         writeMemoProgress(sm);
         checkMaintenance(sm);
         if (matchups) matchups.setTargets(rareTargets(sm));
