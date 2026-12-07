@@ -27,10 +27,10 @@ async function fetchStreamers(fetchFn, opts = {}) {
   for (const t of rows) {
     const role = ROLES[String(t.role || '').trim()];
     const login = loginOf(t.stream);
-    const league = teams.get(String(t.team || ''));
-    if (!role || !login || !league || seen.has(login) || !LP.active(t)) continue;
+    const tm = teams.get(String(t.team || ''));
+    if (!role || !login || !tm || seen.has(login) || !LP.active(t)) continue;
     seen.add(login);
-    out.push({ id: String(t.id), team: String(t.short || t.team || ''), league, role, res: String(t.res || ''), login });
+    out.push({ id: String(t.id), team: String(t.short || tm.short || t.team || ''), league: tm.league, role, res: String(t.res || ''), login });
   }
   return out;
 }
@@ -48,6 +48,7 @@ class StreamWatcher {
     this.fetchFn = opts.fetchFn;
     this.now = opts.now || Date.now;
     this.every = opts.every || 4 * 60e3;
+    this.recheckEvery = opts.recheckEvery || 60e3;
     this.onChange = opts.onChange || (() => {});
     this.conc = opts.concurrency || 6;
     try { this.data = JSON.parse(fs.readFileSync(this.file(), 'utf8')); } catch (e) { this.data = null; }
@@ -63,8 +64,15 @@ class StreamWatcher {
     if (l && this.now() - l.at < DICT_EVERY && l.players.length) return;
     if (this.listFailAt && this.now() - this.listFailAt < 3600e3) return;
     try {
-      const players = await fetchStreamers(this.fetchFn);
-      if (players.length) { this.data.list = { at: this.now(), players }; this.save(); } else this.listFailAt = this.now();
+      const teams = await LP.majorTeams(this.fetchFn, this.now());
+      const players = await fetchStreamers(this.fetchFn, { teams });
+      // logos des équipes des ligues majeures, par sigle (streams et builds des pros)
+      let logos = {};
+      try {
+        const files = await LP.logoUrls(this.fetchFn, [...teams.values()].map(t => t.image));
+        for (const t of teams.values()) if (t.short && files[t.image]) logos[t.short] = files[t.image];
+      } catch (e) { logos = (this.data.list && this.data.list.logos) || {}; }
+      if (players.length) { this.data.list = { at: this.now(), players, logos }; this.save(); } else this.listFailAt = this.now();
     } catch (e) { this.listFailAt = this.now(); }
   }
 
@@ -91,9 +99,29 @@ class StreamWatcher {
       if (Object.keys(live).sort().join(',') !== before) { this.save(); this.onChange(this.view()); }
     } finally { this.busy = false; }
   }
+  // les chaînes en live sont revérifiées chaque minute : un stream fini disparaît vite (1.6.70)
+  async recheck() {
+    const logins = Object.keys(this.data.live);
+    if (this.busy || !logins.length) return;
+    this.busy = true;
+    try {
+      let changed = false;
+      for (const login of logins) {
+        let on = true;
+        try { on = await isLive(this.fetchFn, login); } catch (e) { on = true; } // réseau : on garde
+        if (!on) { delete this.data.live[login]; changed = true; }
+      }
+      if (changed) { this.save(); this.onChange(this.view()); }
+    } finally { this.busy = false; }
+  }
   start(delay = 5000) {
     if (this.timer) return;
-    const tick = () => { this.scan().catch(() => {}).finally(() => { this.timer = setTimeout(tick, this.every); }); };
+    let n = 0;
+    const per = Math.max(1, Math.round(this.every / this.recheckEvery));
+    const tick = () => {
+      const job = n++ % per === 0 ? this.scan() : this.recheck(); // passage complet toutes les 4 min, lives chaque minute
+      job.catch(() => {}).finally(() => { if (this.timer) this.timer = setTimeout(tick, this.recheckEvery); });
+    };
     this.timer = setTimeout(tick, delay);
   }
   stop() { clearTimeout(this.timer); this.timer = null; }
@@ -102,7 +130,7 @@ class StreamWatcher {
   view() {
     const players = (this.data.list && this.data.list.players) || [];
     const live = players.filter(p => this.data.live[p.login]).map(p => Object.assign({ since: this.data.live[p.login] }, p)).sort((a, b) => b.since - a.since);
-    return { at: this.data.at || 0, n: players.length, live };
+    return { at: this.data.at || 0, n: players.length, live, logos: (this.data.list && this.data.list.logos) || {} };
   }
 }
 

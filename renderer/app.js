@@ -266,6 +266,7 @@ function render() {
   restoreFocus(focus);
   if (state.drawer) renderDrawer();
   hookImages();
+  syncStreamPlayers();
 }
 
 function rememberFocus() {
@@ -849,7 +850,7 @@ function accueilJoueur() {
     <div class="dash-stats">${kpis.map(k => dashStat(k, cur, prev)).join('')}</div></section>`;
 
   const topCard = `<section class="dash-card dash-top"><h3>Top 3 en ${esc(p.role)}</h3>
-    ${top.length ? top.map(t => `<div class="dt-row">${splashImg(t.name, favSkin(t.name), 'dt-bg')}${img(t.name, 'dt-ico') || '<i class="dt-ico"></i>'}
+    ${top.length ? top.map((t, i) => `<div class="dt-row">${splashImg(t.name, favSkin(t.name), 'dt-bg')}<span class="dt-rk">${i + 1}</span>${img(t.name, 'dt-ico') || '<i class="dt-ico"></i>'}
       <div class="dt-t"><b>${esc(champLabel(t.name))}</b><span>${t.games} partie${t.games > 1 ? 's' : ''}</span></div>
       <div class="dt-w" data-tip="${t.wins} V · ${t.games - t.wins} D"><b class="${t.winrate > 0.5 ? 'ok' : t.winrate < 0.5 ? 'red' : ''}">${Math.round(t.winrate * 100)} %</b><span>KDA ${t.kda.toFixed(1).replace('.', ',')}</span></div></div>`).join('') : '<div class="dash-none">Pas encore de partie à ce poste.</div>'}</section>`;
 
@@ -887,7 +888,7 @@ function accueilJoueur() {
       <span class="spacer"></span>
       ${todo.length ? `<button class="dash-todo" data-action="open-session" data-id="${todo[0].id}">${icon('edit', 15)} ${todo.length} fiche${todo.length > 1 ? 's' : ''} de séance à remplir</button>` : ''}</header>
     <div class="dash-grid">
-      <div class="dash-main"><div class="dash-up">${hero}${topCard}</div><div class="dash-row">${dashMatchups(p, main)}${streamsCard(p.role)}${seance}</div></div>
+      <div class="dash-main"><div class="dash-up">${hero}${topCard}</div>${(() => { const sc = streamsCard(p.role); return `<div class="dash-row${sc ? '' : ' two'}">${dashMatchups(p, main)}${sc}${seance}</div>`; })()}</div>
       <aside class="dash-side">${rankCard}${games}${lireCard}</aside>
     </div></div>`;
 }
@@ -2666,7 +2667,7 @@ function buildsPanel(id, lane, mine) {
       ${pros.length ? pros.map(g => {
         const key = g.m + '|' + g.rid, tc = g.pro ? teamColor(g.team) : '#7d8790';
         return `<button class="sel-pro${state.draftPro === key ? ' on' : ''} ${g.w ? 'win' : 'loss'}" data-action="draft-pro" data-id="${esc(key)}" data-tip="${esc((g.rid || '') + ' · ' + (g.w ? 'victoire' : 'défaite') + ' · ' + g.dur + ' min' + (g.vs ? ' contre ' + champLabel(g.vs) : ''))}">
-          <span class="sel-pav" style="--c:${tc}">${esc(g.pro ? (g.team || '?').slice(0, 4) : 'CH')}</span>
+          ${g.pro && teamLogoUrl(g.team) ? teamBadge(g.team, 'sel-pav') : `<span class="sel-pav" style="--c:${tc}">${esc(g.pro ? (g.team || '?').slice(0, 4) : 'CH')}</span>`}
           <span class="sel-ptxt"><b>${esc(g.who)}</b><span>${agoFr(g.at)} · ${REG_FR[g.r] || ''}${g.pro ? (g.lg ? ' · ' + esc(g.lg) : '') : ' · Challenger'}</span></span>
           <span class="sel-pkda">${g.k}/${g.d}/${g.a}</span>
           <span class="sel-sitems">${g.pg ? perkImg(g.pg.k, 'sel-mini round') : ''}${(g.o && g.o.length ? g.o : g.it).filter(it => (s.itemCats || {})[it] !== 'boots').slice(0, 3).map(it => itemIco(it, 'sel-mini')).join('')}</span></button>`;
@@ -2843,30 +2844,57 @@ function pageDraft() {
 const STREAMS = () => (D() && D().streams) || { at: 0, n: 0, live: [] };
 const twPreview = (login, w = 440, h = 248) => `https://static-cdn.jtvnw.net/previews-ttv/live_user_${encodeURIComponent(login)}-${w}x${h}.jpg?t=${Math.floor(Date.now() / 120000)}`;
 const ST_LANES = ['Top', 'Jungle', 'Mid', 'ADC', 'Support'];
+// lecteur Twitch, sans le son, qui tourne en continu (1.6.70) ; un clic dessus ouvre le stream sur Twitch (chat, son)
+const twPlayer = login => `https://player.twitch.tv/?channel=${encodeURIComponent(login)}&parent=twitch.tv&muted=true&autoplay=true`;
+// coupé quand l'app est cachée (jeu en plein écran, fenêtre réduite) et pendant une partie : ça ne pèse pas sur le jeu
+const STREAM_GAME = new Set(['GameStart', 'InProgress', 'Reconnect']);
+function syncStreamPlayers() {
+  const c = D() && D().champSelect;
+  const on = document.visibilityState === 'visible' && !(c && STREAM_GAME.has(c.phase));
+  for (const box of document.querySelectorAll('#page .st-frame[data-src]')) {
+    const src = box.dataset.src;
+    const wv = box.querySelector('webview');
+    if (wv && (!on || wv.dataset.src !== src)) wv.remove(); // autre pro : nouveau lecteur (pas de chargement interrompu)
+    if (on && !box.querySelector('webview')) {
+      const w = document.createElement('webview');
+      w.dataset.src = src;
+      w.setAttribute('partition', 'twitch');
+      w.setAttribute('src', src);
+      box.appendChild(w);
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => syncStreamPlayers());
+// logo de l'équipe (Leaguepedia, 1.6.70), sinon son sigle sur une pastille de couleur
+const teamLogoUrl = t => (STREAMS().logos || {})[t] || '';
+const teamBadge = (t, cls = 'st-team') => { const u = teamLogoUrl(t); return u ? `<span class="${cls} logo" data-tip="${esc(t)}"><img src="${esc(u)}" alt="${esc(t)}"></span>` : `<span class="${cls}" style="--c:${teamColor(t)}">${esc((t || '?').slice(0, 4))}</span>`; };
 function streamTile(x, big) {
   return `<button class="st-tile${big ? ' big' : ''}" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
     <span class="st-thumb"><img src="${twPreview(x.login, big ? 640 : 440, big ? 360 : 248)}" alt="" loading="lazy"><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 22)}</span></span>
-    <span class="st-meta"><span class="st-team" style="--c:${teamColor(x.team)}">${esc((x.team || '?').slice(0, 4))}</span>
+    <span class="st-meta">${teamBadge(x.team)}
       <span class="st-txt"><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ` · <b class="st-lg">${esc(x.league)}</b>` : ''} · twitch.tv/${esc(x.login)}</span></span></span></button>`;
 }
 // accueil du joueur (1.6.68) : carte « Pros en live » à la place du top 3 (monté à côté des stats) : un stream en petit
 // format (un pro de son poste d'abord), les autres en dessous ; « Tous les streams » ouvre la page
 function streamsCard(role) {
   const S = STREAMS(), live = S.live || [];
+  if (!live.length) return ''; // personne en live : pas de carte (1.6.70)
   const x = live.find(y => y.role === role) || live[0];
   const others = x ? live.filter(y => y !== x).sort((a, b) => (b.role === role) - (a.role === role)).slice(0, 3) : [];
   return `<section class="dash-card st-card"><div class="st-h"><h3>${icon('video', 16)} Pros en live</h3><span class="spacer"></span>${live.length ? `<span class="st-count"><span class="pulse"></span>${live.length}</span>` : ''}</div>
-    ${x ? `<button class="st-pip" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
-        <img src="${twPreview(x.login, 440, 248)}" alt=""><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 22)}</span>
-        <span class="st-pipmeta"><span class="st-team" style="--c:${teamColor(x.team)}">${esc((x.team || '?').slice(0, 4))}</span><span><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ' · ' + esc(x.league) : ''}</span></span></span></button>
-      ${others.length ? `<div class="st-others">${others.map(y => `<button class="st-o" data-action="open-stream" data-v="${esc(y.login)}" data-tip="${esc('Ouvrir le stream de ' + y.id + ' sur Twitch')}"><i class="st-dot"></i><b>${esc(y.id)}</b><span>${esc(y.role)}</span></button>`).join('')}</div>` : ''}`
+    ${x ? `<div class="st-pip st-livebox" style="background-image:url('${twPreview(x.login, 440, 248)}')">
+        <div class="st-frame" data-keep data-src="${esc(twPlayer(x.login))}"></div>
+        <button class="st-click" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch (chat, son)')}" aria-label="${esc('Ouvrir le stream de ' + x.id)}"></button>
+        <span class="st-live"><i></i>Live</span>
+        <span class="st-pipmeta">${teamBadge(x.team)}<span><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ' · ' + esc(x.league) : ''}</span></span></span></div>
+      ${others.length ? `<div class="st-others">${others.map(y => `<button class="st-o" data-action="open-stream" data-v="${esc(y.login)}" data-tip="${esc('Ouvrir le stream de ' + y.id + ' sur Twitch')}"><i class="st-dot"></i>${teamBadge(y.team, 'st-mini')}<b>${esc(y.id)}</b><span>${esc(y.role)}</span></button>`).join('')}</div>` : ''}`
       : `<div class="dash-none">${S.n ? `Aucun pro des ligues majeures en live sur Twitch pour le moment (${S.n} chaînes suivies).` : 'Chargement des streams des pros…'}</div>`}
     <button class="dash-link" data-action="go" data-page="streams">Tous les streams ${icon('arrow', 14)}</button></section>`;
 }
 // sur l'accueil du coach : les pros en live, 4 au plus
 function streamsStrip(role) {
   const S = STREAMS(), live = S.live || [];
-  if (!S.n) return '';
+  if (!S.n || !live.length) return ''; // personne en live : rien sur l'accueil (1.6.70)
   const mine = role ? live.filter(x => x.role === role) : live;
   const list = (mine.length ? mine : live).slice(0, 4);
   return `<section class="dash-card st-home"><div class="st-h"><h3>${icon('video', 16)} Pros en live${role && mine.length ? ` <span class="faint small">${esc(role)}</span>` : ''}</h3><span class="spacer"></span>
@@ -3626,6 +3654,7 @@ window.api.onChampSelect(st => {
   if (!state.data || state.data.locked) return;
   const was = inChampSelect();
   state.data.champSelect = st;
+  syncStreamPlayers();
   if (st && st.cs && st.since && state.draftSince !== st.since) {
     state.draftSince = st.since; state.draftSel = null; state.draftStyle = null; state.draftPro = null; state.draftQ = '';
     state.page = 'draft';

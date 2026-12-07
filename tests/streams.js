@@ -23,7 +23,8 @@ let calls = 0;
 const fetchFn = async (u, o) => {
   calls++;
   if (u.startsWith('https://lol.fandom.com/')) {
-    if (decodeURIComponent(u).includes('TournamentRosters')) return { ok: true, status: 200, json: async () => ({ cargoquery: [{ title: { team: 'Karmine Corp', league: 'LoL EMEA Championship' } }, { title: { team: 'G2 Esports', league: 'LoL EMEA Championship' } }, { title: { team: 'TBD', league: 'LoL EMEA Championship' } }] }) };
+    if (decodeURIComponent(u).includes('prop=imageinfo')) return { ok: true, status: 200, json: async () => ({ query: { normalized: [{ from: 'File:Karmine Corplogo square.png', to: 'File:Karmine Corplogo square.png' }], pages: { 1: { title: 'File:Karmine Corplogo square.png', imageinfo: [{ thumburl: 'https://static.wikia.nocookie.net/lol/kc.png' }] }, '-1': { title: 'File:G2 Esportslogo square.png', missing: '' }, 2: { title: 'File:G2 Esportslogo profile.png', imageinfo: [{ thumburl: 'https://static.wikia.nocookie.net/lol/g2.png' }] }, 3: { title: 'File:Pirate.png', imageinfo: [{ thumburl: 'https://ailleurs.example/x.png' }] } } } }) };
+    if (decodeURIComponent(u).includes('TournamentRosters')) return { ok: true, status: 200, json: async () => ({ cargoquery: [{ title: { team: 'Karmine Corp', league: 'LoL EMEA Championship', short: 'KC', image: 'Karmine Corplogo profile.png' } }, { title: { team: 'G2 Esports', league: 'LoL EMEA Championship', short: 'G2', image: 'G2 Esportslogo profile.png' } }, { title: { team: 'TBD', league: 'LoL EMEA Championship' } }] }) };
     return { ok: true, status: 200, json: async () => ({ cargoquery: rows.map(title => ({ title })) }) };
   }
   const login = u.match(/live_user_(\w+)-/)[1];
@@ -41,6 +42,7 @@ const fetchFn = async (u, o) => {
   assert.deepStrictEqual(w.view().live.map(x => [x.id, x.role, x.since]), [['Busio', 'Support', t]]);
   assert.strictEqual(w.view().n, 3);
   assert.deepStrictEqual(changes, [['busiolol']]);
+  assert.deepStrictEqual(w.view().logos, { KC: 'https://static.wikia.nocookie.net/lol/kc.png', G2: 'https://static.wikia.nocookie.net/lol/g2.png' }, 'logo « square » d\'abord, sinon « profile » ; seulement Leaguepedia');
   // Caps lance son stream ; Busio garde l'heure où on l'a vu en live
   const t0 = t; t += 4 * 60e3; live = new Set(['busiolol', 'caps']);
   const before = calls;
@@ -58,5 +60,12 @@ const fetchFn = async (u, o) => {
   const w3 = new S.StreamWatcher({ dir, fetchFn: down, now: () => t });
   await w3.scan();
   assert.deepStrictEqual(w3.view().live.map(x => x.login), ['caps', 'busiolol']);
+  // revérification des lives chaque minute : Caps a coupé son stream
+  live = new Set(['busiolol']);
+  const w4 = new S.StreamWatcher({ dir, fetchFn, now: () => t, onChange: v => changes.push(v.live.map(x => x.login)) });
+  const b4 = calls;
+  await w4.recheck();
+  assert.strictEqual(calls - b4, 2, 'seulement les 2 chaînes en live');
+  assert.deepStrictEqual(w4.view().live.map(x => x.login), ['busiolol']);
   console.log('✅ Streams des pros (Leaguepedia, aperçus Twitch) : tests OK');
 })().catch(e => { console.error(e); process.exit(1); });

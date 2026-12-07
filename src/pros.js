@@ -66,7 +66,8 @@ async function fetchDict(fetchFn, opts = {}) {
   }, opts.max || 12000);
   const out = [];
   for (const t of rows) {
-    const league = teams.get(String(t.team || ''));
+    const tm = teams.get(String(t.team || ''));
+    const league = tm && tm.league;
     if (!league || !LP.active(t)) continue; // joueurs en activité des ligues majeures
     const ids = parseSoloq(t.sq);
     if (!t.id || !Object.keys(ids).length) continue;

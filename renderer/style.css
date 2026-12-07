@@ -1580,3 +1580,30 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .st-o b { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-o span { color: var(--muted); font-size: 11.5px; }
 .st-dot { width: 7px; height: 7px; border-radius: 50%; background: #eb0400; box-shadow: 0 0 8px rgba(235, 4, 0, .7); flex: none; }
+.dash-row.two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+@media (max-width: 1320px) { .dash-row.two { grid-template-columns: 1fr 1fr; } }
+/* logos des équipes (1.6.70) */
+.st-team.logo, .sel-pav.logo, .st-mini.logo { background: rgba(255, 255, 255, .06); box-shadow: none; border: 1px solid rgba(255, 255, 255, .1); overflow: hidden; }
+.st-team.logo img, .sel-pav.logo img, .st-mini.logo img { width: 78%; height: 78%; object-fit: contain; display: block; }
+.st-pipmeta .st-team.logo { background: rgba(10, 8, 16, .6); }
+.st-mini { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 800 7px Manrope, sans-serif; color: #0d1113; background: var(--c); }
+/* stream en direct sur l'accueil (1.6.70) : lecteur Twitch muet, un clic ouvre Twitch */
+.st-livebox { background: #17121f center / cover no-repeat; }
+.st-frame { position: absolute; inset: 0; z-index: 0; }
+.st-frame webview { width: 100%; height: 100%; display: flex; border: 0; }
+.st-click { position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.st-livebox .st-live, .st-livebox .st-pipmeta { z-index: 3; pointer-events: none; }
+.st-livebox:hover { box-shadow: 0 0 0 2px #9146ff, 0 12px 30px rgba(145, 70, 255, .35); }
+/* top 3 de l'accueil (1.6.70) : les trois lignes remplissent toute la carte, à la hauteur des stats */
+.dt-rk { display: none; }
+.dash-up .dash-top { gap: 8px; }
+.dash-up .dash-top .dt-row { flex: 1 1 0; min-height: 64px; padding: 10px 14px; gap: 12px; border-radius: 14px; }
+.dash-up .dash-top .dt-bg { opacity: .5; object-position: 65% 20%; }
+.dash-up .dash-top .dt-row::before { background: linear-gradient(90deg, rgba(20, 25, 29, .95) 30%, rgba(20, 25, 29, .55)); }
+.dash-up .dash-top .dt-rk { display: block; position: relative; font: 800 22px Manrope, sans-serif; color: rgba(255, 255, 255, .22); width: 16px; text-align: center; flex: none; }
+.dash-up .dash-top .dt-row:first-of-type .dt-rk { color: #c3ec7f; }
+.dash-up .dash-top .dt-ico { width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .08); }
+.dash-up .dash-top .dt-t b { font: 800 16px Manrope, sans-serif; }
+.dash-up .dash-top .dt-t span, .dash-up .dash-top .dt-w span { font-size: 12.5px; }
+.dash-up .dash-top .dt-w b { font-size: 18px; }
+.dash-up .dash-top .dash-none { flex: 1; display: grid; place-items: center; }

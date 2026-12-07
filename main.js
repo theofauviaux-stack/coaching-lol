@@ -1110,10 +1110,14 @@ function drillSet(patch) { if (!drill) return; Object.assign(drill, patch); refr
 const drillSleep = ms => new Promise(r => setTimeout(r, ms));
 function overlayOpen(title) {
   const { screen } = require('electron');
-  const wa = screen.getPrimaryDisplay().workArea;
+  // l'écran du jeu (celui de la souris : on vient de lancer la partie), pas forcément l'écran principal (1.6.70)
+  const disp = (() => { try { return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()); } catch (e) { return screen.getPrimaryDisplay(); } })();
+  const wa = disp.workArea;
   const W = 300, H = 470; // zone transparente sous la note : invisible et sans clic
   if (!overlayWin || overlayWin.isDestroyed()) {
     overlayWin = new BrowserWindow({
+      // Mac (1.6.70) : une fenêtre « panel » (NSPanel) peut flotter au-dessus d'un jeu en plein écran
+      ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
       width: W, height: H, x: wa.x + wa.width - W - 16, y: wa.y + Math.round(wa.height * 0.2), show: false, frame: false, transparent: true,
       resizable: false, movable: false, minimizable: false, maximizable: false, focusable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true,
       title: 'Coaching LoL · exercice', backgroundColor: '#00000000',
@@ -3223,7 +3227,8 @@ function createWindow() {
     backgroundColor: '#101316',
     title: 'Coaching LoL',
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+    // webviewTag (1.6.70) : le stream d'un pro en direct sur l'accueil (lecteur Twitch, seulement player.twitch.tv)
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true }
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.on('blur', () => { blurredAt = Date.now(); });
@@ -3231,6 +3236,22 @@ function createWindow() {
   win.on('focus', () => { blurredAt = null; });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }
+
+// lecteur Twitch de l'accueil (1.6.70) : seul player.twitch.tv peut s'ouvrir dans une <webview>, sans accès à l'app ;
+// tout lien qui en sort part dans le navigateur
+const TWITCH_PLAYER = /^https:\/\/player\.twitch\.tv\//;
+app.on('web-contents-created', (e, contents) => {
+  contents.on('will-attach-webview', (ev, prefs, params) => {
+    if (!TWITCH_PLAYER.test(String(params.src || ''))) { ev.preventDefault(); return; }
+    delete prefs.preload;
+    prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true; prefs.webSecurity = true;
+    params.partition = 'twitch';
+  });
+  if (contents.getType() === 'webview') {
+    contents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+    contents.on('will-navigate', (ev, url) => { if (!TWITCH_PLAYER.test(url)) { ev.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  }
+});
 
 // tests : chaque instance a son propre dossier Chromium (plusieurs apps lancées en même temps)
 if (process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_DATA) app.setPath('userData', path.join(process.env.COACHING_LOL_DATA, 'chromium'));
