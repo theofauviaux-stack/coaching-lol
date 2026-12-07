@@ -72,5 +72,6 @@ contextBridge.exposeInMainWorld('api', {
   claudeDismiss: (id, t) => ipcRenderer.invoke('claude:dismiss', { id, t }),
   onChampSelect: cb => ipcRenderer.on('champselect', (e, v) => cb(v)),
   onStreams: cb => ipcRenderer.on('streams', (e, v) => cb(v)),
+  onProsLive: cb => ipcRenderer.on('prosLive', (e, v) => cb(v)),
   onData: cb => ipcRenderer.on('data:changed', (e, v) => cb(v))
 });

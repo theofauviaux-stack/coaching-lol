@@ -88,6 +88,14 @@ Sur l'accueil (joueur et coach) : « Counterpicks » ouvre le tableau des 24 ADC
   - Paramètres › Général › « Matchups (Counterpicks) » : état (parties lues aujourd'hui, duels sur 30 jours, erreurs par région), pause et reprise.
 - Tests : `tests/adcs.js`, `tests/matchups.js` (faux serveur Riot : régions, parties vues une fois, fenêtre, quota, picks), `tests/e2e-matchups.js` (collecte dans l'app, pause, fiche, envoi au serveur) et la phase joueur de `tests/e2e-entrainement.js` (fiche reçue par le serveur).
 
+## Pros en direct (1.6.72 ; streams depuis la 1.6.68)
+- **Parties en cours des pros** (`src/prolive.js`, ordinateur du coach) : spectator-v5 sur les comptes des pros reconnus par le suivi des pros (Challenger et Grand Maître de chaque région). Au plus un appel toutes les 5 s par serveur ; compte qui a joué ces 6 dernières heures revu toutes les 4 min, les autres toutes les 20 min ; partie trouvée revue toutes les 2 min. Rangs des 10 joueurs : listes Challenger / Grand Maître lues par la collecte (avec victoires et défaites depuis la 1.6.72), sinon league-v4 (gardés 30 min, 10 appels au plus par partie).
+- **Envoi aux joueurs** : par la boîte des moments clés (ligne `pros-en-direct` de chaque joueur, `coach_moments_push` / `moments_get`), sans changer le serveur ; au plus toutes les 2 min, quand la liste des parties change. Les apps des joueurs la relisent toutes les 2 min.
+- **Page « Pros en direct »** (présentation de la maquette) : onglets par poste avec le nombre de pros en partie, la partie du pro vue de son côté (bans, 10 cartes avec runes, sorts, rang, LP, winrate ; les pros marqués « NOM · ÉQUIPE », clic sur un autre pro pour voir la partie de son côté), « Voir son stream » s'il est en live sur Twitch, chrono, « Aussi en partie au poste … », pros suivis par poste et serveurs. En dessous : les streams Twitch du poste.
+- **Accueil du joueur** : le stream qui tourne, puis jusqu'à 3 pros en partie (son poste d'abord) : champion, minutes, point rouge (en partie), icône Twitch (en stream) ; un clic ouvre la partie.
+- **Builds des pros** : emblème Challenger / Grand Maître (images de Riot dans `renderer/img`) à la place de « CH », et petit emblème à côté du nom d'un pro.
+- **Streams, correctif 1.6.72** : le `net.fetch` d'Electron donne une adresse finale vide après un renvoi ; l'ancien test (« pas de renvoi vers 404_preview ») voyait toutes les chaînes en live. Le renvoi n'est plus suivi (`redirect: 'manual'`) : renvoi = hors ligne.
+
 ## Pros en live (1.6.68)
 
 Les joueurs des ligues majeures (LEC, LCK, LCS, LPL) en live sur Twitch, pour les joueurs et le coach.

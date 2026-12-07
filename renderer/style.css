@@ -1617,3 +1617,43 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .sel-ab kbd { position: absolute; right: 0; bottom: 0; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 6px 0 0 0; display: grid; place-items: center; font: 800 10.5px Manrope, sans-serif; color: #0d1113; background: var(--kc, #69c3d8); }
 .sel-ab.kQ { --kc: #69c3d8; } .sel-ab.kW { --kc: #c3ec7f; } .sel-ab.kE { --kc: #f0a35e; } .sel-ab.kR { --kc: #ef8d91; }
 .dr-info .dr-place { margin-left: auto; flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* emblèmes de rang (1.6.72) */
+.rk-emb { display: inline-grid; place-items: center; flex: none; }
+.rk-emb img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .45)); }
+.sel-pav.rk-emb { background: radial-gradient(circle at 50% 60%, rgba(255, 255, 255, .08), transparent 70%) !important; box-shadow: none; }
+.sel-pav.rk-emb img { width: 118%; height: 118%; }
+.sel-prk { width: 18px; height: 18px; margin-left: 5px; vertical-align: -3px; display: inline-grid; }
+/* pros en direct (1.6.72) : la partie classée en cours d'un pro (maquette), puis ses streams */
+.pl-page .pl-card { margin-top: 2px; }
+.pl-head { gap: 14px; }
+.pl-team { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; font: 800 12px Manrope, sans-serif; color: #0d1113; background: var(--c, #69c3d8); box-shadow: 0 0 0 2px rgba(255, 255, 255, .08); overflow: hidden; }
+.pl-team.logo { background: rgba(255, 255, 255, .06); }
+.pl-team.logo img { width: 74%; height: 74%; object-fit: contain; }
+.pl-title { font-size: 22px; }
+.pl-title b { font-weight: 800; }
+.pl-title span { color: #b9a6ff; font-weight: 700; color: color-mix(in srgb, var(--text) 55%, #f0a35e); }
+.pl-stream { background: #9146ff; color: #fff; border-color: transparent; display: inline-flex; align-items: center; gap: 7px; font-weight: 700; }
+.pl-stream:hover { background: #a970ff; }
+.pl-clock { font: 800 28px Manrope, sans-serif; color: #ef8d91; letter-spacing: .02em; min-width: 92px; text-align: right; }
+.lvc-card.pro .lvc-me { background: var(--accent); color: #0d1113; }
+.lvc-card.pro:not(.me) { cursor: pointer; }
+.lvc-card.pro:not(.me) .lvc-me { background: rgba(195, 236, 127, .25); color: var(--accent); }
+.pl-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 2px 4px; }
+.pl-chip { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pl-chip .faint { font-size: 11.5px; }
+.pl-h2 { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 2px; font: 800 17px Manrope, sans-serif; }
+/* accueil : les pros en partie sous le stream */
+.pl-mini { gap: 6px; }
+.pl-row { position: relative; overflow: hidden; display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 9px; border: 0; border-radius: 11px; background: var(--panel-2); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.pl-row:hover { box-shadow: 0 0 0 1px var(--accent); }
+.pl-rbg { position: absolute; inset: 0; pointer-events: none; }
+.pl-rbg img { width: 100%; height: 100%; object-fit: cover; object-position: 70% 20%; opacity: .35; }
+.pl-rbg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(27, 33, 38, .96) 30%, rgba(27, 33, 38, .6)); }
+.pl-rico { position: relative; width: 30px; height: 30px; border-radius: 8px; flex: none; }
+.pl-rt { position: relative; display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pl-rt b { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+.pl-rt > span { font-size: 11px; color: #aab2b6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-rtag { position: relative; display: flex; align-items: center; gap: 6px; flex: none; }
+.pl-tw { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #9146ff; color: #fff; }
+.pl-chip { background: rgba(255, 255, 255, .06) !important; color: var(--text) !important; border: 1px solid var(--line-2) !important; }
+.pl-chip:hover { border-color: var(--accent) !important; }

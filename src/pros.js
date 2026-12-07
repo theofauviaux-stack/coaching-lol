@@ -238,6 +238,7 @@ class ProTracker {
       g.r = region;
       g.rid = t.rid;
       if (t.pro) { g.who = t.pro.id; g.team = t.pro.short || t.pro.team; g.lg = t.pro.league || ''; g.pro = 1; } else { g.who = t.rid.split('#')[0] || 'Challenger'; g.lp = t.lp; }
+      g.tier = t.tier || ''; // C : Challenger, G : Grand Maître (emblème dans les builds, 1.6.72)
       const L = (this.data.games[g.c] = this.data.games[g.c] || []);
       if (!L.some(x => x.m === g.m && x.rid === g.rid)) L.push(g);
       L.sort((a, b) => (b.pro || 0) - (a.pro || 0) || b.at - a.at);

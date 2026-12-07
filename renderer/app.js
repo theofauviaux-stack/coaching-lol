@@ -519,7 +519,7 @@ function pages() {
     { id: 'accueil', label: 'Accueil', ico: 'home', sec: 'Espace' },
     { id: 'dashboard', label: 'Tableau de bord', ico: 'dashboard', sec: 'Espace' },
     { id: 'draft', label: 'Sélection', ico: 'sword', sec: 'Espace', badge: inChampSelect() ? '●' : 0 },
-    { id: 'streams', label: 'Pros en live', ico: 'video', sec: 'Espace' },
+    { id: 'streams', label: 'Pros en direct', ico: 'video', sec: 'Espace' },
     { id: 'parties', label: 'Parties', ico: 'games', sec: 'Espace' },
     { id: 'seances', label: 'Séances', ico: 'sessions', sec: 'Espace' },
     { id: 'cours', label: 'Cours', ico: 'graduation', sec: 'Espace', badge: Cours.badge() },
@@ -2533,14 +2533,17 @@ function liveChip(p) {
 }
 const ownerName = pid => { const p = D().players.find(y => y.id === pid); return p ? gameName(p) : '?'; };
 // chaque joueur en carte (1.6.67) : le champion en fond (écran de chargement), les infos par-dessus
-function liveRow(x, mirror = false) {
+function liveRow(x, mirror = false, o = null) {
   const games = x.rank ? x.rank.wins + x.rank.losses : 0;
   const wr = games ? Math.round(x.rank.wins / games * 100) : null;
   const name = x.hidden ? '<span class="faint">Joueur masqué</span>' : `${esc(x.gameName)}`;
-  const tag = x.smurf ? `Smurf de ${esc(ownerName(x.playerId))}` : x.playerId ? 'Ton joueur' : '';
-  return `<div class="lv-row lvc-card ${x.playerId ? 'me' : ''} ${mirror ? 'mirror' : ''}" ${x.playerId ? `data-action="open-player" data-id="${x.playerId}" data-tip="Ouvrir son tableau de bord"` : `data-tip="${esc(x.hidden ? 'Joueur masqué' : x.gameName + '#' + x.tagLine)}"`}>
+  // o (pros en direct, 1.6.72) : { tag, me, attrs } à la place de « Ton joueur »
+  const tag = o ? o.tag || '' : x.smurf ? `Smurf de ${esc(ownerName(x.playerId))}` : x.playerId ? 'Ton joueur' : '';
+  const me = o ? !!o.me : !!x.playerId;
+  const attrs = o && o.attrs ? o.attrs : x.playerId ? `data-action="open-player" data-id="${x.playerId}" data-tip="Ouvrir son tableau de bord"` : `data-tip="${esc(x.hidden ? 'Joueur masqué' : x.gameName + '#' + x.tagLine)}"`;
+  return `<div class="lv-row lvc-card ${me ? 'me' : ''} ${o && o.tag ? 'pro' : ''} ${mirror ? 'mirror' : ''}" ${attrs}>
     ${x.champion ? `<img class="lvc-img" src="${loadingUrl(x.champion, 0)}" alt="">` : '<span class="lvc-img"></span>'}
-    ${tag ? `<span class="lvc-me" data-tip="${tag}">${tag}</span>` : ''}
+    ${tag ? `<span class="lvc-me" data-tip="${esc(tag)}">${esc(tag)}</span>` : ''}
     <div class="lvc-info">
       <div class="lvc-kit">${perkImg(x.keystone, 'lvc-key')}${perkImg(x.subStyle, 'lvc-sub')}<span class="spacer"></span>${spellImg(x.spells[0])}${spellImg(x.spells[1])}</div>
       ${x.position ? `<span class="lv-pos">${LANE[x.position] || ''}</span>` : ''}
@@ -2647,6 +2650,10 @@ function runePage(pg) {
   </div>`;
 }
 // parties des pros (et des meilleurs Challenger) sur ce champion, à ce poste d'abord
+// emblèmes des rangs du haut (1.6.72) : Challenger, Grand Maître, Maître (images de Riot, dans l'app)
+const APEX = { C: { n: 'Challenger', f: 'challenger' }, G: { n: 'Grand Maître', f: 'grandmaster' }, M: { n: 'Maître', f: 'master' } };
+const APEX_OF = { CHALLENGER: 'C', GRANDMASTER: 'G', MASTER: 'M' };
+function rankEmblem(t, cls = '') { const a = APEX[t]; return a ? `<span class="rk-emb ${cls}" data-tip="${esc(a.n)}"><img src="img/rang-${a.f}.png" alt="${esc(a.n)}"></span>` : ''; }
 function proGames(id, lane) {
   const all = ((D().settings.pros || {}).games || {})[id] || [];
   const here = all.filter(g => !g.ro || g.ro === Draft.ROLE_KEY[lane]);
@@ -2681,8 +2688,8 @@ function buildsPanel(id, lane, mine) {
       ${pros.length ? pros.map(g => {
         const key = g.m + '|' + g.rid, tc = g.pro ? teamColor(g.team) : '#7d8790';
         return `<button class="sel-pro${state.draftPro === key ? ' on' : ''} ${g.w ? 'win' : 'loss'}" data-action="draft-pro" data-id="${esc(key)}" data-tip="${esc((g.rid || '') + ' · ' + (g.w ? 'victoire' : 'défaite') + ' · ' + g.dur + ' min' + (g.vs ? ' contre ' + champLabel(g.vs) : ''))}">
-          ${g.pro && teamLogoUrl(g.team) ? teamBadge(g.team, 'sel-pav') : `<span class="sel-pav" style="--c:${tc}">${esc(g.pro ? (g.team || '?').slice(0, 4) : 'CH')}</span>`}
-          <span class="sel-ptxt"><b>${esc(g.who)}</b><span>${agoFr(g.at)} · ${REG_FR[g.r] || ''}${g.pro ? (g.lg ? ' · ' + esc(g.lg) : '') : ' · Challenger'}</span></span>
+          ${g.pro ? (teamLogoUrl(g.team) ? teamBadge(g.team, 'sel-pav') : `<span class="sel-pav" style="--c:${tc}">${esc((g.team || '?').slice(0, 4))}</span>`) : rankEmblem(g.tier || 'C', 'sel-pav')}
+          <span class="sel-ptxt"><b>${esc(g.who)}${g.pro && APEX[g.tier] ? rankEmblem(g.tier, 'sel-prk') : ''}</b><span>${agoFr(g.at)} · ${REG_FR[g.r] || ''}${g.pro ? (g.lg ? ' · ' + esc(g.lg) : '') : ' · ' + APEX[g.tier || 'C'].n}</span></span>
           <span class="sel-pkda">${g.k}/${g.d}/${g.a}</span>
           <span class="sel-sitems">${g.pg ? perkImg(g.pg.k, 'sel-mini round') : ''}${(g.o && g.o.length ? g.o : g.it).filter(it => (s.itemCats || {})[it] !== 'boots').slice(0, 3).map(it => itemIco(it, 'sel-mini')).join('')}</span></button>`;
       }).join('') : `<p class="muted small">Pas encore de partie de pro ou de Challenger sur ${esc(champLabel(id))} : l’app du coach relit leurs parties classées toutes les 3 h.</p>`}
@@ -2892,18 +2899,26 @@ function streamTile(x, big) {
 // format (un pro de son poste d'abord), les autres en dessous ; « Tous les streams » ouvre la page
 function streamsCard(role) {
   const S = STREAMS(), live = S.live || [];
-  if (!live.length) return ''; // personne en live : pas de carte (1.6.70)
-  const x = live.find(y => y.role === role) || live[0];
+  const games = proInGame(role);
+  const inGame = games.concat(proInGame(null).filter(it => !games.some(y => y.key === it.key))).slice(0, 3); // son poste d'abord
+  if (!live.length && !inGame.length) return ''; // personne en live ni en partie : pas de carte (1.6.70)
+  const x = live.find(y => y.role === role) || live[0] || null;
   const others = x ? live.filter(y => y !== x).sort((a, b) => (b.role === role) - (a.role === role)).slice(0, 3) : [];
-  return `<section class="dash-card st-card"><div class="st-h"><h3>${icon('video', 16)} Pros en live</h3><span class="spacer"></span>${live.length ? `<span class="st-count"><span class="pulse"></span>${live.length}</span>` : ''}</div>
+  const mins = it => Math.floor(gameSecs(it.g.startTime, it.g.length, it.g.fetchedAt) / 60);
+  // 1.6.72 : sous le stream, les pros du poste en partie classée (comme la maquette « Pros en direct »)
+  const rows = inGame.length ? `<div class="st-others pl-mini">${inGame.map(it => { const st = proStream(it.x.pro); return `<button class="pl-row" data-action="pl-open" data-id="${esc(it.key)}" data-v="${esc(it.x.pro.role)}" data-tip="${esc('Voir la partie de ' + it.x.pro.id + ' (' + (it.g.reg || '') + ')')}">
+        ${it.x.champion ? `<span class="pl-rbg" aria-hidden="true"><img src="${splashUrl(it.x.champion, 0)}" alt=""></span>${img(it.x.champion, 'pl-rico')}` : ''}
+        <span class="pl-rt"><b>${esc(it.x.pro.id)} ${teamBadge(it.x.pro.short || it.x.pro.team, 'st-mini')}</b><span>${it.x.champion ? champ(it.x.champion) + ' · ' : ''}${mins(it)} min</span></span>
+        <span class="pl-rtag" data-tip="${st ? 'En partie classée et en stream sur Twitch' : 'En partie classée'}"><i class="st-dot" aria-label="En partie"></i>${st ? `<b class="pl-tw" aria-label="Stream">${icon('video', 12)}</b>` : ''}</span></button>`; }).join('')}</div>`
+    : others.length ? `<div class="st-others">${others.map(y => `<button class="st-o" data-action="open-stream" data-v="${esc(y.login)}" data-tip="${esc('Ouvrir le stream de ' + y.id + ' sur Twitch')}"><i class="st-dot"></i>${teamBadge(y.team, 'st-mini')}<b>${esc(y.id)}</b><span>${esc(y.role)}</span></button>`).join('')}</div>` : '';
+  return `<section class="dash-card st-card"><div class="st-h"><h3>${icon('video', 16)} Pros en direct</h3><span class="spacer"></span><span class="st-count"><span class="pulse"></span>${live.length + inGame.length}</span></div>
     ${x ? `<div class="st-pip st-livebox" style="background-image:url('${twPreview(x.login, 440, 248)}')">
         <div class="st-frame" data-keep data-src="${esc(twPlayer(x.login))}"></div>
         <button class="st-click" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch (chat, son)')}" aria-label="${esc('Ouvrir le stream de ' + x.id)}"></button>
         <span class="st-live"><i></i>Live</span>
-        <span class="st-pipmeta">${teamBadge(x.team)}<span><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ' · ' + esc(x.league) : ''}</span></span></span></div>
-      ${others.length ? `<div class="st-others">${others.map(y => `<button class="st-o" data-action="open-stream" data-v="${esc(y.login)}" data-tip="${esc('Ouvrir le stream de ' + y.id + ' sur Twitch')}"><i class="st-dot"></i>${teamBadge(y.team, 'st-mini')}<b>${esc(y.id)}</b><span>${esc(y.role)}</span></button>`).join('')}</div>` : ''}`
-      : `<div class="dash-none">${S.n ? `Aucun pro des ligues majeures en live sur Twitch pour le moment (${S.n} chaînes suivies).` : 'Chargement des streams des pros…'}</div>`}
-    <button class="dash-link" data-action="go" data-page="streams">Tous les streams ${icon('arrow', 14)}</button></section>`;
+        <span class="st-pipmeta">${teamBadge(x.team)}<span><b>${esc(x.id)}</b><span>${esc(x.role)}${x.league ? ' · ' + esc(x.league) : ''}</span></span></span></div>` : ''}
+    ${rows}
+    <button class="dash-link" data-action="go" data-page="streams">Tous les pros en direct ${icon('arrow', 14)}</button></section>`;
 }
 // sur l'accueil du coach : les pros en live, 4 au plus
 function streamsStrip(role) {
@@ -2915,17 +2930,76 @@ function streamsStrip(role) {
       <span class="st-count"><span class="pulse"></span>${live.length} en live</span><button class="dash-link" data-action="go" data-page="streams">Tous les streams ${icon('arrow', 14)}</button></div>
     ${list.length ? `<div class="st-row">${list.map(x => streamTile(x)).join('')}</div>` : `<div class="dash-none">Aucun pro en live sur Twitch pour le moment (${S.n} chaînes suivies).</div>`}</section>`;
 }
+// ======================================================================== pros en direct (1.6.72)
+// Les parties classées en cours des pros (vues par l'app du coach, clé Riot) ; en dessous, leurs streams Twitch.
+const PL = () => D().prosLive || null;
+const PL_ROLE = { Top: 'Top', Jungle: 'Jungle', Mid: 'Mid', ADC: 'ADC', Support: 'Support' };
+const PL_LANE_FR = { Top: 'tops', Jungle: 'junglers', Mid: 'mids', ADC: 'ADC', Support: 'supports' };
+// pros en partie : [{ key, g, x }] (x : le pro dans la partie), les parties les plus récentes d'abord
+function proInGame(role) {
+  const L = PL();
+  const out = [];
+  for (const g of (L && L.games) || []) {
+    if (gameSecs(g.startTime, g.length, g.fetchedAt) > 75 * 60) continue; // vue trop ancienne : partie sûrement finie
+    for (const x of g.allies.concat(g.enemies)) if (x.pro && (!role || x.pro.role === role)) out.push({ key: g.gameId + '|' + x.puuid, g, x });
+  }
+  return out;
+}
+const proStream = pr => (STREAMS().live || []).find(s => s.id === pr.id) || null;
+// la partie vue depuis l'équipe du pro choisi (son équipe à gauche)
+function proSide(g, x) {
+  if (x.teamId === g.teamId) return g;
+  return Object.assign({}, g, { teamId: x.teamId, allies: g.enemies, enemies: g.allies, bans: { allies: g.bans.enemies, enemies: g.bans.allies } });
+}
+function proLiveCard(it) {
+  const g = proSide(it.g, it.x), x = it.x, pr = x.pro, st = proStream(pr);
+  const side = t => (t === 100 ? 'bleu' : 'rouge');
+  const bans = list => (list.length ? list.map(c => img(c, 'lv-ban')).join('') : '<span class="faint tiny">aucun ban</span>');
+  const enemySide = g.teamId === 100 ? 200 : 100;
+  const started = g.startTime ? 'commencée à ' + new Date(g.startTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : 'écran de chargement';
+  const row = (y, mirror) => liveRow(y, mirror, y.pro
+    ? { tag: (y.pro.id + (y.pro.short ? ' · ' + y.pro.short : '')).toUpperCase(), me: y.puuid === x.puuid, attrs: y.puuid === x.puuid ? `data-tip="${esc(y.gameName + '#' + y.tagLine)}"` : `data-action="pl-sel" data-id="${esc(g.gameId + '|' + y.puuid)}" data-tip="${esc('Voir la partie du côté de ' + y.pro.id)}"` }
+    : { attrs: `data-tip="${esc(y.hidden ? 'Joueur masqué' : y.gameName + '#' + y.tagLine)}"` });
+  return `<div class="lv-card lvc pl-card">${x.champion ? `<div class="lvc-bg" aria-hidden="true"><img src="${splashUrl(x.champion, 0)}" alt=""></div>` : ''}
+    <div class="lv-head pl-head">
+      ${teamBadge(pr.short || pr.team, 'pl-team')}
+      <div><div class="lv-title pl-title"><b>${esc(pr.id)}</b><span>${pr.team ? ' · ' + esc(pr.team) : ''} · ${esc(pr.role)}</span></div>
+        <div class="muted small">Classée Solo/Duo · ${esc(g.reg || g.platformId)}${x.champion ? ' · ' + champ(x.champion) : ''} · ${started}</div></div>
+      <span class="spacer"></span>
+      ${st ? `<button class="btn pl-stream" data-action="open-stream" data-v="${esc(st.login)}" data-tip="${esc('Ouvrir le stream de ' + pr.id + ' sur Twitch')}">${icon('video', 15)} Voir son stream</button>` : ''}
+      <div class="lv-clock pl-clock" ${clockAttrs(g)}>${fmtGame(gameSecs(g.startTime, g.length, g.fetchedAt))}</div>
+    </div>
+    <div class="lvc-top"><span class="lv-bans" data-tip="Champions bannis par son équipe">${bans(g.bans.allies)}</span>
+      <div><div class="lvc-sides"><span class="b ${side(g.teamId)}">Son équipe · côté ${side(g.teamId)}</span><span class="r ${side(enemySide)}">Adversaires · côté ${side(enemySide)}</span></div><div class="lvc-bar ${side(g.teamId)}"></div></div>
+      <span class="lv-bans" data-tip="Champions bannis par les adversaires">${bans(g.bans.enemies)}</span></div>
+    <div class="lvc-teams"><div class="lvc-team lvc-blue">${g.allies.map(y => row(y)).join('')}</div><div class="lvc-vs">VS</div><div class="lvc-team lvc-red">${g.enemies.map(y => row(y, true)).join('')}</div></div>
+  </div>`;
+}
 function pageStreams() {
-  const S = STREAMS(), live = S.live || [];
+  const L = PL(), S = STREAMS(), live = S.live || [];
   const p = isCoach() ? null : player();
-  const cur = state.stLane || (p && live.some(x => x.role === p.role) ? p.role : 'Tous');
-  const list = cur === 'Tous' ? live : live.filter(x => x.role === cur);
-  const n = r => (r === 'Tous' ? live.length : live.filter(x => x.role === r).length);
-  return `<div class="st-page"><header class="dash-head"><div><h1>Pros en live</h1><div class="sub">Les joueurs des ligues majeures (LEC, LCK, LCS, LPL) en live sur Twitch${S.n ? ` · ${S.n} chaînes suivies (Leaguepedia)` : ''} · vérifié toutes les 4 min · un clic ouvre le stream</div></div><span class="spacer"></span>
-      <div class="am-roles">${['Tous'].concat(ST_LANES).map(r => `<button class="${r === cur ? 'on' : ''}" data-action="st-lane" data-v="${r}">${r} <span class="st-n">${n(r)}</span></button>`).join('')}</div></header>
+  const all = proInGame(null);
+  const n = r => all.filter(it => it.x.pro.role === r).length;
+  const mine = p && PL_ROLE[p.role] ? p.role : null;
+  const cur = state.stLane && ST_LANES.includes(state.stLane) ? state.stLane : mine && n(mine) ? mine : ST_LANES.find(r => n(r)) || mine || 'Support';
+  const here = all.filter(it => it.x.pro.role === cur);
+  const sel = here.find(it => it.key === state.plSel) || here[0] || null;
+  const others = here.filter(it => it !== sel);
+  const followed = L && L.n ? L.n[cur] || 0 : 0;
+  const upd = L && L.at ? 'mis à jour ' + ago(L.at) : 'mis à jour toutes les 2 min';
+  const streams = live.filter(x => x.role === cur);
+  const streamsOther = streams.length ? [] : live;
+  return `<div class="st-page pl-page"><header class="dash-head"><div><h1>Pros en direct</h1><div class="sub">Les pros des ligues majeures en partie classée en ce moment, poste par poste · ${esc(upd)}</div></div><span class="spacer"></span>
+      <div class="am-roles">${ST_LANES.map(r => `<button class="${r === cur ? 'on' : ''}" data-action="st-lane" data-v="${r}">${r} <span class="st-n">${n(r)}</span></button>`).join('')}</div></header>
+    ${!L ? `<div class="empty lv-empty">${icon('video', 26)}<b>Les parties des pros arrivent de l'app du coach.</b><span>Elle les cherche avec sa clé Riot (comptes des pros reconnus parmi les Challenger et Grand Maître) et les envoie toutes les 2 min. Les streams Twitch sont dessous.</span></div>`
+      : sel ? proLiveCard(sel)
+      : `<div class="empty lv-empty">${icon('video', 26)}<b>Aucun pro ${esc(cur)} en partie classée en ce moment.</b><span>${all.length ? `En partie sur d'autres postes : ${ST_LANES.filter(r => n(r)).map(r => `${n(r)} ${esc(r)}`).join(', ')}.` : 'La page se met à jour toute seule dès qu\'un pro lance une partie.'}</span></div>`}
+    ${L ? `<div class="pl-foot"><span class="faint small">Aussi en partie au poste ${esc(cur)} :</span>${others.length ? others.map(it => `<button class="chip pl-chip" data-action="pl-sel" data-id="${esc(it.key)}">${teamBadge(it.x.pro.short || it.x.pro.team, 'st-mini')}<b>${esc(it.x.pro.id)}</b>${it.x.champion ? `<span class="faint">${champ(it.x.champion)}</span>` : ''}</button>`).join('') : '<span class="chip">aucun autre pour le moment</span>'}
+      <span class="spacer"></span><span class="faint small">${followed} ${esc(PL_LANE_FR[cur] || cur)} pros suivis${L.regions && L.regions.length ? ' (' + L.regions.map(esc).join(', ') + ')' : ''}</span></div>` : ''}
+    <h2 class="pl-h2">${icon('video', 18)} En stream sur Twitch <span class="faint small">${streams.length ? esc(cur) : 'tous les postes'} · ${S.n ? S.n + ' chaînes suivies, vérifiées toutes les 4 min' : 'chargement'}</span></h2>
     ${!S.n ? `<div class="empty lv-empty">${icon('video', 26)}<b>Liste des streams en cours de chargement.</b><span>Les chaînes Twitch des joueurs pros viennent de Leaguepedia ; il faut une connexion à Internet.</span></div>`
-      : list.length ? `<div class="st-grid">${list.map(x => streamTile(x, true)).join('')}</div>`
-      : `<div class="empty lv-empty">${icon('video', 26)}<b>Aucun pro${cur === 'Tous' ? '' : ' ' + esc(cur)} en live pour le moment.</b><span>La page se met à jour toute seule dès qu'un pro lance son stream. Les joueurs de LCK et de LPL streament surtout sur des sites coréens et chinois, pas sur Twitch.</span></div>`}</div>`;
+      : (streams.length || streamsOther.length) ? `<div class="st-grid">${(streams.length ? streams : streamsOther).map(x => streamTile(x, true)).join('')}</div>`
+      : `<div class="empty lv-empty">${icon('video', 26)}<b>Aucun pro en live sur Twitch pour le moment.</b><span>Les joueurs de LCK et de LPL streament surtout sur des sites coréens et chinois, pas sur Twitch.</span></div>`}</div>`;
 }
 
 const PAGES = { cours: () => Cours.page(), streams: pageStreams, draft: pageDraft, entrainement: pageEntrainement, accueil: pageAccueil, direct: pageDirect, analyses: pageAnalyses, dashboard: pageDashboard, parties: pageParties, seances: pageSeances, objectifs: pageObjectifs, joueurs: pageJoueurs, parametres: pageParametres };
@@ -3073,7 +3147,9 @@ document.addEventListener('click', async e => {
     case 'memo-ref': state.memoRef = state.memoRef === el.dataset.id ? null : el.dataset.id; chooseSkin(state.memoRef); memoAgain(); break;
     case 'memo-skin': chooseSkin(state.memoRef, true); memoAgain(); break;
     case 'open-stream': window.api.openExternal('https://www.twitch.tv/' + encodeURIComponent(el.dataset.v)); break;
-    case 'st-lane': state.stLane = el.dataset.v; render(); break;
+    case 'st-lane': state.stLane = el.dataset.v; state.plSel = null; render(); break;
+    case 'pl-sel': state.plSel = el.dataset.id; render(); break;
+    case 'pl-open': state.stLane = el.dataset.v; state.plSel = el.dataset.id; state.page = 'streams'; render(); $('#page').scrollTop = 0; break;
     case 'mp-lane': state.mpLane = el.dataset.v; if ($('#modal').classList.contains('hidden') || !$('#modal-box .mp-list')) { openModal(memoProgressModal()); $('#modal-box').style.width = '820px'; } else { morph($('#modal-box'), memoProgressModal()); hookImages(); } break;
     case 'draft-pick': state.draftSel = id; state.draftStyle = null; state.draftPro = null; if (!inChampSelect()) state.draftQ = ''; render(); break;
     case 'draft-lane': state.draftLane = el.dataset.v; render(); break;
@@ -3661,6 +3737,12 @@ window.api.onLiveResult(r => { if (isCoach()) showResult(r); }); // jamais chez 
 window.api.onStreams(v => {
   if (!state.data || state.data.locked) return;
   state.data.streams = v;
+  if (['accueil', 'streams'].includes(state.page) && !isTyping() && $('#modal').classList.contains('hidden')) render();
+});
+// pros en direct (1.6.72) : reçus de l'app du coach toutes les 2 min (joueur relié)
+window.api.onProsLive(v => {
+  if (!state.data || state.data.locked) return;
+  state.data.prosLive = v;
   if (['accueil', 'streams'].includes(state.page) && !isTyping() && $('#modal').classList.contains('hidden')) render();
 });
 // aperçus des streams : rafraîchis toutes les 2 min (Twitch les renouvelle toutes les quelques minutes)

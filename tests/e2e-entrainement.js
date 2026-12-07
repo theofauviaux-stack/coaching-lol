@@ -119,10 +119,37 @@ function streamsFile() {
     { id: 'Caps', team: 'G2', league: 'LEC', role: 'Mid', login: 'caps', since: t - 1800e3 }], logos: {'KC': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/2/2d/Karmine_Corplogo_square.png/revision/latest/scale-to-width-down/64?cb=20260110072726', 'G2': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/7/77/G2_Esportslogo_square.png/revision/latest/scale-to-width-down/64?cb=20210810013355', 'MKOI': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/b/bd/Movistar_KOIlogo_square.png/revision/latest/scale-to-width-down/64?cb=20240528162718', 'HLE': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/a/a6/Hanwha_Life_Esportslogo_square.png/revision/latest/scale-to-width-down/64?cb=20211024145058', 'GEN': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/e/e3/Gen.Glogo_square.png/revision/latest/scale-to-width-down/64?cb=20260114104755'} }));
   return f;
 }
+// pros en direct de test (1.6.72) : Busio (support, bleu) contre Caps (mid, rouge) en EUW, Keria (support) en KR
+function prosLiveFile() {
+  const PL = require('../src/prolive');
+  const f = path.join(DIR, 'pros-live-test.json');
+  const t = Date.now();
+  const pro = (id, short, team, league, role) => ({ id, short, team, league, role });
+  const accs = new Map([
+    ['P-busio', { puuid: 'P-busio', region: 'euw', rid: 'Busio#KC', pro: pro('Busio', 'KC', 'Karmine Corp', 'LEC', 'Support') }],
+    ['P-caps', { puuid: 'P-caps', region: 'euw', rid: 'Caps#G2', pro: pro('Caps', 'G2', 'G2 Esports', 'LEC', 'Mid') }],
+    ['P-keria', { puuid: 'P-keria', region: 'kr', rid: 'Keria#T1', pro: pro('Keria', 'T1', 'T1', 'LCK', 'Support') }]
+  ]);
+  const part = (puuid, teamId, championId, s1, s2, name, keystone, sub) => ({ puuid, teamId, championId, spell1Id: s1, spell2Id: s2, riotId: name, perks: { perkIds: [keystone], perkSubStyle: sub } });
+  const keys = { 11: 'MasterYi', 77: 'Udyr', 34: 'Anivia', 875: 'Sett', 254: 'Vi', 62: 'MonkeyKing', 107: 'Rengar', 893: 'Aurora', 28: 'Evelynn', 141: 'Kayn', 150: 'Gnar', 5: 'XinZhao', 103: 'Ahri', 145: 'Kaisa', 497: 'Rakan', 897: 'KSante', 64: 'LeeSin', 134: 'Syndra', 110: 'Varus', 111: 'Nautilus', 412: 'Thresh', 238: 'Zed', 222: 'Jinx', 157: 'Yasuo', 86: 'Garen', 121: 'Khazix', 99: 'Lux', 51: 'Caitlyn', 89: 'Leona', 122: 'Darius' };
+  const rk = (tier, lp, w, l) => PL.apexRank(['x', tier, lp, w, l]);
+  const euw = { gameId: 7001, platformId: 'EUW1', gameQueueConfigId: 420, gameStartTime: t - 14 * 60e3 - 35e3, gameLength: 0, bannedChampions: [21, 22, 23, 24, 25].map((c, i) => ({ championId: [11, 77, 34, 875, 254][i], teamId: 100, pickTurn: i + 1 })).concat([62, 107, 893, 28, 141].map((c, i) => ({ championId: c, teamId: 200, pickTurn: i + 6 }))),
+    participants: [part('A1', 100, 150, 4, 12, 'Lune Grise#EUW', 8010, 8400), part('A2', 100, 5, 4, 11, 'Tisane#EUW', 8010, 8000), part('A3', 100, 103, 4, 14, 'Écho Bleu#EUW', 8112, 8200), part('A4', 100, 145, 4, 7, 'Sable#EUW', 8369, 8000), part('P-busio', 100, 497, 4, 14, 'Busio#KC', 8465, 8300),
+      part('B1', 200, 897, 4, 12, 'Rempart#EUW', 8437, 8300), part('B2', 200, 64, 4, 11, 'Envol#EUW', 8010, 8400), part('P-caps', 200, 134, 4, 14, 'Caps#G2', 8112, 8000), part('B4', 200, 110, 4, 7, 'Corde#EUW', 8021, 8200), part('B5', 200, 111, 4, 14, 'Ancre#EUW', 8439, 8300)] };
+  const kr = { gameId: 7002, platformId: 'KR', gameQueueConfigId: 420, gameStartTime: t - 31 * 60e3, gameLength: 0, bannedChampions: [],
+    participants: [part('K1', 100, 86, 4, 12, '탑#KR1', 8010, 8400), part('K2', 100, 121, 4, 11, '정글#KR1', 8112, 8000), part('K3', 100, 238, 4, 14, '미드#KR1', 8112, 8300), part('K4', 100, 51, 4, 7, '원딜#KR1', 8021, 8000), part('P-keria', 100, 111, 4, 14, 'Keria#T1', 8439, 8300),
+      part('L1', 200, 122, 4, 12, '탑2#KR1', 8010, 8400), part('L2', 200, 64, 4, 11, '정글2#KR1', 8010, 8400), part('L3', 200, 157, 4, 14, '미드2#KR1', 8010, 8000), part('L4', 200, 222, 4, 7, '원딜2#KR1', 8021, 8200), part('L5', 200, 89, 4, 14, '서폿#KR1', 8439, 8300)] };
+  const ranks = { A1: rk('G', 702, 120, 102), A2: rk('C', 1011, 200, 164), A3: rk('G', 655, 90, 83), A4: rk('C', 1120, 140, 110), 'P-busio': rk('C', 1284, 130, 94), B1: rk('C', 980, 110, 106), B2: rk('G', 690, 100, 100), 'P-caps': rk('C', 1050, 160, 142), B4: rk('G', 720, 98, 102), B5: rk('C', 940, 130, 120) };
+  for (const x of kr.participants) ranks[x.puuid] = rk(x.puuid === 'P-keria' ? 'C' : 'G', 900, 100, 90);
+  const games = [PL.buildProGame(euw, 'euw', accs, ranks, keys, t, null), PL.buildProGame(kr, 'kr', accs, ranks, keys, t, null)];
+  fs.mkdirSync(DIR, { recursive: true });
+  fs.writeFileSync(f, JSON.stringify({ at: t - 40e3, n: { Support: 12, Mid: 14, Top: 13, Jungle: 11, ADC: 12 }, regions: ['EUW', 'KR', 'NA'], games }));
+  return f;
+}
 function launch(phase, dataDir, url, lolUrl) {
   return new Promise(resolve => {
     const p = spawn('xvfb-run', ['-a', '-s', '-screen 0 1440x900x24', path.join(__dirname, '..', 'node_modules/.bin/electron'), path.join(__dirname, '..'), '--no-sandbox'], {
-      env: Object.assign({}, process.env, { COACHING_LOL_GAMELOGS: gameLogs(), PHASE: phase, SYNC_DIR: DIR, LOL_URL: lolUrl, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-entrainement.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_LCU: lolUrl, COACHING_LOL_REPLAY: lolUrl, COACHING_LOL_STREAMS: streamsFile() }),
+      env: Object.assign({}, process.env, { COACHING_LOL_GAMELOGS: gameLogs(), PHASE: phase, SYNC_DIR: DIR, LOL_URL: lolUrl, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-entrainement.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_LCU: lolUrl, COACHING_LOL_REPLAY: lolUrl, COACHING_LOL_STREAMS: streamsFile(), COACHING_LOL_PROSLIVE: prosLiveFile() }),
       stdio: 'ignore'
     });
     p.on('exit', resolve);
@@ -246,7 +273,7 @@ function launch(phase, dataDir, url, lolUrl) {
   console.log('Accueil :', JSON.stringify(rj.accueil), JSON.stringify(rj.lire), JSON.stringify(rj.skins));
   assert.deepStrictEqual(rj.accueil.liens, [], 'plus de liens Tableau de bord, Parties, Séances, Mes objectifs');
   // 1.6.68 : le top 3 monte à côté des stats, « Pros en live » prend sa place dans la rangée du bas
-  assert.deepStrictEqual(rj.accueil.cartes.slice(0, 4), ['Top 3 en Mid', 'Matchups de ton champion', 'Pros en live', 'Prochaine séance'], rj.accueil.cartes.join(' | '));
+  assert.deepStrictEqual(rj.accueil.cartes.slice(0, 4), ['Top 3 en Mid', 'Matchups de ton champion', 'Pros en direct', 'Prochaine séance'], rj.accueil.cartes.join(' | '));
   assert.ok(rj.accueil.cartes.includes('Dernières parties'), rj.accueil.cartes.join(' | '));
   assert.deepStrictEqual(rj.accueil.stats, ['KDA', 'Participation aux kills', 'CS par minute', 'Dégâts par minute', 'CS à 10 min', 'Écart de gold à 15 min', 'Morts avant 15 min', 'Vision par minute']);
   assert.ok(!rj.accueil.lire && rj.accueil.fenetre === false, 'pas de « Lire ton ADC » pour un mid, rien en fenêtre');
@@ -302,7 +329,26 @@ function launch(phase, dataDir, url, lolUrl) {
   // pros en live (1.6.68)
   console.log('Streams :', JSON.stringify(rj.streamsAccueil), JSON.stringify(rj.streamsPage), rj.streamsTous);
   assert.strictEqual(rj.streamsAccueil.pro, 'Caps', 'un pro du poste du joueur (Mid) en petit format');
-  assert.deepStrictEqual(rj.streamsAccueil.autres, ['Busio', 'Send0o', 'BrokenBlade'], 'les autres pros en live dessous');
+  // pros en direct (1.6.72) : sous le stream, les pros en partie (son poste d'abord), « Stream » quand ils streament
+  assert.deepStrictEqual(rj.streamsAccueil.autres, ['Caps', 'Busio', 'Keria'], 'pros en partie sous le stream');
+  assert.deepStrictEqual(rj.streamsAccueil.tags, ['En partie Stream', 'En partie Stream', 'En partie'], 'point rouge : en partie ; icône Twitch : en stream');
+  console.log('Pros en direct :', JSON.stringify(rj.plMid), JSON.stringify(rj.plSup), JSON.stringify(rj.plKeria));
+  assert.deepStrictEqual(rj.plMid.onglets, ['Top 0', 'Jungle 0', 'Mid 1', 'ADC 0', 'Support 2']);
+  assert.strictEqual(rj.plMid.titre, 'Caps', 'poste du joueur (Mid) : la partie de Caps');
+  assert.strictEqual(rj.plMid.moi, 'CAPS · G2', 'Caps mis en avant, de son côté (à gauche)');
+  assert.ok(rj.plMid.stream, 'Caps streame : « Voir son stream »');
+  assert.deepStrictEqual(rj.plMid.enFace, ['BUSIO · KC'], 'Busio en face, cliquable');
+  assert.strictEqual(rj.plMid.cartes, 10);
+  assert.ok(/Classée Solo\/Duo · EUW · Syndra · commencée à/.test(rj.plMid.sous), rj.plMid.sous);
+  assert.ok(/^1[45]:\d\d$/.test(rj.plMid.chrono), 'chrono : ' + rj.plMid.chrono);
+  assert.deepStrictEqual(rj.plMid.rangs, ['Grand Maître 702 LP · 54 %', 'Challenger 1011 LP · 55 %'], 'en face (équipe de Busio) : rang, LP, winrate');
+  assert.ok(/14 Mid|14 mids/.test(rj.plMid.suivis), rj.plMid.suivis);
+  assert.strictEqual(rj.plSup.titre, 'Busio', 'Support : la partie la plus récente d\'abord');
+  assert.deepStrictEqual(rj.plSup.autres, ['Keria'], 'aussi en partie au poste Support');
+  assert.strictEqual(rj.plKeria.titre, 'Keria');
+  assert.ok(!rj.plKeria.stream, 'Keria ne streame pas : pas de bouton');
+  assert.strictEqual(rj.plKeria.serveur, 'KR');
+  assert.strictEqual(rj.plDepuisAccueil, 'Busio', 'clic sur un pro de l\'accueil : sa partie');
   assert.ok(rj.streamsAccueil.top3, 'top 3 monté à côté des stats');
   console.log('Top 3 :', JSON.stringify(rj.top3));
   assert.strictEqual(rj.top3.lignes, 3);
@@ -314,7 +360,8 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.deepStrictEqual(rj.streamsAccueil.rangee, ['dash-mu', 'st-card', 'dash-seance'], 'le stream à la place du top 3');
   assert.ok(rj.streamsAccueil.hauteur <= 820, 'l\'accueil tient toujours sur un écran : ' + rj.streamsAccueil.hauteur);
   assert.strictEqual(rj.streamsPage.onglet.replace(/\s*\d+$/, ''), 'Mid');
-  assert.strictEqual(rj.streamsTous, 5);
+  assert.strictEqual(rj.streamsPage.tuiles[0], 'Caps', 'streams du poste sous la partie');
+  assert.strictEqual(rj.streamsTous, 1, 'Support : le stream de Busio');
   assert.ok(/Partie en cours|Client ouvert/.test(rj.draftFin.vide), 'fin de la sélection : ' + rj.draftFin.vide);
   console.log('Hors partie :', JSON.stringify(rj.attente));
   assert.strictEqual(rj.attente.champ, "Kai'Sa");

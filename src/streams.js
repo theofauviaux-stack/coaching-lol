@@ -35,10 +35,22 @@ async function fetchStreamers(fetchFn, opts = {}) {
   return out;
 }
 
-// en live : l'aperçu existe (pas de renvoi vers « 404_preview »)
+// en live : l'aperçu existe. Hors ligne, Twitch renvoie vers l'image « 404_preview ».
+// 1.6.71 : on ne suit plus ce renvoi. Le net.fetch d'Electron donne une adresse finale vide après un renvoi :
+// l'ancien test (adresse finale) voyait donc toutes les chaînes en live.
+const REDIRECT = /redirect/i;
 async function isLive(fetchFn, login) {
-  const res = await fetchFn(PREVIEW(login), { method: 'HEAD', redirect: 'follow', cache: 'no-store' });
-  return !!res && res.status === 200 && !/404_preview/.test(res.url || '');
+  let res;
+  try {
+    res = await fetchFn(PREVIEW(login), { method: 'HEAD', redirect: 'manual', cache: 'no-store' });
+  } catch (e) {
+    // Electron : « Redirect was cancelled » ; Node : « unexpected redirect » (dans e.cause) → hors ligne
+    if (REDIRECT.test(String((e && e.message) || '') + ' ' + String((e && e.cause && e.cause.message) || ''))) return false;
+    throw e; // réseau : l'appelant garde l'état d'avant
+  }
+  if (!res) return false;
+  if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400) || res.redirected) return false;
+  return res.status === 200 && !/404_preview/.test(res.url || '');
 }
 
 class StreamWatcher {

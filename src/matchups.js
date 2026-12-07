@@ -289,7 +289,7 @@ class Collector {
       const r = await c.get(c.url(platform, `/lol/league/v4/${t}/by-queue/RANKED_SOLO_5x5`));
       if (r && Array.isArray(r.entries)) {
         entries.push(...r.entries);
-        if (t !== 'masterleagues') for (const e of r.entries) if (e.puuid) apex.push([e.puuid, t[0].toUpperCase(), e.leaguePoints || 0]);
+        if (t !== 'masterleagues') for (const e of r.entries) if (e.puuid) apex.push([e.puuid, t[0].toUpperCase(), e.leaguePoints || 0, e.wins || 0, e.losses || 0]); // victoires et défaites : Pros en direct (1.6.72)
       }
     }
     if (this.pros && apex.length) this.pros.setApex(region, apex);

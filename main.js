@@ -8,6 +8,7 @@ const { syncPlayer, gameFromMatch } = require('./src/sync');
 const customMod = require('./src/custom');
 const drillMod = require('./src/drill');
 const runQ = require('./src/runqueue');
+const proLiveMod = require('./src/prolive');
 const matchupsMod = require('./src/matchups');
 const AdcMemo = require('./renderer/adcs');
 const mu = require('./src/macupdate');
@@ -29,6 +30,66 @@ let streams = null;
 function streamsView() {
   if (process.env.COACHING_LOL_TEST) { try { return JSON.parse(fs.readFileSync(process.env.COACHING_LOL_STREAMS, 'utf8')); } catch (e) { return { at: 0, n: 0, live: [] }; } }
   return streams ? streams.view() : { at: 0, n: 0, live: [] };
+}
+// ---------------------------------------------------------------- pros en direct (1.6.72)
+// Ordinateur du coach : parties classées en cours des pros (src/prolive.js, clé Riot). Les joueurs les reçoivent
+// par la boîte des moments clés (une ligne « pros-en-direct » par joueur, coach_moments_push / moments_get) :
+// léger, sans toucher au serveur ; l'instantané complet, lui, part rarement.
+const PROS_LIVE_ROW = 'pros-en-direct';
+let proLive = null, proLiveTimer = null, proLivePushAt = 0, proLivePushT = null, proLivePulled = null;
+function proAccounts() {
+  const pt = matchups && matchups.pros;
+  if (!pt || !pt.index) return [];
+  const out = [];
+  for (const region of Object.keys(pt.data.apex || {})) {
+    for (const t of pt.tracked(region)) if (t.pro) out.push({ puuid: t.puuid, region, rid: t.rid, tier: t.tier, pro: t.pro });
+  }
+  return out;
+}
+function prosLiveView() {
+  if (process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_PROSLIVE) { try { return JSON.parse(fs.readFileSync(process.env.COACHING_LOL_PROSLIVE, 'utf8')); } catch (e) { return null; } }
+  if (proLive) return proLive.view();
+  return proLivePulled; // joueur : dernière vue reçue du coach
+}
+function startProLive() {
+  if (proLive || process.env.COACHING_LOL_TEST || !isCoachMachine() || !matchups || !matchups.pros) return;
+  proLive = new proLiveMod.ProLive({
+    accounts: proAccounts,
+    apex: () => { const pt = matchups && matchups.pros; return pt ? [].concat(...Object.values(pt.data.apex || {}).map(x => x.list || [])) : []; },
+    lastPlayed: () => {
+      const pt = matchups && matchups.pros, out = {};
+      for (const [k, t] of Object.entries((pt && pt.data.seen) || {})) { const p = k.split('|')[1]; if (p && (!out[p] || t > out[p])) out[p] = t; }
+      return out;
+    },
+    client: () => new RiotClient(getSecret('apiKey'), { delayMs: 250, base: RIOT_BASE }),
+    champKeys: () => store.data.settings.champKeys || {},
+    rates: () => store.data.settings.roleRates || null,
+    onChange: () => { if (session && session.source === 'local') refreshView(); pushProsLive(); }
+  });
+  const tick = () => { if (getSecret('apiKey') && matchups) proLive.tick().catch(() => {}); };
+  proLiveTimer = setInterval(tick, 5000);
+}
+// envoi aux joueurs : quand la liste des parties change, au plus toutes les 2 min
+function pushProsLive() {
+  if (!cloud || !isCoachMachine() || !proLive || proLivePushT) return;
+  const wait = Math.max(0, proLivePushAt + 2 * 60e3 - Date.now());
+  proLivePushT = setTimeout(async () => {
+    proLivePushT = null;
+    proLivePushAt = Date.now();
+    const v = proLive.view();
+    const data = { at: v.at, n: v.n, regions: v.regions, games: v.games.slice(0, 30) };
+    const items = store.data.players.map(p => ({ playerId: p.id, matchId: PROS_LIVE_ROW, date: Date.now(), data }));
+    try { for (let i = 0; i < items.length; i += 40) await cloud.coachMomentsPush(getPushToken(), items.slice(i, i + 40)); } catch (e) { /* prochain changement */ }
+  }, wait);
+}
+// joueur relié : relit les pros en direct toutes les 2 min
+async function pullProsLive() {
+  if (!cloud || !session || session.source !== 'cloud' || session.role !== 'joueur') return;
+  try {
+    const r = await cloud.momentsGet(session.token, PROS_LIVE_ROW);
+    const v = r && r.moments;
+    if (v && JSON.stringify(v) !== JSON.stringify(proLivePulled)) { proLivePulled = v; send('prosLive', v); }
+  } catch (e) { /* pas encore envoyé par le coach, ou hors ligne */ }
 }
 function startStreams() {
   if (streams || process.env.COACHING_LOL_TEST) return;
@@ -130,6 +191,7 @@ function viewData() {
   d.skins = skinsView();
   d.champSelect = champSel.state;
   d.streams = streamsView();
+  d.prosLive = prosLiveView();
   for (const pl of d.players || []) if (pl.courses && pl.courses.skins) pl.courses.skins = fixServerSkins(pl.courses.skins);
   if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
@@ -199,6 +261,7 @@ async function login(code) {
     const remote = await cloud.getData(r.token);
     limiter.ok();
     session = { role: r.role, playerId: r.playerId, source: 'cloud', token: r.token };
+    proLivePulled = null; setTimeout(pullProsLive, 1500); // pros en direct du nouveau compte
     remoteData = cloudMod.dataFromCloud(remote, store.data);
     startRemoteRefresh();
     setTimeout(scanGameLogs, 2000); // skins de ses parties (journaux de LoL)
@@ -2879,6 +2942,7 @@ function startMatchups() {
   }
   applyMaintenanceSpeed();
   matchups.start();
+  startProLive(); // pros en direct (1.6.72)
 }
 function stopMatchups() { if (matchups) matchups.stop(); }
 
@@ -3428,6 +3492,7 @@ app.whenReady().then(async () => {
     setInterval(watchSkins, FAST ? 1000 : 15 * 1000); // skins joués : seulement chez un joueur, client LoL ouvert
     setInterval(watchChampSelect, FAST ? 700 : 2000); // sélection des champions : picks, builds et runes en direct
     startStreams(); // streams des pros en live
+    setInterval(pullProsLive, 2 * 60e3); setTimeout(pullProsLive, 6000); // pros en direct (joueur relié)
     setTimeout(scanGameLogs, FAST ? 1500 : 20 * 1000); // skins joués : journaux de partie de LoL
     setInterval(scanGameLogs, FAST ? 3000 : 10 * 60 * 1000);
     setTimeout(purgeClips, 2 * 60 * 1000);

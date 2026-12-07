@@ -29,9 +29,19 @@ const fetchFn = async (u, o) => {
   }
   const login = u.match(/live_user_(\w+)-/)[1];
   assert.strictEqual(o.method, 'HEAD');
+  assert.strictEqual(o.redirect, 'manual', 'le renvoi vers « 404_preview » n\'est pas suivi');
   return live.has(login) ? { status: 200, url: u } : { status: 200, url: 'https://static-cdn.jtvnw.net/ttv-static/404_preview-80x45.jpg' };
 };
 (async () => {
+  // 1.6.71 : comme le net.fetch d'Electron (adresse finale vide, renvoi annulé en mode « manual ») et comme Node
+  const PRE = 'https://static-cdn.jtvnw.net/previews-ttv/live_user_';
+  const electronLike = on => async (u, o) => { if (o.redirect === 'follow') return { status: 200, url: '', redirected: false }; if (on.test(u)) return { status: 200, url: '', type: 'default' }; throw new Error('Redirect was cancelled'); };
+  assert.strictEqual(await S.isLive(electronLike(/brokenblade/), 'brokenblade'), true);
+  assert.strictEqual(await S.isLive(electronLike(/brokenblade/), 'caps'), false, 'hors ligne : renvoi annulé, pas en live');
+  assert.strictEqual(await S.isLive(async () => { const e = new TypeError('fetch failed'); e.cause = new Error('unexpected redirect'); throw e; }, 'caps'), false, 'Node, mode « error »');
+  assert.strictEqual(await S.isLive(async () => ({ status: 302, url: PRE + 'caps-80x45.jpg', headers: {} }), 'caps'), false, 'Node, mode « manual » : 302');
+  assert.strictEqual(await S.isLive(async () => ({ status: 0, type: 'opaqueredirect', url: '' }), 'caps'), false);
+  await assert.rejects(S.isLive(async () => { throw new Error('getaddrinfo ENOTFOUND'); }, 'caps'), 'réseau coupé : erreur, l\'état d\'avant est gardé');
   const list = await S.fetchStreamers(fetchFn);
   assert.deepStrictEqual(list.map(p => [p.id, p.team, p.league, p.role, p.login]), [['Busio', 'KC', 'LEC', 'Support', 'busiolol'], ['Caps', 'G2', 'LEC', 'Mid', 'caps'], ['Hans Sama', 'G2', 'LEC', 'ADC', 'hanssama']], 'joueurs en activité des ligues majeures, une fois par chaîne');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'streams-'));
