@@ -2185,13 +2185,11 @@ function drillBanner(st) {
     <div class="dr-msg">${esc(st.msg || '')}${savedTxt ? ` <span class="muted">${esc(savedTxt)}</span>` : ''}</div>
     ${st.undo ? `<div class="row" style="margin-top:10px"><button class="btn sm" data-action="drill-undo">${icon('close', 14)} Annuler la dernière touche (carte du milieu)</button><span class="muted small">En jeu : Ctrl+Maj+Z.${st.undone ? ` ${st.undone} touche${st.undone > 1 ? 's' : ''} annulée${st.undone > 1 ? 's' : ''}.` : ''}</span></div>` : ''}</div>`;
 }
-// splash de chaque exercice (1.6.73) : le champion imposé, sinon ton champion le plus joué
-function drillSplash(dr, p, main) {
-  if (dr.id === 'esquive') return 'TwistedFate';
-  if (dr.id === 'mundo') return 'DrMundo';
-  if (dr.id === 'clear') return main && p && p.role === 'Jungle' ? main : 'LeeSin';
-  return main || (dr.id === 'farm' ? 'Jinx' : 'Yasuo');
-}
+// fond des cartes d'Entraînement et de Cours (1.6.74) : grande icône en filigrane et lueur de la couleur du thème
+// (plus de splash de champion : il ne correspondait pas toujours à l'exercice)
+const themeBg = (ico, col, size = 170) => `<span class="th-bg" style="--c:${col}" aria-hidden="true"><i></i>${icon(ico, size)}</span>`;
+window.themeBgFn = themeBg; // pour cours.js
+const DRILL_COL = { farm: '#e7c35a', clear: '#7fd1b9', esquive: '#b89cff', mundo: '#ef8d91', duel: '#6fa8dc' };
 // meilleur résultat d'un exercice, en une ligne
 function drillBest(dr, runs) {
   const b = Drills.ficheValues(dr.id, runs);
@@ -2203,7 +2201,6 @@ function pageEntrainement() {
   const p = player();
   const me = isPlayerSpace();
   const st = D().drill;
-  const main = p ? (Stats.groupBy(roleGames(p).slice(-30), 'champion')[0] || {}).name || null : null;
   const fits = dr => !dr.roles || !p || dr.roles.includes(p.role);
   const all = Drills.DRILLS.map(dr => ({ dr, runs: drillRuns(p, dr.id) }));
   const done = all.flatMap(x => x.runs.filter(r => r.r && !r.r.inc));
@@ -2217,9 +2214,9 @@ function pageEntrainement() {
   // conseillé : un exercice de son poste, le moins fait ces 7 derniers jours
   const rec = all.filter(x => fits(x.dr)).sort((a, b) => a.runs.filter(r => r.at >= Date.now() - 7 * 864e5).length - b.runs.filter(r => r.at >= Date.now() - 7 * 864e5).length)[0];
   const recTg = rec ? drillTarget(rec.dr, p) : null;
-  const hero = `<section class="dash-hero tr-hero">${main ? splashImg(main, favSkin(main), 'dash-splash') : splashImg('Jinx', 0, 'dash-splash')}
+  const hero = `<section class="dash-hero tr-hero th-hero">${themeBg('play', '#c3ec7f', 280)}
     <div class="tr-hl">
-      <div class="dash-id">${main ? `<span class="dash-port">${img(main, 'dash-face') || '<i class="dash-face"></i>'}</span>` : `<span class="tr-hico">${icon('play', 30)}</span>`}
+      <div class="dash-id"><span class="tr-hico">${icon('play', 30)}</span>
         <div><h2 class="dash-champ">${me ? 'Ton entraînement' : 'Son entraînement'}</h2><span>${done.length ? `${done.length} essai${done.length > 1 ? 's' : ''} enregistré${done.length > 1 ? 's' : ''} · dernier ${esc(ago(Math.max(...done.map(r => r.at))))}` : 'Aucun essai pour l\'instant : lance un exercice, l\'app note tout.'}</span></div></div>
       <div class="tr-stats">
         ${tile('Essais · 7 jours', String(week.length), `${done.length} au total`)}
@@ -2227,7 +2224,7 @@ function pageEntrainement() {
         ${jungle ? tile('Meilleur full clear', esc(bestOf('clear').temps || '—'), 'objectif ≤ 2:55') : tile('Meilleur farm', bestOf('farm').cs !== undefined ? bestOf('farm').cs + ' CS' : '—', 'à 10:00')}
         ${tile('Duels gagnés', duelRuns.length ? `${duelW}<small> / ${duelRuns.length}</small>` : '—', duelRuns.length ? 'TF, Mundo et 1v1' : 'à deux')}
       </div></div>
-    ${rec ? `<div class="tr-rec">${splashImg(drillSplash(rec.dr, p, main), 0, 'tr-rec-bg')}<span class="tr-lab">Conseillé pour ${me ? 'toi' : 'lui'}</span>
+    ${rec ? `<div class="tr-rec" style="--c:${DRILL_COL[rec.dr.id] || '#c3ec7f'}">${themeBg(rec.dr.icon, DRILL_COL[rec.dr.id] || '#c3ec7f', 150)}<span class="tr-lab">Conseillé pour ${me ? 'toi' : 'lui'}</span>
       <div class="tr-rect"><span class="tr-ico">${icon(rec.dr.icon, 18)}</span><div><b>${esc(rec.dr.t)}</b><span>${rec.dr.duo ? 'À deux' : 'Seul'}${recTg && recTg.text ? ' · ' + esc(recTg.text) : ''}</span></div></div>
       <div class="row drill-go">${drillButtons(rec.dr, recTg ? recTg.value : '')}</div></div>` : ''}
   </section>`;
@@ -2237,7 +2234,7 @@ function pageEntrainement() {
     const ok = runs.filter(x => x.r && !x.r.inc);
     const best = drillBest(dr, runs);
     const dots = runs.slice(0, 10).reverse().map(x => { const o = drillOk(x.r); return `<i class="${x.r && x.r.inc ? 'inc' : o === true ? 'ok' : o === false ? 'ko' : ''}" data-tip="${esc(dateTimeFr(x.at) + ' · ' + Drills.runText(dr.id, x.r))}"></i>`; }).join('');
-    return `<article class="dr-card tr-card ${fits(dr) ? '' : 'dim'}">${splashImg(drillSplash(dr, p, main), 0, 'tr-bg')}
+    return `<article class="dr-card tr-card ${fits(dr) ? '' : 'dim'}" style="--c:${DRILL_COL[dr.id] || '#c3ec7f'}">${themeBg(dr.icon, DRILL_COL[dr.id] || '#c3ec7f')}
       <div class="dr-head"><span class="tr-ico">${icon(dr.icon, 18)}</span><div class="t"><b>${esc(dr.t)}</b><span>${dr.duo ? 'À deux' : 'Seul'} · practice tool${dr.roles ? ' · ' + esc(dr.roles.join(', ')) : ''}${dr.minutes ? ' · ' + dr.minutes + ' min' : ''}</span></div>${tg.text ? `<span class="chip accent tr-goal">${icon('target', 12)} ${esc(tg.text)}</span>` : ''}</div>
       <p class="tr-res">${esc(dr.resume)}</p>
       <div class="tr-perf">${runs.length ? `<span class="tr-dots">${dots}</span>` : ''}<span>${ok.length ? `<b>${ok.length} essai${ok.length > 1 ? 's' : ''}</b>${best ? ' · ' + esc(best) : ''}` : runs.length ? 'Aucun essai complet' : 'Pas encore essayé'}</span></div>

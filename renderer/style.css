@@ -1744,3 +1744,25 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .cs-card::before { background: linear-gradient(180deg, rgba(22, 27, 30, .45) 0%, rgba(22, 27, 30, .88) 42%, rgba(22, 27, 30, .97) 70%); }
 .tr-card::before { background: linear-gradient(180deg, rgba(22, 27, 30, .5) 0%, rgba(22, 27, 30, .9) 40%, rgba(22, 27, 30, .97) 68%); }
 .cs-hero .dash-id span, .cs-hero .cs-prog span { text-shadow: 0 1px 10px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .9); }
+/* ======================================== fond « icône et couleur du thème » (1.6.74), Entraînement et Cours */
+.th-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.th-bg svg { position: absolute; right: -26px; top: -30px; color: var(--c); opacity: .13; stroke-width: 1.6; }
+.th-bg i { position: absolute; right: -80px; top: -80px; width: 280px; height: 280px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0%, transparent 65%); opacity: .2; }
+.tr-card::before, .cs-card::before { display: none; }
+.tr-card, .cs-card { background: linear-gradient(160deg, #1a2024, #14181b); }
+.tr-card:hover, .cs-card:hover { border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+.cs-card:hover .th-bg svg { opacity: .18; transform: scale(1.04); transition: transform .3s, opacity .3s; }
+.tr-card .tr-ico, .cs-card .cs-tile, .tr-rec .tr-ico { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); border-color: transparent; }
+.cs-card.done { border-color: rgba(195, 236, 127, .45); }
+.cs-card .cs-bar i { background: var(--c); }
+/* bandeaux : grande icône à droite, lueur verte de l'app */
+.th-hero { background: linear-gradient(135deg, #1b2226, #111518); }
+.th-hero::before { display: none; }
+.th-hero > .th-bg svg { right: 300px; top: -40px; opacity: .07; }
+.th-hero > .th-bg i { right: 220px; top: -120px; width: 420px; height: 420px; opacity: .12; }
+.tr-rec { background: linear-gradient(160deg, #1d2428, #151a1d); border-color: color-mix(in srgb, var(--c) 40%, transparent); }
+.tr-rec::before { display: none; }
+.tr-rec .th-bg svg { right: -18px; top: -24px; opacity: .16; }
+.tr-rec .tr-lab { background: var(--c); }
+@media (max-width: 1180px) { .th-hero > .th-bg svg { right: -30px; } .th-hero > .th-bg i { right: -80px; } }
+.tr-card > .th-bg.th-bg, .cs-card > .th-bg.th-bg, .tr-rec > .th-bg.th-bg { position: absolute; inset: 0; z-index: 0; }

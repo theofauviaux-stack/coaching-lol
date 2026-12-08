@@ -64,10 +64,10 @@ const Cours = (() => {
     return c ? courseView(c) : listView();
   }
 
-  // champion du splash de chaque cours (1.6.73, style de l'accueil)
-  const SPLASH = { farm: 'Nasus', vagues: 'Sion', trades: 'Darius', tracking: 'LeeSin', survie: 'Ezreal', macro: 'Shen', mental: 'Karma', support: 'Thresh' };
-  const splashOf = c => SPLASH[c.id] || 'Ahri';
-  const splashImg = (...a) => (typeof window !== 'undefined' && typeof window.splashImgFn === 'function' ? window.splashImgFn(...a) : ''); // app.js
+  // couleur de chaque cours (1.6.74) : fond « icône et couleur du thème », sans splash de champion
+  const COL = { farm: '#e7c35a', vagues: '#6fa8dc', trades: '#ef8d91', tracking: '#7fd1b9', survie: '#f0a35e', macro: '#b89cff', mental: '#e48fd0', support: '#69c3d8' };
+  const colOf = c => COL[c.id] || '#c3ec7f';
+  const themeBg = (...a) => (typeof window !== 'undefined' && typeof window.themeBgFn === 'function' ? window.themeBgFn(...a) : ''); // app.js
 
   function listView() {
     const p = player();
@@ -96,7 +96,7 @@ const Cours = (() => {
         !forRole(c) ? `<span class="chip faint-chip">Rôle ${esc(c.roles.join(', '))}</span>` : ''
       ].join('');
       const pct = Math.round(100 * s.seen / s.total);
-      return `<div class="cs-card ${s.done ? 'done' : ''} ${!forRole(c) ? 'other' : ''}" data-action="c-open" data-id="${c.id}">${splashImg(splashOf(c), 0, 'cs-bg')}
+      return `<div class="cs-card ${s.done ? 'done' : ''} ${!forRole(c) ? 'other' : ''}" data-action="c-open" data-id="${c.id}" style="--c:${colOf(c)}">${themeBg(c.icon, colOf(c))}
         <div class="cs-card-top"><div class="cs-tile">${icon(c.icon, 20)}<i>${c.n}</i></div>
           <div class="cs-card-t"><b>${esc(c.t)}</b><span>${c.lessons.length} leçons · ${c.minutes} min · ${esc(c.level)}</span></div>${s.pr.quiz ? `<span class="cs-quiz ${s.done ? 'ok' : ''}" data-tip="Meilleur score au quiz">${Math.round(s.pr.quiz.best * 100)} %</span>` : ''}</div>
         <p>${esc(c.summary)}</p>
@@ -106,7 +106,7 @@ const Cours = (() => {
     }).join('');
     const who = coach && p ? esc(gameNameOf(p.riotId)) : '';
     const tile = (lab, val, sub, cls = '') => `<div class="tr-stat ${cls}"><span>${esc(lab)}</span><b>${val}</b><em>${esc(sub)}</em></div>`;
-    const hero = `<section class="dash-hero tr-hero cs-hero">${splashImg(nx ? splashOf(nx) : 'Nasus', 0, 'dash-splash')}
+    const hero = `<section class="dash-hero tr-hero cs-hero th-hero">${themeBg('graduation', '#c3ec7f', 280)}
       <div class="tr-hl">
         <div class="dash-id"><span class="tr-hico">${icon('graduation', 30)}</span>
           <div><span class="cs-kick">Parcours 1</span><h2 class="dash-champ">${esc(pc.t)}</h2><span>${esc(pc.sub)}</span></div></div>
@@ -117,7 +117,7 @@ const Cours = (() => {
           ${tile('Quiz', quizAvg === null ? '—' : quizAvg + ' %', quizzes.length ? `moyenne de ${quizzes.length} quiz` : 'pas encore passé', quizAvg === null ? '' : quizAvg >= 80 ? 'ok' : 'ko')}
           ${tile('Temps restant', left >= 60 ? String(Math.round(left / 6) / 10).replace('.', ',') + ' h' : left + ' min', 'pour tout le parcours')}
         </div></div>
-      ${nx ? `<div class="tr-rec cs-next" data-action="c-open" data-id="${nx.id}">${splashImg(splashOf(nx), 0, 'tr-rec-bg')}<span class="tr-lab">${ns.assigned ? (coach ? 'Assigné' : 'Demandé par ton coach') : ns.started ? 'À reprendre' : adv[nx.id] ? 'Conseillé' : 'À suivre'}</span>
+      ${nx ? `<div class="tr-rec cs-next" data-action="c-open" data-id="${nx.id}" style="--c:${colOf(nx)}">${themeBg(nx.icon, colOf(nx), 150)}<span class="tr-lab">${ns.assigned ? (coach ? 'Assigné' : 'Demandé par ton coach') : ns.started ? 'À reprendre' : adv[nx.id] ? 'Conseillé' : 'À suivre'}</span>
         <div class="tr-rect"><span class="tr-ico">${icon(nx.icon, 18)}</span><div><b>${esc(nx.t)}</b><span>${nx.lessons.length} leçons · ${nx.minutes} min${ns.started ? ` · ${ns.seen}/${ns.total} étapes` : ''}</span></div></div>
         <button class="btn primary" data-action="c-open" data-id="${nx.id}">${icon('play', 15)} ${coach ? 'Ouvrir le cours' : ns.started ? 'Reprendre' : 'Commencer'}</button></div>` : ''}
     </section>`;

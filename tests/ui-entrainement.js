@@ -169,7 +169,7 @@ module.exports = async function ({ app, win, fs, path }) {
       // Cours dans le style de l'accueil (1.6.73)
       await js(`state.page = 'cours'; state.cours = null; render(); 0`);
       await wait(1500);
-      out.coursSplash = await js(`document.querySelectorAll('#page .cs-card .cs-bg').length + ':' + !!document.querySelector('#page .cs-hero .dash-splash')`);
+      out.coursSplash = await js(`document.querySelectorAll('#page .cs-card .th-bg').length + ':' + !!document.querySelector('#page .cs-hero .th-bg') + ':' + document.querySelectorAll('#page .cs-card img, #page .cs-hero img').length`);
       await shot('e0-cours');
       await js(`state.page = 'accueil'; state.stLane = null; state.plSel = null; render(); 0`);
       await until(`!!document.querySelector('#page .st-card .pl-row')`, 5000);
@@ -222,6 +222,7 @@ module.exports = async function ({ app, win, fs, path }) {
       out.memo.fenetre = await js(`!$('#modal').classList.contains('hidden')`);
       await click('[data-action="go"][data-page="entrainement"]');
       out.cartes = await js(`[...document.querySelectorAll('.dr-card .dr-head b')].map(b => b.textContent.trim())`);
+      out.entrFond = await js(`document.querySelectorAll('#page .tr-card .th-bg').length + ':' + !!document.querySelector('#page .tr-hero .th-bg') + ':' + document.querySelectorAll('#page .tr-card .tr-bg, #page .tr-hero .dash-splash, #page .tr-rec img').length`);
       out.cibleFarm = await js(`document.querySelector('.dr-card .dr-head .chip').textContent`);
       await shot('e1-entrainement');
       // erreurs : client LoL fermé, puis déjà en partie

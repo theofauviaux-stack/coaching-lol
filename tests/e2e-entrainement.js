@@ -349,7 +349,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(!rj.plKeria.stream, 'Keria ne streame pas : pas de bouton');
   assert.strictEqual(rj.plKeria.serveur, 'KR');
   assert.strictEqual(rj.plDepuisAccueil, 'Busio', 'clic sur un pro de l\'accueil : sa partie');
-  assert.strictEqual(rj.coursSplash, '8:true', 'Cours : un splash par cours et dans le bandeau (1.6.73)');
+  assert.strictEqual(rj.coursSplash, '8:true:0', 'Cours : icône et couleur du thème, plus de splash de champion (1.6.74)');
   assert.ok(rj.streamsAccueil.top3, 'top 3 monté à côté des stats');
   console.log('Top 3 :', JSON.stringify(rj.top3));
   assert.strictEqual(rj.top3.lignes, 3);
@@ -391,6 +391,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(/Counterpicks/.test(rc.memoCoach || ''), 'Counterpicks sur l\'accueil du coach : ' + rc.memoCoach);
   // page Entraînement
   assert.deepStrictEqual(rj.cartes, ['Farm 10 minutes', 'Full clear chronométré', 'Duel de cartes (Twisted Fate)', 'Tennis de Mundo', '1v1 de lane']);
+  assert.strictEqual(rj.entrFond, '5:true:0', 'Entraînement : icône et couleur du thème, plus de splash de champion (1.6.74)');
   assert.ok(/CS à 10 min ≥ 80/.test(rj.cibleFarm), 'cible de la séance : ' + rj.cibleFarm);
   // erreurs : client fermé, déjà en partie
   assert.ok(/ne répond pas encore/.test(rj.clientFerme), rj.clientFerme);
