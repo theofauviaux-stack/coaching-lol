@@ -64,6 +64,8 @@ function startProLive() {
     client: () => new RiotClient(getSecret('apiKey'), { delayMs: 250, base: RIOT_BASE }),
     champKeys: () => store.data.settings.champKeys || {},
     rates: () => store.data.settings.roleRates || null,
+    // pros en live sur Twitch (1.6.75) : leurs comptes vérifiés en premier, toutes les 90 s
+    streaming: () => { try { const v = streams && streams.view(); return new Set(((v && v.live) || []).map(x => x.id)); } catch (e) { return new Set(); } },
     onChange: () => { if (session && session.source === 'local') refreshView(); pushProsLive(); }
   });
   const tick = () => { if (getSecret('apiKey') && matchups) proLive.tick().catch(() => {}); };

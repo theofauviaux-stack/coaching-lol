@@ -88,13 +88,27 @@ const pl = new ProLive({
   assert.strictEqual(pl.view().games.length, 0, 'partie finie retirée');
   assert.deepStrictEqual(changes[changes.length - 1], []);
 
-  // compte sans partie récente : revu toutes les 30 min, celui qui a joué récemment toutes les 5 min
+  // compte sans partie récente : revu toutes les 20 min, celui qui a joué récemment toutes les 5 min
   const specOf = p => calls.filter(c => c[0] === 'spec' && c[2] === p).map(c => c[3]);
   for (let i = 0; i < 12 * 35; i++) { now += 5000; await pl.tick(); }
   const fk = specOf('P-faker');
   const kr = specOf('P-keria');
-  assert.ok(fk.slice(-2)[1] - fk.slice(-2)[0] >= 30 * 60e3 - 6000, 'Faker : toutes les 30 min');
+  assert.ok(fk.slice(-2)[1] - fk.slice(-2)[0] >= 20 * 60e3 - 6000, 'Faker : toutes les 20 min');
   assert.ok(kr.slice(-2)[1] - kr.slice(-2)[0] <= 5 * 60e3 + 6000, 'Keria : toutes les 5 min');
+
+  // 1.6.75 : pro en live sur Twitch : ses comptes passent avant les autres et sont revus toutes les 90 s
+  {
+    let t2 = 50_000_000;
+    const seen2 = [];
+    const accs2 = [{ puuid: 'X1', region: 'euw', pro: pro('Upset', 'FNC', 'Fnatic', 'LEC', 'ADC') }, { puuid: 'X2', region: 'euw', pro: pro('BrokenBlade', 'MKOI', 'Movistar KOI', 'LEC', 'Top') }, { puuid: 'X3', region: 'euw', pro: pro('Hans Sama', 'G2', 'G2 Esports', 'LEC', 'ADC') }];
+    const pl2 = new ProLive({ accounts: () => accs2, client: () => ({ async activeGame(p) { seen2.push([p, t2]); return null; } }), now: () => t2, streaming: () => new Set(['BrokenBlade']) });
+    for (let i = 0; i < 3; i++) { await pl2.tick(); t2 += 5000; }
+    assert.strictEqual(seen2[0][0], 'X2', 'BrokenBlade en stream : vérifié en premier');
+    for (let i = 0; i < 60; i++) { await pl2.tick(); t2 += 5000; }
+    const bb = seen2.filter(x => x[0] === 'X2').map(x => x[1]);
+    assert.ok(bb.length >= 3 && bb[1] - bb[0] <= 95e3, 'revu toutes les 90 s : ' + bb.map(x => (x - bb[0]) / 1000));
+    assert.strictEqual(seen2.filter(x => x[0] === 'X1').length, 1, 'les autres : 20 min');
+  }
 
   // clé refusée : on s'arrête là pour ce passage
   const bad = new ProLive({ accounts: () => accounts, client: () => ({ async activeGame() { const e = new Error('Clé API refusée'); e.code = 'KEY'; throw e; } }), now: () => now });

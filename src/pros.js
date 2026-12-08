@@ -80,23 +80,41 @@ async function fetchDict(fetchFn, opts = {}) {
 
 // dictionnaire : Riot ID exact → pro ; nom de compte listé dans sa région (anciens noms sans tag) ; « ÉQUIPE Pseudo » ;
 // pseudo seul (5 lettres et plus, dans la région de résidence du joueur)
+// 1.6.75 : compte renommé reconnu par son tag (« G2 BrokenBlade#1918 » → « MKOI BrokenBlade#1918 ») et « TAG Pseudo »
+const compact = s => low(s).replace(/[^\p{L}\p{N}]/gu, '');
 function buildIndex(list) {
-  const exact = new Map(), named = new Map(), team = new Map(), bare = new Map();
+  const exact = new Map(), named = new Map(), team = new Map(), bare = new Map(), tagged = new Map();
   for (const p of list || []) {
     for (const [reg, ids] of Object.entries(p.ids || {})) for (const rid of ids) {
-      if (rid.includes('#')) exact.set(low(rid), p);
+      if (rid.includes('#')) {
+        exact.set(low(rid), p);
+        const k = reg + '|' + low(rid.split('#')[1]);
+        tagged.set(k, (tagged.get(k) || []).concat([p]));
+      }
       const nm = low(rid.split('#')[0]);
       if (nm.length >= 3) named.set(reg + '|' + nm, p);
     }
     if (p.short) team.set(low(p.short + ' ' + p.id), p);
     if (p.id.length >= 5 && p.reg) bare.set(p.reg + '|' + low(p.id), p);
   }
-  return { exact, named, team, bare };
+  return { exact, named, team, bare, tagged };
 }
 function matchPro(ix, riotId, region) {
   if (!ix || !riotId) return null;
-  const name = low(String(riotId).split('#')[0]);
-  return ix.exact.get(low(riotId)) || ix.named.get(region + '|' + name) || ix.team.get(name) || ix.bare.get(region + '|' + name) || null;
+  const [rawName, rawTag] = String(riotId).split('#');
+  const name = low(rawName);
+  const hit = ix.exact.get(low(riotId)) || ix.named.get(region + '|' + name) || ix.team.get(name) || ix.bare.get(region + '|' + name);
+  if (hit) return hit;
+  // même tag qu'un compte listé, et le pseudo du pro dans le nom (4 lettres et plus)
+  if (rawTag && ix.tagged) {
+    const c = compact(rawName);
+    const p = (ix.tagged.get(region + '|' + low(rawTag)) || []).find(x => compact(x.id).length >= 4 && c.includes(compact(x.id)));
+    if (p) return p;
+  }
+  // « TAG Pseudo » : sigle d'équipe (5 lettres au plus) puis le pseudo du pro (5 lettres et plus, dans sa région)
+  const tok = name.split(' ');
+  if (tok.length === 2 && tok[0].length <= 5 && ix.bare) return ix.bare.get(region + '|' + tok[1]) || null;
+  return null;
 }
 
 // une partie d'un compte suivi : son build (sans le déroulé)
@@ -158,6 +176,7 @@ class ProTracker {
     this.dirty = false;
     try { this.data = JSON.parse(fs.readFileSync(this.file(), 'utf8')); } catch (e) { this.data = null; }
     if (!this.data || this.data.v !== 1) this.data = { v: 1, dict: null, names: {}, apex: {}, chk: {}, games: {}, seen: {} };
+    this.data.rids = this.data.rids || {}; // 1.6.75 : Riot ID listé sur Leaguepedia → [puuid, vu le]
     this.index = buildIndex(this.data.dict && this.data.dict.list);
     this.dictBusy = null;
   }
@@ -186,15 +205,30 @@ class ProTracker {
     this.dirty = true;
   }
 
-  // comptes suivis d'une région : les pros reconnus et les TOP_CHALL premiers Challenger
+  // Riot ID (avec tag) listés sur Leaguepedia pour cette région : [{ rid, pro }]
+  proIds(region) {
+    const out = [];
+    for (const p of (this.data.dict && this.data.dict.list) || []) for (const rid of (p.ids && p.ids[region]) || []) if (/#./.test(rid)) out.push({ rid, pro: p });
+    return out;
+  }
+
+  // comptes suivis d'une région : les pros reconnus et les TOP_CHALL premiers Challenger,
+  // plus (1.6.75) les comptes des pros retrouvés par leur Riot ID, même hors Challenger / Grand Maître
   tracked(region) {
     const ap = (this.data.apex[region] || {}).list || [];
     const out = [];
+    const seen = new Set();
     ap.forEach(([puuid, tier, lp], i) => {
       const nm = this.data.names[puuid];
       const pro = nm ? matchPro(this.index, nm[0], region) : null;
-      if (pro || (tier === 'C' && i < TOP_CHALL)) out.push({ puuid, rid: nm ? nm[0] : '', tier, lp, pro });
+      if (pro || (tier === 'C' && i < TOP_CHALL)) { out.push({ puuid, rid: nm ? nm[0] : '', tier, lp, pro }); seen.add(puuid); }
     });
+    for (const { rid, pro } of this.proIds(region)) {
+      const r = this.data.rids[low(rid)];
+      if (!r || !r[0] || seen.has(r[0])) continue;
+      seen.add(r[0]);
+      out.push({ puuid: r[0], rid, tier: '', lp: 0, pro });
+    }
     return out;
   }
 
@@ -213,6 +247,18 @@ class ProTracker {
       }
       this.dirty = true;
       return todo.length;
+    }
+    // 1 bis (1.6.75). les Riot ID listés sur Leaguepedia → puuid (compte Maître ou moins compris) ; renommé : rien
+    const rids = this.proIds(region).filter(({ rid }) => { const r = this.data.rids[low(rid)]; return !r || now - r[1] > NAME_TTL; }).slice(0, NAMES_PER_STEP);
+    if (rids.length) {
+      const { account } = c.routes(region);
+      for (const { rid } of rids) {
+        const i = rid.lastIndexOf('#');
+        const a = await c.get(c.url(account, `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(rid.slice(0, i).trim())}/${encodeURIComponent(rid.slice(i + 1).trim())}`));
+        this.data.rids[low(rid)] = [(a && a.puuid) || '', now];
+      }
+      this.dirty = true;
+      return rids.length;
     }
     // 2. le compte suivi relu il y a le plus longtemps
     const list = this.tracked(region).filter(t => now - (this.data.chk[t.puuid] || 0) > CHECK_EVERY);

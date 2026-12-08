@@ -18,7 +18,8 @@ const dict = [
   { id: 'Gumayusi', team: 'Hanwha Life Esports', short: 'HLE', role: 'Bot', reg: 'kr', ids: { kr: ['T1 Gumayusi#KR1'] } },
   { id: 'Caps', team: 'G2 Esports', short: 'G2', role: 'Mid', reg: 'euw', ids: { euw: ['G2 Caps#1323'] } },
   { id: 'Hans Sama', team: 'Team Liquid', short: 'TL', role: 'Bot', reg: 'na', ids: { euw: ['Hans Sama#12345'] } },
-  { id: 'Archer', team: 'CITA Kaizen', short: 'CKZ', role: 'Bot', reg: 'kr', ids: { kr: ['mingkey00', 'FA Archer'] } }
+  { id: 'Archer', team: 'CITA Kaizen', short: 'CKZ', role: 'Bot', reg: 'kr', ids: { kr: ['mingkey00', 'FA Archer'] } },
+  { id: 'BrokenBlade', team: 'Movistar KOI', short: 'MKOI', role: 'Top', reg: 'euw', ids: { euw: ['G2 BrokenBlade#1918'] } }
 ];
 const ix = P.buildIndex(dict);
 assert.strictEqual(P.matchPro(ix, 'HLE Gumayusi#KL1', 'kr').id, 'Gumayusi', 'compte renommé avec le sigle de son équipe');
@@ -29,6 +30,12 @@ assert.strictEqual(P.matchPro(ix, 'Hans Sama#KR1', 'kr'), null, 'pseudo seul : s
 assert.strictEqual(P.matchPro(ix, 'Someone#KR1', 'kr'), null);
 assert.strictEqual(P.matchPro(ix, 'FA Archer#KR7', 'kr').id, 'Archer', 'ancien nom sans tag : le nom du compte suffit, dans sa région');
 assert.strictEqual(P.matchPro(ix, 'FA Archer#EUW', 'euw'), null);
+// 1.6.75 : compte renommé, même tag, pseudo du pro dans le nom ; « TAG Pseudo » avec un autre sigle
+assert.strictEqual(P.matchPro(ix, 'KOI Broken Blade#1918', 'euw').id, 'BrokenBlade', 'renommé : même tag et son pseudo');
+assert.strictEqual(P.matchPro(ix, 'Random Name#1918', 'euw'), null, 'même tag sans son pseudo : pas lui');
+assert.strictEqual(P.matchPro(ix, 'KOI BrokenBlade#ABC', 'euw').id, 'BrokenBlade', 'sigle d\'équipe puis son pseudo, dans sa région');
+assert.strictEqual(P.matchPro(ix, 'KOI BrokenBlade#ABC', 'kr'), null);
+assert.strictEqual(P.matchPro(ix, 'Fan of BrokenBlade#ABC', 'euw'), null, 'trois mots : pas un compte de pro');
 
 // une partie et son déroulé
 const itemCat = id => ({ 3031: 'crit', 3006: 'boots', 3094: 'crit', 6672: 'crit' })[id] || null;
@@ -53,7 +60,11 @@ const calls = [];
 const accounts = { pro: ['HLE Gumayusi', 'KL1'], top: ['Random', 'KR1'], gm: ['Nobody', 'KR2'] };
 const c = {
   routes: () => ({ account: 'asia' }), url: (h, p) => p,
-  get: async u => { calls.push(u); const id = decodeURIComponent(u.split('/').pop()); return accounts[id] ? { gameName: accounts[id][0], tagLine: accounts[id][1] } : null; },
+  get: async u => {
+    calls.push(u);
+    if (u.includes('/by-riot-id/')) return u.endsWith('/T1%20Gumayusi/KR1') ? null : null; // renommé depuis : introuvable
+    const id = decodeURIComponent(u.split('/').pop()); return accounts[id] ? { gameName: accounts[id][0], tagLine: accounts[id][1] } : null;
+  },
   matchIds: async puuid => { calls.push('ids ' + puuid); return puuid === 'pro' ? ['KR_1', 'KR_2'] : []; },
   match: async id => { calls.push('match ' + id); return match(id); },
   timeline: async id => { calls.push('tl ' + id); return tl; }
@@ -66,6 +77,10 @@ pt.setApex('kr', [['gm', 'G', 900], ['top', 'C', 1500], ['pro', 'C', 1400]]);
   pt.ensureDict(); await pt.dictBusy;
   assert.strictEqual(await pt.step('kr', c, col), 3, '3 Riot ID demandés (Challenger d\'abord)');
   assert.deepStrictEqual(pt.tracked('kr').map(x => [x.puuid, x.pro ? x.pro.id : null]), [['top', null], ['pro', 'Gumayusi']], 'le GM inconnu n\'est pas suivi');
+  // 1.6.75 : puis les Riot ID listés sur Leaguepedia (ici renommé : introuvable, rien n'est ajouté)
+  assert.strictEqual(await pt.step('kr', c, col), 1, 'Riot ID listé recherché');
+  assert.ok(calls.some(u => u.includes('/riot/account/v1/accounts/by-riot-id/T1%20Gumayusi/KR1')));
+  assert.strictEqual(pt.tracked('kr').length, 2);
   // le pro d'abord (à égalité de date de relecture)
   assert.strictEqual(await pt.step('kr', c, col), 5, 'ids + 2 parties + 2 déroulés');
   assert.deepStrictEqual(col.added, ['KR_1', 'KR_2'], 'les parties comptent aussi dans les stats');
@@ -97,5 +112,10 @@ pt.setApex('kr', [['gm', 'G', 900], ['top', 'C', 1500], ['pro', 'C', 1400]]);
   };
   const d2 = await P.fetchDict(lpFetch);
   assert.deepStrictEqual(d2.map(p => [p.id, p.short, p.league, p.reg, p.tier]), [['Busio', 'KC', 'LEC', 'euw', 1], ['Lfl', 'KCB', 'LFL', 'euw', 2]]);
+  // 1.6.75 : compte de pro hors Challenger / Grand Maître, retrouvé par son Riot ID listé (EUW)
+  const c2 = Object.assign({}, c, { get: async u => (u.endsWith('/G2%20BrokenBlade/1918') ? { puuid: 'bb', gameName: 'G2 BrokenBlade', tagLine: '1918' } : null) });
+  pt.setApex('euw', []);
+  assert.strictEqual(await pt.step('euw', c2, col), 3, 'trois Riot ID listés en EUW');
+  assert.deepStrictEqual(pt.tracked('euw').map(x => [x.puuid, x.pro.id, x.tier]), [['bb', 'BrokenBlade', '']], 'compte Maître suivi quand même');
   console.log('✅ Builds des pros (Leaguepedia, comptes Challenger, parties et déroulé) : tests OK');
 })().catch(e => { console.error(e); process.exit(1); });

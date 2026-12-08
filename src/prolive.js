@@ -3,14 +3,16 @@
 // l'ordinateur du coach (seul à avoir la clé Riot) par l'API spectator-v5. Comptes des pros : ceux reconnus par
 // le suivi des pros (src/pros.js) parmi les Challenger et Grand Maître de chaque région.
 //  - au plus un appel toutes les 4 s par serveur (KR, EUW, NA…) : la collecte des Counterpicks garde sa place ;
-//  - un compte qui a joué ces 6 dernières heures est revu toutes les 5 min, les autres toutes les 30 min
+//  - pro en live sur Twitch : ses comptes d'abord, revus toutes les 90 s (1.6.75) ;
+//  - un compte qui a joué ces 6 dernières heures est revu toutes les 5 min, les autres toutes les 20 min
 //    (1.6.73 : ligues secondaires en plus, beaucoup plus de comptes) ;
 //  - une partie trouvée est revue toutes les 2 min (fin de partie) ; les autres pros de la même partie viennent avec ;
 //  - rangs des 10 joueurs : listes Challenger / Grand Maître déjà lues par la collecte, sinon league-v4 (gardés 30 min).
 const liveMod = require('./live');
 
 const HOT = 6 * 3600e3;
-const EVERY = { hot: 5 * 60e3, cold: 30 * 60e3, game: 2 * 60e3 };
+// live : pro en stream sur Twitch (1.6.75), revu toutes les 90 s tant qu'on ne trouve pas sa partie
+const EVERY = { live: 90e3, hot: 5 * 60e3, cold: 20 * 60e3, game: 2 * 60e3 };
 const GAP = 4000; // entre deux appels sur un même serveur
 const MAX_AGE = 75 * 60e3; // partie vue il y a plus longtemps : finie, on la retire
 const ROLE = { Top: 'Top', Jungle: 'Jungle', Mid: 'Mid', Bot: 'ADC', ADC: 'ADC', Support: 'Support' };
@@ -60,7 +62,7 @@ class ProLive {
   }
 
   // comptes à revoir maintenant : un par région au plus (le plus en retard d'abord)
-  due(accs, played) {
+  due(accs, played, live = new Set()) {
     const now = this.now();
     const byRegion = {};
     for (const a of accs) {
@@ -70,7 +72,7 @@ class ProLive {
       const hot = !!played[a.puuid] && now - played[a.puuid] < HOT;
       const cur = byRegion[a.region];
       // jamais vus d'abord, puis ceux qui ont joué récemment, puis les plus en retard
-      const score = (n === 0 ? 2 : 0) + (hot ? 1 : 0);
+      const score = (live.has(a.pro.id) ? 4 : 0) + (n === 0 ? 2 : 0) + (hot ? 1 : 0); // en stream d'abord
       if (!cur || score > cur.score || (score === cur.score && n < cur.n)) byRegion[a.region] = { a, score, n };
     }
     return Object.values(byRegion).map(x => x.a);
@@ -106,9 +108,10 @@ class ProLive {
       const byP = new Map(accs.map(a => [a.puuid, a]));
       const apex = new Map((this.o.apex ? this.o.apex() : []).map(r => [r[0], r]));
       const played = this.o.lastPlayed ? this.o.lastPlayed() : {};
+      const live = this.o.streaming ? this.o.streaming() || new Set() : new Set(); // pros en live sur Twitch
       const now = this.now();
       for (const [id, g] of this.games) if (now - g.seenAt > MAX_AGE) this.games.delete(id);
-      for (const a of this.due(accs, played)) {
+      for (const a of this.due(accs, played, live)) {
         this.lastAt[a.region] = this.now();
         const known = [...this.games.values()].find(g => g.pros.includes(a.puuid));
         let raw = null;
@@ -137,7 +140,7 @@ class ProLive {
           for (const p of (gg ? gg.pros : [a.puuid])) this.next.set(p, this.now() + EVERY.game);
         } else {
           const hot = !!played[a.puuid] && this.now() - played[a.puuid] < HOT;
-          this.next.set(a.puuid, this.now() + (hot ? EVERY.hot : EVERY.cold));
+          this.next.set(a.puuid, this.now() + (live.has(a.pro.id) ? EVERY.live : hot ? EVERY.hot : EVERY.cold));
         }
       }
       this.at = this.now();
