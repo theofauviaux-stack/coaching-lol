@@ -147,7 +147,7 @@ module.exports = async function ({ app, win, fs, path }) {
       out.top3 = await js(`(() => { const c = document.querySelector('#page .dash-up .dash-top'); const rows = [...c.querySelectorAll('.dt-row')]; const cb = c.getBoundingClientRect(), hb = document.querySelector('#page .dash-hero').getBoundingClientRect(); return { lignes: rows.length, rangs: rows.map(r => (r.querySelector('.dt-rk') || {}).textContent), vide: Math.round(cb.bottom - rows[rows.length - 1].getBoundingClientRect().bottom), hauteurs: rows.map(r => Math.round(r.getBoundingClientRect().height)), memeHauteur: Math.abs(cb.height - hb.height) < 2 }; })()`);
       await shot('e0-accueil-top3');
       await js(`Stats.groupBy = window.__og; render(); 0`);
-      out.streamsAccueil = await js(`({ pro: document.querySelector('#page .st-card .st-pipmeta b').textContent, autres: [...document.querySelectorAll('#page .st-card .pl-row .pl-rt > b')].map(b => b.firstChild.textContent.trim()), tags: [...document.querySelectorAll('#page .st-card .pl-row .pl-rtag')].map(b => [...b.children].map(c => c.getAttribute('aria-label')).join(' ')), top3: !!document.querySelector('#page .dash-up .dash-top'), logo: !!document.querySelector('#page .st-card .st-pipmeta .st-team.logo img'), lecteur: (document.querySelector('#page .st-card .st-frame webview') || { dataset: {} }).dataset.src || '', rangee: [...document.querySelectorAll('#page .dash-row > section')].map(x => x.className.split(' ')[1]), hauteur: document.querySelector('#page .dash').getBoundingClientRect().height })`);
+      out.streamsAccueil = await js(`({ pro: document.querySelector('#page .st-card .st-pipmeta b').textContent, autres: [...document.querySelectorAll('#page .st-card .pl-row .pl-rt > b')].map(b => b.firstChild.textContent.trim()), tags: [...document.querySelectorAll('#page .st-card .pl-row .pl-rtag')].map(b => [...b.children].map(c => c.getAttribute('aria-label')).join(' ')), top3: !!document.querySelector('#page .dash-up .dash-top'), logoClair: [...document.querySelectorAll('#page .st-card .pl-row .logo')].map(x => (x.classList.contains('dark') ? 'clair' : 'foncé') + ':' + x.dataset.tip), logo: !!document.querySelector('#page .st-card .st-pipmeta .st-team.logo img'), lecteur: (document.querySelector('#page .st-card .st-frame webview') || { dataset: {} }).dataset.src || '', rangee: [...document.querySelectorAll('#page .dash-row > section')].map(x => x.className.split(' ')[1]), hauteur: document.querySelector('#page .dash').getBoundingClientRect().height })`);
       await wait(2500);
       await shot('e0-streams-accueil');
       await click('#page .st-card [data-action="go"][data-page="streams"]');
@@ -166,6 +166,11 @@ module.exports = async function ({ app, win, fs, path }) {
       await click('#page .pl-foot .pl-chip');
       out.plKeria = await js(plInfo);
       await shot('e0-pros-direct-keria');
+      // Cours dans le style de l'accueil (1.6.73)
+      await js(`state.page = 'cours'; state.cours = null; render(); 0`);
+      await wait(1500);
+      out.coursSplash = await js(`document.querySelectorAll('#page .cs-card .cs-bg').length + ':' + !!document.querySelector('#page .cs-hero .dash-splash')`);
+      await shot('e0-cours');
       await js(`state.page = 'accueil'; state.stLane = null; state.plSel = null; render(); 0`);
       await until(`!!document.querySelector('#page .st-card .pl-row')`, 5000);
       await click('#page .st-card .pl-row:nth-child(2)');

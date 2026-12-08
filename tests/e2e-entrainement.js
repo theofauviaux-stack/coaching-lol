@@ -116,7 +116,7 @@ function streamsFile() {
     { id: 'Send0o', team: 'G2', league: 'LEC', role: 'Top', login: 'send0o', since: t - 900e3 },
     { id: 'BrokenBlade', team: 'MKOI', league: 'LEC', role: 'Top', login: 'brokenblade', since: t - 1200e3 },
     { id: 'Hans Sama', team: 'G2', league: 'LEC', role: 'ADC', login: 'hanssama', since: t - 1500e3 },
-    { id: 'Caps', team: 'G2', league: 'LEC', role: 'Mid', login: 'caps', since: t - 1800e3 }], logos: {'KC': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/2/2d/Karmine_Corplogo_square.png/revision/latest/scale-to-width-down/64?cb=20260110072726', 'G2': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/7/77/G2_Esportslogo_square.png/revision/latest/scale-to-width-down/64?cb=20210810013355', 'MKOI': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/b/bd/Movistar_KOIlogo_square.png/revision/latest/scale-to-width-down/64?cb=20240528162718', 'HLE': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/a/a6/Hanwha_Life_Esportslogo_square.png/revision/latest/scale-to-width-down/64?cb=20211024145058', 'GEN': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/e/e3/Gen.Glogo_square.png/revision/latest/scale-to-width-down/64?cb=20260114104755'} }));
+    { id: 'Caps', team: 'G2', league: 'LEC', role: 'Mid', login: 'caps', since: t - 1800e3 }], logos: {'KC': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/2/2d/Karmine_Corplogo_square.png/revision/latest/scale-to-width-down/64?cb=20260110072726', 'G2': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/7/77/G2_Esportslogo_square.png/revision/latest/scale-to-width-down/64?cb=20210810013355', 'MKOI': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/b/bd/Movistar_KOIlogo_square.png/revision/latest/scale-to-width-down/64?cb=20240528162718', 'HLE': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/a/a6/Hanwha_Life_Esportslogo_square.png/revision/latest/scale-to-width-down/64?cb=20211024145058', 'GEN': 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/e/e3/Gen.Glogo_square.png/revision/latest/scale-to-width-down/64?cb=20260114104755'}, tones: { 'https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/2/2d/Karmine_Corplogo_square.png/revision/latest/scale-to-width-down/64?cb=20260110072726': { d: 1, w: 0 } } }));
   return f;
 }
 // pros en direct de test (1.6.72) : Busio (support, bleu) contre Caps (mid, rouge) en EUW, Keria (support) en KR
@@ -349,6 +349,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(!rj.plKeria.stream, 'Keria ne streame pas : pas de bouton');
   assert.strictEqual(rj.plKeria.serveur, 'KR');
   assert.strictEqual(rj.plDepuisAccueil, 'Busio', 'clic sur un pro de l\'accueil : sa partie');
+  assert.strictEqual(rj.coursSplash, '8:true', 'Cours : un splash par cours et dans le bandeau (1.6.73)');
   assert.ok(rj.streamsAccueil.top3, 'top 3 monté à côté des stats');
   console.log('Top 3 :', JSON.stringify(rj.top3));
   assert.strictEqual(rj.top3.lignes, 3);
@@ -356,6 +357,7 @@ function launch(phase, dataDir, url, lolUrl) {
   assert.ok(rj.top3.vide >= 0 && rj.top3.vide <= 18, 'le top 3 remplit sa carte (vide en bas : ' + rj.top3.vide + ' px)');
   assert.ok(rj.top3.memeHauteur, 'carte du top 3 à la hauteur des stats');
   assert.ok(rj.streamsAccueil.logo, 'logo de l\'équipe à la place du sigle');
+  assert.deepStrictEqual(rj.streamsAccueil.logoClair, ['foncé:G2', 'clair:KC'], 'logo sombre (KC) : pastille claire (1.6.73)');
   assert.ok(/^https:\/\/player\.twitch\.tv\/\?channel=caps&.*muted=true&autoplay=true/.test(rj.streamsAccueil.lecteur), 'le stream tourne sur l\'accueil : ' + rj.streamsAccueil.lecteur);
   assert.deepStrictEqual(rj.streamsAccueil.rangee, ['dash-mu', 'st-card', 'dash-seance'], 'le stream à la place du top 3');
   assert.ok(rj.streamsAccueil.hauteur <= 820, 'l\'accueil tient toujours sur un écran : ' + rj.streamsAccueil.hauteur);

@@ -71,12 +71,12 @@ const pl = new ProLive({
   assert.deepStrictEqual(v.n, { Support: 2, Mid: 2 });
   assert.deepStrictEqual(v.regions, ['EUW', 'KR']);
 
-  // 2 s plus tard : rien (5 s entre deux appels sur un même serveur)
+  // 2 s plus tard : rien (4 s entre deux appels sur un même serveur)
   const n1 = calls.length;
   now += 2000; await pl.tick();
   assert.strictEqual(calls.length, n1);
   // ensuite : Faker ; Caps, trouvé dans la partie de Busio, n'a pas besoin d'appel à lui
-  now += 4000; await pl.tick();
+  now += 2000; await pl.tick();
   assert.deepStrictEqual(calls.slice(n1).filter(c => c[0] === 'spec').map(c => c[2]).sort(), ['P-faker']);
   assert.strictEqual(pl.view().games.length, 1);
   assert.strictEqual(calls.filter(c => c[0] === 'league').length, 5, 'rangs gardés');
@@ -88,13 +88,13 @@ const pl = new ProLive({
   assert.strictEqual(pl.view().games.length, 0, 'partie finie retirée');
   assert.deepStrictEqual(changes[changes.length - 1], []);
 
-  // compte sans partie récente : revu toutes les 20 min, celui qui a joué récemment toutes les 4 min
+  // compte sans partie récente : revu toutes les 30 min, celui qui a joué récemment toutes les 5 min
   const specOf = p => calls.filter(c => c[0] === 'spec' && c[2] === p).map(c => c[3]);
-  for (let i = 0; i < 12 * 20; i++) { now += 5000; await pl.tick(); }
+  for (let i = 0; i < 12 * 35; i++) { now += 5000; await pl.tick(); }
   const fk = specOf('P-faker');
   const kr = specOf('P-keria');
-  assert.ok(fk.slice(-2)[1] - fk.slice(-2)[0] >= 20 * 60e3 - 6000, 'Faker : toutes les 20 min');
-  assert.ok(kr.slice(-2)[1] - kr.slice(-2)[0] <= 4 * 60e3 + 6000, 'Keria : toutes les 4 min');
+  assert.ok(fk.slice(-2)[1] - fk.slice(-2)[0] >= 30 * 60e3 - 6000, 'Faker : toutes les 30 min');
+  assert.ok(kr.slice(-2)[1] - kr.slice(-2)[0] <= 5 * 60e3 + 6000, 'Keria : toutes les 5 min');
 
   // clé refusée : on s'arrête là pour ce passage
   const bad = new ProLive({ accounts: () => accounts, client: () => ({ async activeGame() { const e = new Error('Clé API refusée'); e.code = 'KEY'; throw e; } }), now: () => now });

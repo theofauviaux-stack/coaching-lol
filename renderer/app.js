@@ -253,7 +253,7 @@ function render() {
   // maintenance des Counterpicks ADC : chez les joueurs, seuls Entraînement et Cours restent ouverts
   const maint = maintenance();
   const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
-  const dashWide = ((state.page === 'accueil' && !isCoach()) || state.page === 'dashboard' || state.page === 'draft' || state.page === 'streams') && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
+  const dashWide = ((state.page === 'accueil' && !isCoach()) || ['dashboard', 'draft', 'streams', 'entrainement', 'cours'].includes(state.page)) && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
   const html = `<div class="wrap${dashWide ? ' wide' : ''}">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
   const view = [state.page, state.playerId, state.settingsTab].join('|');
   if (!state.shown || state.shown.view !== view || !$('#page .wrap')) {
@@ -738,6 +738,7 @@ const gameSkin = g => {
 };
 // image de fond ; un skin sans image (chroma) retombe sur le skin de base
 const splashImg = (c, n, cls) => (D().settings.ddVersion && c ? `<img class="${cls}" src="${splashUrl(c, n)}" data-fb="${splashUrl(c, 0)}" alt="">` : '');
+window.splashImgFn = splashImg; // pour cours.js (1.6.73)
 const DASH_KPIS = { Support: ['KDA', 'KP', 'Vision/min', 'Dégâts/min', 'Wards posées', 'Wards détruites', 'Morts avant 15 min', 'Écart or à 15 min'],
   def: ['KDA', 'KP', 'CS/min', 'Dégâts/min', 'CS à 10 min', 'Écart or à 15 min', 'Morts avant 15 min', 'Vision/min'] };
 const DASH_LABEL = { KP: 'Participation aux kills', 'CS/min': 'CS par minute', 'Dégâts/min': 'Dégâts par minute', 'Vision/min': 'Vision par minute', 'Écart or à 15 min': 'Écart de gold à 15 min' };
@@ -2184,30 +2185,73 @@ function drillBanner(st) {
     <div class="dr-msg">${esc(st.msg || '')}${savedTxt ? ` <span class="muted">${esc(savedTxt)}</span>` : ''}</div>
     ${st.undo ? `<div class="row" style="margin-top:10px"><button class="btn sm" data-action="drill-undo">${icon('close', 14)} Annuler la dernière touche (carte du milieu)</button><span class="muted small">En jeu : Ctrl+Maj+Z.${st.undone ? ` ${st.undone} touche${st.undone > 1 ? 's' : ''} annulée${st.undone > 1 ? 's' : ''}.` : ''}</span></div>` : ''}</div>`;
 }
+// splash de chaque exercice (1.6.73) : le champion imposé, sinon ton champion le plus joué
+function drillSplash(dr, p, main) {
+  if (dr.id === 'esquive') return 'TwistedFate';
+  if (dr.id === 'mundo') return 'DrMundo';
+  if (dr.id === 'clear') return main && p && p.role === 'Jungle' ? main : 'LeeSin';
+  return main || (dr.id === 'farm' ? 'Jinx' : 'Yasuo');
+}
+// meilleur résultat d'un exercice, en une ligne
+function drillBest(dr, runs) {
+  const b = Drills.ficheValues(dr.id, runs);
+  if (dr.id === 'farm') return b.cs !== undefined ? `meilleur score ${b.cs} CS à 10:00` : '';
+  if (dr.id === 'clear') return b.temps ? `meilleur temps ${b.temps}` : '';
+  return b.duels ? `${b.victoires} victoire${b.victoires > 1 ? 's' : ''} sur ${b.duels}` : '';
+}
 function pageEntrainement() {
   const p = player();
   const me = isPlayerSpace();
   const st = D().drill;
-  const cards = Drills.DRILLS.map(dr => {
+  const main = p ? (Stats.groupBy(roleGames(p).slice(-30), 'champion')[0] || {}).name || null : null;
+  const fits = dr => !dr.roles || !p || dr.roles.includes(p.role);
+  const all = Drills.DRILLS.map(dr => ({ dr, runs: drillRuns(p, dr.id) }));
+  const done = all.flatMap(x => x.runs.filter(r => r.r && !r.r.inc));
+  const week = done.filter(r => r.at >= Date.now() - 7 * 864e5);
+  const judged = done.filter(r => drillOk(r.r) !== null), okN = judged.filter(r => drillOk(r.r) === true).length;
+  const duelRuns = all.filter(x => ['esquive', 'mundo', 'duel'].includes(x.dr.id)).flatMap(x => x.runs.filter(r => r.r && !r.r.inc));
+  const duelW = duelRuns.filter(r => r.r.w).length;
+  const jungle = p && p.role === 'Jungle';
+  const bestOf = id => Drills.ficheValues(id, (all.find(x => x.dr.id === id) || { runs: [] }).runs);
+  const tile = (lab, val, sub, cls = '') => `<div class="tr-stat ${cls}"><span>${esc(lab)}</span><b>${val}</b><em>${esc(sub)}</em></div>`;
+  // conseillé : un exercice de son poste, le moins fait ces 7 derniers jours
+  const rec = all.filter(x => fits(x.dr)).sort((a, b) => a.runs.filter(r => r.at >= Date.now() - 7 * 864e5).length - b.runs.filter(r => r.at >= Date.now() - 7 * 864e5).length)[0];
+  const recTg = rec ? drillTarget(rec.dr, p) : null;
+  const hero = `<section class="dash-hero tr-hero">${main ? splashImg(main, favSkin(main), 'dash-splash') : splashImg('Jinx', 0, 'dash-splash')}
+    <div class="tr-hl">
+      <div class="dash-id">${main ? `<span class="dash-port">${img(main, 'dash-face') || '<i class="dash-face"></i>'}</span>` : `<span class="tr-hico">${icon('play', 30)}</span>`}
+        <div><h2 class="dash-champ">${me ? 'Ton entraînement' : 'Son entraînement'}</h2><span>${done.length ? `${done.length} essai${done.length > 1 ? 's' : ''} enregistré${done.length > 1 ? 's' : ''} · dernier ${esc(ago(Math.max(...done.map(r => r.at))))}` : 'Aucun essai pour l\'instant : lance un exercice, l\'app note tout.'}</span></div></div>
+      <div class="tr-stats">
+        ${tile('Essais · 7 jours', String(week.length), `${done.length} au total`)}
+        ${tile('Objectifs atteints', judged.length ? Math.round(okN / judged.length * 100) + ' %' : '—', judged.length ? `${okN} sur ${judged.length}` : 'pas encore d\'essai', judged.length ? (okN / judged.length >= 0.5 ? 'ok' : 'ko') : '')}
+        ${jungle ? tile('Meilleur full clear', esc(bestOf('clear').temps || '—'), 'objectif ≤ 2:55') : tile('Meilleur farm', bestOf('farm').cs !== undefined ? bestOf('farm').cs + ' CS' : '—', 'à 10:00')}
+        ${tile('Duels gagnés', duelRuns.length ? `${duelW}<small> / ${duelRuns.length}</small>` : '—', duelRuns.length ? 'TF, Mundo et 1v1' : 'à deux')}
+      </div></div>
+    ${rec ? `<div class="tr-rec">${splashImg(drillSplash(rec.dr, p, main), 0, 'tr-rec-bg')}<span class="tr-lab">Conseillé pour ${me ? 'toi' : 'lui'}</span>
+      <div class="tr-rect"><span class="tr-ico">${icon(rec.dr.icon, 18)}</span><div><b>${esc(rec.dr.t)}</b><span>${rec.dr.duo ? 'À deux' : 'Seul'}${recTg && recTg.text ? ' · ' + esc(recTg.text) : ''}</span></div></div>
+      <div class="row drill-go">${drillButtons(rec.dr, recTg ? recTg.value : '')}</div></div>` : ''}
+  </section>`;
+  const cards = all.map(({ dr, runs }) => {
     const ex = Exercises.byId(dr.bank);
     const tg = drillTarget(dr, p);
-    const runs = drillRuns(p, dr.id);
-    const done = runs.filter(x => x.r && !x.r.inc);
-    const fit = !dr.roles || !p || dr.roles.includes(p.role);
-    return `<div class="dr-card ${fit ? '' : 'dim'}">
-      <div class="dr-head"><div class="tile">${icon(dr.icon, 18)}</div><div class="t"><b>${esc(dr.t)}</b><span>${dr.duo ? 'À deux' : 'Seul'} · practice tool${dr.roles ? ' · ' + esc(dr.roles.join(', ')) : ''}</span></div>${tg.text ? `<span class="chip accent">${esc(tg.text)}</span>` : ''}</div>
-      <p class="muted">${esc(dr.resume)}</p>
+    const ok = runs.filter(x => x.r && !x.r.inc);
+    const best = drillBest(dr, runs);
+    const dots = runs.slice(0, 10).reverse().map(x => { const o = drillOk(x.r); return `<i class="${x.r && x.r.inc ? 'inc' : o === true ? 'ok' : o === false ? 'ko' : ''}" data-tip="${esc(dateTimeFr(x.at) + ' · ' + Drills.runText(dr.id, x.r))}"></i>`; }).join('');
+    return `<article class="dr-card tr-card ${fits(dr) ? '' : 'dim'}">${splashImg(drillSplash(dr, p, main), 0, 'tr-bg')}
+      <div class="dr-head"><span class="tr-ico">${icon(dr.icon, 18)}</span><div class="t"><b>${esc(dr.t)}</b><span>${dr.duo ? 'À deux' : 'Seul'} · practice tool${dr.roles ? ' · ' + esc(dr.roles.join(', ')) : ''}${dr.minutes ? ' · ' + dr.minutes + ' min' : ''}</span></div>${tg.text ? `<span class="chip accent tr-goal">${icon('target', 12)} ${esc(tg.text)}</span>` : ''}</div>
+      <p class="tr-res">${esc(dr.resume)}</p>
+      <div class="tr-perf">${runs.length ? `<span class="tr-dots">${dots}</span>` : ''}<span>${ok.length ? `<b>${ok.length} essai${ok.length > 1 ? 's' : ''}</b>${best ? ' · ' + esc(best) : ''}` : runs.length ? 'Aucun essai complet' : 'Pas encore essayé'}</span></div>
       ${ex && ex.steps ? `<details class="dr-how"><summary>Comment ça se passe</summary><ol class="exsteps">${ex.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}
       <div class="row drill-go">${drillButtons(dr, tg.value)}</div>
-      <div class="dr-runs"><div class="tiny muted">${done.length ? `${done.length} essai${done.length > 1 ? 's' : ''} enregistré${done.length > 1 ? 's' : ''}` : runs.length ? 'Aucun essai complet' : 'Aucun essai pour l\'instant'}</div>${runs.slice(0, 5).map(x => drillRunRow(dr, x)).join('')}</div>
-    </div>`;
+      <div class="dr-runs"><div class="tiny muted">${ok.length ? `${ok.length} essai${ok.length > 1 ? 's' : ''} enregistré${ok.length > 1 ? 's' : ''}` : runs.length ? 'Aucun essai complet' : 'Aucun essai pour l\'instant'}</div>${runs.slice(0, 3).map(x => drillRunRow(dr, x)).join('')}</div>
+    </article>`;
   }).join('');
-  return `<h1>Entraînement</h1>
-    <div class="sub">${me ? 'Des exercices dans le practice tool de LoL, seul ou à deux. Clique sur un exercice : l\'app crée la partie, tu choisis ton champion, et une note s\'affiche à côté du jeu avec ta consigne. Tes résultats s\'enregistrent tout seuls, ton coach les voit.' : `Les exercices en jeu de ${p ? esc(p.riotId) : 'ton joueur'} et ses résultats. Il les lance depuis son app ; tu peux les essayer sur ton ordinateur, sans rien enregistrer.`}</div>
-    <div class="dr-info">${icon('info', 16)}<span><b>Avant de lancer :</b> client League of Legends ouvert et connecté. La note s'affiche par-dessus le jeu et s'adapte à ton écran ; si elle n'apparaît pas en plein écran, mets le jeu en <b>Sans bordure</b> (Paramètres › Vidéo).</span>
-      ${me ? `<button class="btn small dr-place" data-action="overlay-calib" data-tip="Glisse la note où tu veux sur l'écran du jeu et choisis sa taille : elle s'y mettra à chaque exercice, quel que soit le format de l'écran.">${icon('target', 14)}${(D().settings || {}).overlayPos ? 'Note placée · changer' : 'Placer la note'}</button>` : ''}</div>
+  return `<header class="dash-head tr-head"><div><h1>Entraînement</h1><div class="sub">${me ? 'Exercices dans le practice tool, seul ou à deux : l\'app crée la partie, affiche ta consigne par-dessus le jeu et enregistre tes résultats.' : `Les exercices de ${esc(p ? p.riotId : 'ton joueur')} et ses résultats. Il les lance depuis son app ; tu peux les essayer ici, sans rien enregistrer.`}</div></div><span class="spacer"></span>
+      <span class="dr-info tr-info" data-tip="Client League of Legends ouvert et connecté. La note s'affiche par-dessus le jeu et s'adapte à ton écran ; si elle n'apparaît pas en plein écran, mets le jeu en Sans bordure (Paramètres › Vidéo).">${icon('info', 15)} Avant de lancer</span>
+      ${me ? `<button class="btn dr-place" data-action="overlay-calib" data-tip="Glisse la note où tu veux sur l'écran du jeu et choisis sa taille : elle s'y mettra à chaque exercice, quel que soit le format de l'écran.">${icon('target', 14)}${(D().settings || {}).overlayPos ? 'Note placée · changer' : 'Placer la note'}</button>` : ''}</header>
     ${drillBanner(st)}
-    <div class="dr-grid">${cards}</div>`;
+    ${hero}
+    <div class="tr-grid">${cards}</div>`;
 }
 
 // ======================================================================== MES OBJECTIFS (joueur)
@@ -2888,7 +2932,8 @@ function syncStreamPlayers() {
 document.addEventListener('visibilitychange', () => syncStreamPlayers());
 // logo de l'équipe (Leaguepedia, 1.6.70), sinon son sigle sur une pastille de couleur
 const teamLogoUrl = t => (STREAMS().logos || {})[t] || '';
-const teamBadge = (t, cls = 'st-team') => { const u = teamLogoUrl(t); return u ? `<span class="${cls} logo" data-tip="${esc(t)}" data-t="${esc((t || '?').slice(0, 4))}" style="--c:${teamColor(t)}"><img src="${esc(u)}" alt="${esc(t)}"></span>` : `<span class="${cls}" style="--c:${teamColor(t)}">${esc((t || '?').slice(0, 4))}</span>`; };
+// 1.6.73 : logo sombre → pastille claire ; logo large → agrandi (réglage de chaque logo, calculé par l'app une fois par jour)
+const teamBadge = (t, cls = 'st-team') => { const u = teamLogoUrl(t); const tn = u ? (STREAMS().tones || {})[u] || {} : {}; return u ? `<span class="${cls} logo${tn.d ? ' dark' : ''}${tn.w ? ' wide' : ''}" data-tip="${esc(t)}" data-t="${esc((t || '?').slice(0, 4))}" style="--c:${teamColor(t)}"><img src="${esc(u)}" alt="${esc(t)}"></span>` : `<span class="${cls}" style="--c:${teamColor(t)}">${esc((t || '?').slice(0, 4))}</span>`; };
 function streamTile(x, big) {
   return `<button class="st-tile${big ? ' big' : ''}" data-action="open-stream" data-v="${esc(x.login)}" data-tip="${esc('Ouvrir le stream de ' + x.id + ' sur Twitch')}">
     <span class="st-thumb"><img src="${twPreview(x.login, big ? 640 : 440, big ? 360 : 248)}" alt="" loading="lazy"><span class="st-live"><i></i>Live</span><span class="st-play">${icon('play', 22)}</span></span>
@@ -2989,7 +3034,7 @@ function pageStreams() {
   const upd = L && L.at ? 'mis à jour ' + ago(L.at) : 'mis à jour toutes les 2 min';
   const streams = live.filter(x => x.role === cur);
   const streamsOther = streams.length ? [] : live;
-  return `<div class="st-page pl-page"><header class="dash-head"><div><h1>Pros en direct</h1><div class="sub">Les pros des ligues majeures en partie classée en ce moment, poste par poste · ${esc(upd)}</div></div><span class="spacer"></span>
+  return `<div class="st-page pl-page"><header class="dash-head"><div><h1>Pros en direct</h1><div class="sub">Les pros des ligues majeures et secondaires (LEC, LFL, LCK CL…) en partie classée en ce moment, poste par poste · ${esc(upd)}</div></div><span class="spacer"></span>
       <div class="am-roles">${ST_LANES.map(r => `<button class="${r === cur ? 'on' : ''}" data-action="st-lane" data-v="${r}">${r} <span class="st-n">${n(r)}</span></button>`).join('')}</div></header>
     ${!L ? `<div class="empty lv-empty">${icon('video', 26)}<b>Les parties des pros arrivent de l'app du coach.</b><span>Elle les cherche avec sa clé Riot (comptes des pros reconnus parmi les Challenger et Grand Maître) et les envoie toutes les 2 min. Les streams Twitch sont dessous.</span></div>`
       : sel ? proLiveCard(sel)

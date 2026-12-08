@@ -1,5 +1,6 @@
 // Tests des builds des pros (1.6.66) : comptes soloQ de Leaguepedia, reconnaissance, parties et déroulé
 const assert = require('assert');
+Object.assign(require('../src/leaguepedia'), { GAP_MS: 0, RETRY_MS: 0 }); // pas d'attente entre les requêtes de test
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -84,8 +85,17 @@ pt.setApex('kr', [['gm', 'G', 900], ['top', 'C', 1500], ['pro', 'C', 1400]]);
   assert.deepStrictEqual(pt2.summary().games, {}, 'plus de 30 jours : oubliées');
     // liste des pros : seulement les équipes des ligues majeures
   const lpRows = [{ id: 'Busio', team: 'Karmine Corp', short: 'KC', role: 'Support', res: 'EMEA', sq: "'''EUW:''' KC Busio#EUW", ret: '0' }, { id: 'Petit', team: 'Petite Équipe', short: 'PE', role: 'Mid', res: 'EMEA', sq: "'''EUW:''' Petit#EUW", ret: '0' }, { id: 'Coach', team: 'Karmine Corp', short: 'KC', role: 'Coach', res: 'EMEA', sq: "'''EUW:''' C#EUW", ret: '0' }];
-  const lpFetch = async u => ({ ok: true, json: async () => ({ cargoquery: (decodeURIComponent(u).includes('TournamentRosters') ? [{ team: 'Karmine Corp', league: 'LoL EMEA Championship' }] : lpRows).map(title => ({ title })) }) });
+  // 1.6.73 : ligues secondaires aussi (LFL), équipe renommée retrouvée par sa redirection
+  lpRows.push({ id: 'Lfl', team: 'Karmine Corp Blue', short: 'KCB', role: 'Mid', res: 'EMEA', sq: "'''EUW:''' KCB Lfl#EUW", ret: '0' });
+  const cq = list => ({ ok: true, json: async () => ({ cargoquery: list.map(title => ({ title })) }) });
+  const lpFetch = async u => {
+    const d = decodeURIComponent(u.replace(/\+/g, ' '));
+    if (d.includes('TournamentRosters')) return cq([{ team: 'Karmine Corp', league: 'LoL EMEA Championship' }, { team: 'KC Blue', league: 'La Ligue Française' }]);
+    if (d.includes('TeamRedirects')) return cq([{ a: 'KC Blue', p: 'Karmine Corp Blue' }]);
+    if (d.includes('tables=Teams=Te')) return cq([{ n: 'Karmine Corp', s: 'KC', i: '' }, { n: 'Karmine Corp Blue', s: 'KCB', i: '' }]);
+    return cq(lpRows);
+  };
   const d2 = await P.fetchDict(lpFetch);
-  assert.deepStrictEqual(d2.map(p => [p.id, p.short, p.league, p.reg]), [['Busio', 'KC', 'LEC', 'euw']]);
+  assert.deepStrictEqual(d2.map(p => [p.id, p.short, p.league, p.reg, p.tier]), [['Busio', 'KC', 'LEC', 'euw', 1], ['Lfl', 'KCB', 'LFL', 'euw', 2]]);
   console.log('✅ Builds des pros (Leaguepedia, comptes Challenger, parties et déroulé) : tests OK');
 })().catch(e => { console.error(e); process.exit(1); });

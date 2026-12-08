@@ -2,14 +2,16 @@
 // Pros en direct (1.6.72) : parties classées Solo/Duo en cours des pros suivis (ligues majeures), vues depuis
 // l'ordinateur du coach (seul à avoir la clé Riot) par l'API spectator-v5. Comptes des pros : ceux reconnus par
 // le suivi des pros (src/pros.js) parmi les Challenger et Grand Maître de chaque région.
-//  - au plus un appel toutes les 5 s par serveur (KR, EUW, NA…) : la collecte des Counterpicks garde sa place ;
-//  - un compte qui a joué ces 6 dernières heures est revu toutes les 4 min, les autres toutes les 20 min ;
+//  - au plus un appel toutes les 4 s par serveur (KR, EUW, NA…) : la collecte des Counterpicks garde sa place ;
+//  - un compte qui a joué ces 6 dernières heures est revu toutes les 5 min, les autres toutes les 30 min
+//    (1.6.73 : ligues secondaires en plus, beaucoup plus de comptes) ;
 //  - une partie trouvée est revue toutes les 2 min (fin de partie) ; les autres pros de la même partie viennent avec ;
 //  - rangs des 10 joueurs : listes Challenger / Grand Maître déjà lues par la collecte, sinon league-v4 (gardés 30 min).
 const liveMod = require('./live');
 
 const HOT = 6 * 3600e3;
-const EVERY = { hot: 4 * 60e3, cold: 20 * 60e3, game: 2 * 60e3 };
+const EVERY = { hot: 5 * 60e3, cold: 30 * 60e3, game: 2 * 60e3 };
+const GAP = 4000; // entre deux appels sur un même serveur
 const MAX_AGE = 75 * 60e3; // partie vue il y a plus longtemps : finie, on la retire
 const ROLE = { Top: 'Top', Jungle: 'Jungle', Mid: 'Mid', Bot: 'ADC', ADC: 'ADC', Support: 'Support' };
 const APEX_TIER = { C: 'CHALLENGER', G: 'GRANDMASTER', M: 'MASTER' };
@@ -62,7 +64,7 @@ class ProLive {
     const now = this.now();
     const byRegion = {};
     for (const a of accs) {
-      if (now - (this.lastAt[a.region] || 0) < 5000) continue;
+      if (now - (this.lastAt[a.region] || 0) < GAP) continue;
       const n = this.next.get(a.puuid) || 0;
       if (n > now) continue;
       const hot = !!played[a.puuid] && now - played[a.puuid] < HOT;

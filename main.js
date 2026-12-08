@@ -91,9 +91,20 @@ async function pullProsLive() {
     if (v && JSON.stringify(v) !== JSON.stringify(proLivePulled)) { proLivePulled = v; send('prosLive', v); }
   } catch (e) { /* pas encore envoyé par le coach, ou hors ligne */ }
 }
+// cadrage d'un logo d'équipe (1.6.73) : sombre (pastille claire) et/ou large (pastille plus large), d'après ses pixels
+async function logoTone(url) {
+  if (!/^https:\/\/static\.wikia\.nocookie\.net\//.test(url)) return null;
+  const { nativeImage } = require('electron');
+  // les miniatures de Fandom arrivent en WebP, que nativeImage ne lit pas : « format=original » donne le PNG
+  const res = await net.fetch(url + (url.includes('?') ? '&' : '?') + 'format=original');
+  if (!res.ok) return null;
+  const img = nativeImage.createFromBuffer(Buffer.from(await res.arrayBuffer()));
+  if (img.isEmpty()) return null;
+  return streamsMod.toneOf(img.toBitmap(), img.getSize());
+}
 function startStreams() {
   if (streams || process.env.COACHING_LOL_TEST) return;
-  streams = new streamsMod.StreamWatcher({ dir: path.join(app.getPath('userData'), 'streams'), fetchFn: (u, o) => net.fetch(u, o), onChange: v => send('streams', v) });
+  streams = new streamsMod.StreamWatcher({ dir: path.join(app.getPath('userData'), 'streams'), fetchFn: (u, o) => net.fetch(u, o), onChange: v => send('streams', v), analyze: logoTone });
   streams.start(8000);
 }
 const debriefMod = require('./src/debrief');

@@ -14,6 +14,7 @@ const path = require('path');
 const DAY = 86400000;
 const WINDOW = 30 * DAY;
 const DICT_EVERY = DAY;
+const DICT_V = 2; // 1.6.73 : ligues secondaires
 const NAME_TTL = 7 * DAY;
 const CHECK_EVERY = 3 * 3600e3;
 const TOP_CHALL = 15;
@@ -21,7 +22,7 @@ const KEEP = 20; // parties gardées par champion
 const SHOW = 8; // parties par champion dans le résumé
 const NAMES_PER_STEP = 8;
 const LP = require('./leaguepedia');
-const LEAGUE_REG = { LCK: 'kr', LPL: 'kr', LEC: 'euw', LCS: 'na' };
+const LEAGUE_REG = LP.LEAGUE_REG; // LEC, LFL… : euw ; LCK, LPL, LCK CL : kr ; LCS, NACL : na (1.6.73)
 const RESIDENCY = { Korea: 'kr', China: 'kr', EMEA: 'euw', Europe: 'euw', 'North America': 'na' };
 const SOLOQ_REGION = { KR: 'kr', EUW: 'euw', NA: 'na' };
 
@@ -57,8 +58,9 @@ function parseSoloq(sq) {
 
 // liste des pros des ligues majeures (LEC, LCK, LCS, LPL ; Leaguepedia) : [{ id, team, short, league, role, reg, ids }]
 async function fetchDict(fetchFn, opts = {}) {
-  const teams = opts.teams || await LP.majorTeams(fetchFn, opts.now);
-  if (!teams.size) throw new Error('Leaguepedia : pas d\'équipe des ligues majeures');
+  // 1.6.73 : ligues majeures et secondaires (LFL, Prime League, LCK CL, NACL…)
+  const teams = opts.teams || await LP.proTeams(fetchFn, opts.now, { tier: 2 });
+  if (!teams.size) throw new Error('Leaguepedia : pas d\'équipe des ligues suivies');
   const rows = await LP.cargo(fetchFn, {
     tables: 'Players=P,Teams=T', join_on: 'P.Team=T.Name',
     fields: 'P.ID=id,P.Team=team,T.Short=short,P.Role=role,P.Residency=res,P.SoloqueueIds=sq,P.IsRetired=ret',
@@ -68,10 +70,10 @@ async function fetchDict(fetchFn, opts = {}) {
   for (const t of rows) {
     const tm = teams.get(String(t.team || ''));
     const league = tm && tm.league;
-    if (!league || !LP.active(t)) continue; // joueurs en activité des ligues majeures
+    if (!league || !LP.active(t)) continue; // joueurs en activité des ligues suivies
     const ids = parseSoloq(t.sq);
     if (!t.id || !Object.keys(ids).length) continue;
-    out.push({ id: String(t.id), team: String(t.team || ''), short: String(t.short || ''), league, role: String(t.role || ''), reg: RESIDENCY[t.res] || LEAGUE_REG[league] || '', ids });
+    out.push({ id: String(t.id), team: String(t.team || ''), short: String(t.short || tm.short || ''), league, tier: tm.tier || 1, role: String(t.role || ''), reg: RESIDENCY[t.res] || LEAGUE_REG[league] || '', ids });
   }
   return out;
 }
@@ -170,9 +172,10 @@ class ProTracker {
   // dictionnaire des pros : relu chaque jour, sans bloquer la collecte
   ensureDict() {
     const d = this.data.dict;
-    if (!this.fetchDict || this.dictBusy || (d && this.now() - d.at < DICT_EVERY) || (this.dictFailAt && this.now() - this.dictFailAt < 3600e3)) return;
+    // 1.6.73 : dictionnaire d'avant (ligues majeures seulement) refait tout de suite
+    if (!this.fetchDict || this.dictBusy || (d && d.v === DICT_V && this.now() - d.at < DICT_EVERY) || (this.dictFailAt && this.now() - this.dictFailAt < 3600e3)) return;
     this.dictBusy = Promise.resolve().then(() => this.fetchDict()).then(list => {
-      if (Array.isArray(list) && list.length) { this.data.dict = { at: this.now(), list }; this.index = buildIndex(list); this.dirty = true; this.save(true); }
+      if (Array.isArray(list) && list.length) { this.data.dict = { v: DICT_V, at: this.now(), list }; this.index = buildIndex(list); this.dirty = true; this.save(true); }
       else this.dictFailAt = this.now();
     }).catch(e => { this.dictFailAt = this.now(); this.log('pros : Leaguepedia', e.message || String(e)); }).finally(() => { this.dictBusy = null; });
   }

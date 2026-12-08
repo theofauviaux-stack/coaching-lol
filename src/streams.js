@@ -8,6 +8,7 @@ const path = require('path');
 const LP = require('./leaguepedia');
 
 const DICT_EVERY = 86400000;
+const LIST_V = 2; // 1.6.73 : logos des ligues secondaires, réglage de chaque logo
 const ROLES = { Top: 'Top', Jungle: 'Jungle', Mid: 'Mid', Bot: 'ADC', Support: 'Support' };
 const PREVIEW = login => `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-80x45.jpg`;
 
@@ -53,6 +54,22 @@ async function isLive(fetchFn, login) {
   return res.status === 200 && !/404_preview/.test(res.url || '');
 }
 
+// réglage d'un logo d'après ses pixels (BGRA, comme nativeImage.toBitmap) : { d: sombre, w: large }
+// sombre : luminosité moyenne des pixels opaques sous 80/255 ; large : partie visible 1,45 fois plus large que haute
+function toneOf(bgra, size) {
+  const W = size.width, H = size.height;
+  let n = 0, lum = 0, x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, a = bgra[i + 3];
+      if (a > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (a > 128) { n++; lum += 0.0722 * bgra[i] + 0.7152 * bgra[i + 1] + 0.2126 * bgra[i + 2]; }
+    }
+  }
+  if (!n || x1 < 0) return null;
+  return { d: lum / n < 80 ? 1 : 0, w: (x1 - x0 + 1) / (y1 - y0 + 1) > 1.45 ? 1 : 0 };
+}
+
 class StreamWatcher {
   // opts : dir, fetchFn, now, every (ms), onChange(view), concurrency
   constructor(opts) {
@@ -63,6 +80,7 @@ class StreamWatcher {
     this.recheckEvery = opts.recheckEvery || 60e3;
     this.onChange = opts.onChange || (() => {});
     this.conc = opts.concurrency || 6;
+    this.analyze = opts.analyze || null; // adresse d'un logo → { d: sombre, w: large } (main.js, nativeImage)
     try { this.data = JSON.parse(fs.readFileSync(this.file(), 'utf8')); } catch (e) { this.data = null; }
     if (!this.data || this.data.v !== 1) this.data = { v: 1, list: null, live: {} };
     this.timer = null;
@@ -74,22 +92,42 @@ class StreamWatcher {
   async refreshList() {
     const l = this.data.list;
     // liste d'avant la 1.6.70 (sans logos) ou logos ratés depuis plus d'une heure : on la refait tout de suite
-    const noLogos = l && (!l.logos || (!Object.keys(l.logos).length && this.now() - l.at > 3600e3));
+    // 1.6.73 : liste d'avant (logos des ligues majeures seulement) refaite aussi
+    const noLogos = l && (!l.logos || l.lv !== LIST_V || (!Object.keys(l.logos).length && this.now() - l.at > 3600e3));
     if (l && this.now() - l.at < DICT_EVERY && l.players.length && !noLogos) return false;
     if (this.listFailAt && this.now() - this.listFailAt < 3600e3) return false;
     try {
-      const teams = await LP.majorTeams(this.fetchFn, this.now());
-      const players = await fetchStreamers(this.fetchFn, { teams });
-      // logos des équipes des ligues majeures, par sigle (streams et builds des pros)
-      let logos = {};
+      const teams = await LP.proTeams(this.fetchFn, this.now(), { tier: 2 });
+      // streams : joueurs des ligues majeures seulement
+      const players = await fetchStreamers(this.fetchFn, { teams: new Map([...teams].filter(([, t]) => t.tier === 1)) });
+      // logos des équipes des ligues majeures et secondaires, par sigle et par nom (streams, builds, pros en direct)
+      const old = this.data.list || {};
+      let logos = {}, tones = {};
       try {
-        const files = await LP.logoUrls(this.fetchFn, [...teams.values()].map(t => t.image));
-        for (const t of teams.values()) if (t.short && files[t.image]) logos[t.short] = files[t.image];
-      } catch (e) { logos = (this.data.list && this.data.list.logos) || {}; }
-      if (players.length) { this.data.list = { at: this.now(), players, logos }; this.save(); return true; }
+        logos = await LP.teamLogos(this.fetchFn, teams);
+        tones = await this.toneAll(logos, old.tones || {});
+      } catch (e) { logos = old.logos || {}; tones = old.tones || {}; }
+      if (players.length) { this.data.list = { at: this.now(), lv: LIST_V, players, logos, tones }; this.save(); return true; }
       this.listFailAt = this.now();
     } catch (e) { this.listFailAt = this.now(); }
     return false;
+  }
+
+  // cadrage des logos (1.6.73) : sombre (pastille claire) ou large (pastille plus large), une fois par logo
+  async toneAll(logos, old) {
+    const out = {};
+    if (!this.analyze) return out;
+    const urls = [...new Set(Object.values(logos))];
+    const todo = urls.filter(u => { if (old[u]) { out[u] = old[u]; return false; } return true; });
+    let i = 0;
+    const worker = async () => {
+      while (i < todo.length) {
+        const u = todo[i++];
+        try { const t = await this.analyze(u); if (t) out[u] = t; } catch (e) { /* logo affiché sans réglage */ }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(this.conc, todo.length) }, worker));
+    return out;
   }
 
   // un passage : toutes les chaînes, quelques-unes à la fois
@@ -146,8 +184,8 @@ class StreamWatcher {
   view() {
     const players = (this.data.list && this.data.list.players) || [];
     const live = players.filter(p => this.data.live[p.login]).map(p => Object.assign({ since: this.data.live[p.login] }, p)).sort((a, b) => b.since - a.since);
-    return { at: this.data.at || 0, n: players.length, live, logos: (this.data.list && this.data.list.logos) || {} };
+    return { at: this.data.at || 0, n: players.length, live, logos: (this.data.list && this.data.list.logos) || {}, tones: (this.data.list && this.data.list.tones) || {} };
   }
 }
 
-module.exports = { StreamWatcher, fetchStreamers, isLive, loginOf, ROLES };
+module.exports = { toneOf, StreamWatcher, fetchStreamers, isLive, loginOf, ROLES };

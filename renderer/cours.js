@@ -64,6 +64,11 @@ const Cours = (() => {
     return c ? courseView(c) : listView();
   }
 
+  // champion du splash de chaque cours (1.6.73, style de l'accueil)
+  const SPLASH = { farm: 'Nasus', vagues: 'Sion', trades: 'Darius', tracking: 'LeeSin', survie: 'Ezreal', macro: 'Shen', mental: 'Karma', support: 'Thresh' };
+  const splashOf = c => SPLASH[c.id] || 'Ahri';
+  const splashImg = (...a) => (typeof window !== 'undefined' && typeof window.splashImgFn === 'function' ? window.splashImgFn(...a) : ''); // app.js
+
   function listView() {
     const p = player();
     const coach = !playerView();
@@ -72,35 +77,53 @@ const Cours = (() => {
     const list = Courses.forParcours(pc.id);
     const sts = list.map(c => status(p, c));
     const done = sts.filter(s => s.done).length;
+    const going = sts.filter(s => s.started && !s.done).length;
     const mins = list.reduce((a, c) => a + c.minutes, 0);
+    const left = list.reduce((a, c, i) => a + (sts[i].done ? 0 : Math.round(c.minutes * (1 - sts[i].seen / sts[i].total))), 0);
+    const quizzes = sts.filter(s => s.pr.quiz);
+    const quizAvg = quizzes.length ? Math.round(100 * quizzes.reduce((a, s) => a + s.pr.quiz.best, 0) / quizzes.length) : null;
     const assigned = list.filter((c, i) => sts[i].assigned && !sts[i].done);
+    const forRole = c => !p || !c.roles || c.roles.includes(p.role);
+    // à suivre : demandé par le coach, sinon commencé, sinon conseillé, sinon le premier pas encore validé (de son poste)
+    const nextI = [i => sts[i].assigned && !sts[i].done, i => sts[i].started && !sts[i].done, i => adv[list[i].id] && !sts[i].done, i => !sts[i].done && forRole(list[i])].map(f => list.findIndex((c, i) => f(i))).find(i => i >= 0);
+    const nx = nextI !== undefined ? list[nextI] : null, ns = nx ? sts[nextI] : null;
     const cards = list.map((c, i) => {
       const s = sts[i];
-      const forRole = !p || !c.roles || c.roles.includes(p.role);
       const chips = [
         s.done ? `<span class="chip accent">${icon('check', 12)} Validé</span>` : s.started ? `<span class="chip blue">En cours · ${s.seen}/${s.total}</span>` : '<span class="chip">Nouveau</span>',
         s.assigned && !s.done ? `<span class="chip amber">${icon('send', 12)} ${coach ? 'Assigné' : 'Demandé par ton coach'}</span>` : '',
         adv[c.id] ? `<span class="chip violet" data-tip="${esc(adv[c.id])}">${icon('sparkles', 12)} Conseillé</span>` : '',
-        !forRole ? `<span class="chip faint-chip">Rôle ${esc(c.roles.join(', '))}</span>` : ''
+        !forRole(c) ? `<span class="chip faint-chip">Rôle ${esc(c.roles.join(', '))}</span>` : ''
       ].join('');
       const pct = Math.round(100 * s.seen / s.total);
-      return `<div class="cs-card ${s.done ? 'done' : ''} ${!forRole ? 'other' : ''}" data-action="c-open" data-id="${c.id}">
+      return `<div class="cs-card ${s.done ? 'done' : ''} ${!forRole(c) ? 'other' : ''}" data-action="c-open" data-id="${c.id}">${splashImg(splashOf(c), 0, 'cs-bg')}
         <div class="cs-card-top"><div class="cs-tile">${icon(c.icon, 20)}<i>${c.n}</i></div>
-          <div class="cs-card-t"><b>${esc(c.t)}</b><span>${c.lessons.length} leçons · ${c.minutes} min · ${esc(c.level)}</span></div></div>
+          <div class="cs-card-t"><b>${esc(c.t)}</b><span>${c.lessons.length} leçons · ${c.minutes} min · ${esc(c.level)}</span></div>${s.pr.quiz ? `<span class="cs-quiz ${s.done ? 'ok' : ''}" data-tip="Meilleur score au quiz">${Math.round(s.pr.quiz.best * 100)} %</span>` : ''}</div>
         <p>${esc(c.summary)}</p>
         <div class="cs-chips">${chips}</div>
         <div class="cs-bar"><i style="width:${pct}%"></i></div>
       </div>`;
     }).join('');
-    const who = coach && p ? ` de ${esc(gameNameOf(p.riotId))}` : '';
-    return `<div class="row"><h1>Cours</h1><span class="spacer"></span></div>
-      <div class="sub">${coach ? `Les cours tirés de ton programme. Ouvre un cours pour le voir comme ${p ? esc(gameNameOf(p.riotId)) : 'le joueur'}, et assigne-le pour qu'il le retrouve en tête de liste.` : 'Des cours courts et interactifs, tirés du programme de ton coach. Chaque cours se termine par un quiz, des exercices et un objectif.'}</div>
+    const who = coach && p ? esc(gameNameOf(p.riotId)) : '';
+    const tile = (lab, val, sub, cls = '') => `<div class="tr-stat ${cls}"><span>${esc(lab)}</span><b>${val}</b><em>${esc(sub)}</em></div>`;
+    const hero = `<section class="dash-hero tr-hero cs-hero">${splashImg(nx ? splashOf(nx) : 'Nasus', 0, 'dash-splash')}
+      <div class="tr-hl">
+        <div class="dash-id"><span class="tr-hico">${icon('graduation', 30)}</span>
+          <div><span class="cs-kick">Parcours 1</span><h2 class="dash-champ">${esc(pc.t)}</h2><span>${esc(pc.sub)}</span></div></div>
+        <div class="cs-prog"><div class="cs-bar"><i style="width:${Math.round(100 * done / list.length)}%"></i></div><span><b>${done}/${list.length}</b> cours validés${who ? ' par ' + who : ''} · ${list.length} cours · environ ${String(Math.round(mins / 6) / 10).replace('.', ',')} h</span></div>
+        <div class="tr-stats">
+          ${tile('Cours validés', `${done}<small> / ${list.length}</small>`, done === list.length ? 'parcours terminé' : 'quiz réussi à 80 %', done ? 'ok' : '')}
+          ${tile('En cours', String(going), going ? 'commencés' : 'aucun commencé')}
+          ${tile('Quiz', quizAvg === null ? '—' : quizAvg + ' %', quizzes.length ? `moyenne de ${quizzes.length} quiz` : 'pas encore passé', quizAvg === null ? '' : quizAvg >= 80 ? 'ok' : 'ko')}
+          ${tile('Temps restant', left >= 60 ? String(Math.round(left / 6) / 10).replace('.', ',') + ' h' : left + ' min', 'pour tout le parcours')}
+        </div></div>
+      ${nx ? `<div class="tr-rec cs-next" data-action="c-open" data-id="${nx.id}">${splashImg(splashOf(nx), 0, 'tr-rec-bg')}<span class="tr-lab">${ns.assigned ? (coach ? 'Assigné' : 'Demandé par ton coach') : ns.started ? 'À reprendre' : adv[nx.id] ? 'Conseillé' : 'À suivre'}</span>
+        <div class="tr-rect"><span class="tr-ico">${icon(nx.icon, 18)}</span><div><b>${esc(nx.t)}</b><span>${nx.lessons.length} leçons · ${nx.minutes} min${ns.started ? ` · ${ns.seen}/${ns.total} étapes` : ''}</span></div></div>
+        <button class="btn primary" data-action="c-open" data-id="${nx.id}">${icon('play', 15)} ${coach ? 'Ouvrir le cours' : ns.started ? 'Reprendre' : 'Commencer'}</button></div>` : ''}
+    </section>`;
+    return `<header class="dash-head tr-head"><div><h1>Cours</h1><div class="sub">${coach ? `Les cours tirés de ton programme. Ouvre un cours pour le voir comme ${p ? esc(gameNameOf(p.riotId)) : 'le joueur'}, et assigne-le pour qu'il le retrouve en tête de liste.` : 'Des cours courts et interactifs, tirés du programme de ton coach. Chacun se termine par un quiz, des exercices et un objectif.'}</div></div></header>
       ${!coach && assigned.length ? `<div class="bk-alert cs-alert">${icon('send', 16)}<span><b>Ton coach t'a demandé ${assigned.length > 1 ? 'ces cours' : 'ce cours'} :</b> ${assigned.map(c => esc(c.t)).join(', ')}.</span><span class="spacer"></span><button class="btn primary" data-action="c-open" data-id="${assigned[0].id}">Commencer</button></div>` : ''}
-      <div class="cs-parcours">
-        <div class="cs-ptile">${icon('graduation', 22)}</div>
-        <div class="cs-pt"><div class="tiny muted">PARCOURS 1</div><b>${esc(pc.t)}</b><span>${esc(pc.sub)}</span></div>
-        <div class="cs-pstat"><b>${done}/${list.length}</b><span>cours validés${who}</span><div class="cs-bar"><i style="width:${Math.round(100 * done / list.length)}%"></i></div><span class="tiny faint">${list.length} cours · environ ${String(Math.round(mins / 6) / 10).replace('.', ',')} h</span></div>
-      </div>
+      ${hero}
       <div class="cs-grid">${cards}</div>`;
   }
 
