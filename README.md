@@ -244,3 +244,9 @@ Coaching LoL n'est ni approuvé ni soutenu par Riot Games.
 - **Journaux de tournage** : si « Filmer les moments » échoue chez un joueur, son app envoie le journal au serveur (`supabase/journaux.sql`) ; le coach est prévenu, le lit dans « Analyses » (« Tournages en échec ») puis l'efface.
 - **Stockage des vidéos** : jauge dans « Analyses » (900 Mo), alerte à 80 %.
 - Serveur : `supabase/analyses.sql` (dessins) et `supabase/journaux.sql`, exécutés dans Supabase le 21/11/2026.
+
+## Envoi au serveur (1.6.76)
+- Erreur vue : « Erreur du serveur 500 (canceling statement due to statement timeout) ». L'envoi du coach passe par `coach_push`, appel public que Supabase coupe à 3 s ; l'ancienne `admin_push` effaçait puis réécrivait tout (joueurs, parties, rangs, séances) à chaque envoi.
+- `admin_push` n'écrit plus que ce qui a changé (ajouts, changements, retraits) : environ 3 fois moins d'écritures (mesuré : 2,3 Mo au lieu de 6,3 Mo pour un envoi de 4 Mo) ; un envoi identique ne réécrit rien. `coach_push` a sa propre limite de 30 s (`alter function … set statement_timeout`, appliqué par PostgREST 12.2+), les autres fonctions publiques gardent 3 s.
+- À appliquer une fois dans Supabase › SQL Editor : `supabase/maj-1.6.76-envoi.sql` (ou tout `schema.sql`, relançable).
+- App : un envoi raté n'affiche plus « Pas encore relié » quand l'app a déjà été reliée (les joueurs gardent les données du dernier envoi réussi) ; nouvel essai 2 min après un premier échec, puis toutes les 10 min.

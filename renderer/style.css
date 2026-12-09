@@ -1766,3 +1766,4 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .tr-rec .tr-lab { background: var(--c); }
 @media (max-width: 1180px) { .th-hero > .th-bg svg { right: -30px; } .th-hero > .th-bg i { right: -80px; } }
 .tr-card > .th-bg.th-bg, .cs-card > .th-bg.th-bg, .tr-rec > .th-bg.th-bg { position: absolute; inset: 0; z-index: 0; }
+.dot.warn { background: #f0a35e; box-shadow: 0 0 0 3px rgba(240, 163, 94, .2); }

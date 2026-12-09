@@ -219,6 +219,7 @@ function viewData() {
         configured: !!cloud, hasSecret: !!getSecret('cloudSecret'),
         lastPush: store.data.settings.lastPush || null, lastError: store.data.settings.pushError || '',
         linked: !!store.data.settings.lastPush && !store.data.settings.pushError,
+        everLinked: !!store.data.settings.lastPush, // 1.6.76 : déjà relié, seul le dernier envoi a échoué
         keyHash: pushKeyHash()
       },
       update: updateInfo,
@@ -324,6 +325,7 @@ function startRemoteRefresh() {
 }
 
 // ---------------------------------------------------------------- envoi vers le serveur (ordinateur du coach)
+let pushFails = 0;
 function schedulePush(delay = 8000) {
   if (!cloud || !isCoachMachine()) return;
   clearTimeout(pushTimer);
@@ -338,13 +340,15 @@ async function pushNow() {
     else await cloud.pushWithToken(snapshot, getPushToken());
     store.data.settings.lastPush = Date.now();
     store.data.settings.pushError = '';
+    pushFails = 0;
     store.save();
     return { ok: true };
   } catch (e) {
     store.data.settings.pushError = e.message;
     store.save();
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(pushNow, 10 * 60 * 1000); // nouvel essai plus tard
+    // nouvel essai : 2 min après un premier échec (souvent passager : serveur occupé), puis toutes les 10 min (1.6.76)
+    pushTimer = setTimeout(pushNow, (pushFails++ ? 10 : 2) * 60 * 1000);
     return { ok: false, message: e.message };
   } finally {
     if (canEdit()) refreshView();
@@ -573,7 +577,7 @@ async function watchCoaching() {
 
 function bookingsView() {
   if (!session || !cloud) return null;
-  const linked = isCoachMachine() ? !!store.data.settings.lastPush && !store.data.settings.pushError : session.source === 'cloud';
+  const linked = isCoachMachine() ? !!store.data.settings.lastPush : session.source === 'cloud'; // un envoi raté ne coupe pas les réservations
   if (session.role === 'coach') {
     if (session.source !== 'local') return null;
     return { linked, all: bookings.all, coaching: coachingNow(), error: bookings.error };

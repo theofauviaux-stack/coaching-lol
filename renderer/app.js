@@ -2479,6 +2479,8 @@ function settingsGeneral() {
     <div class="section"><h3>${icon('cloud', 17)} Serveur en ligne (espaces joueurs)</h3>
       ${cl.linked
         ? `<div class="status-line"><span class="dot on"></span>Relié. Dernier envoi ${esc(ago(cl.lastPush))}. Tes joueurs peuvent ouvrir leur espace chez eux avec leur code.</div>`
+        : cl.everLinked
+        ? `<div class="status-line"><span class="dot warn"></span>Relié, mais le dernier envoi n'est pas passé${cl.lastError ? ' (' + esc(cl.lastError) + ')' : ''}. Tes joueurs ouvrent toujours leur espace : ils voient les données du dernier envoi réussi (${esc(ago(cl.lastPush))}). Nouvel essai automatique dans quelques minutes.</div>`
         : `<div class="status-line"><span class="dot ${cl.lastError ? 'err' : ''}"></span>Pas encore relié${cl.lastError ? ' (' + esc(cl.lastError) + ')' : ''} : les joueurs ne peuvent pas encore ouvrir leur espace chez eux.</div>
            <div class="muted small" style="margin-top:12px">Empreinte de cet ordinateur, à enregistrer une seule fois dans la base (table <b>push_keys</b> de Supabase). Ce n'est pas un secret : elle sert seulement à reconnaître cet ordinateur.</div>
            <div class="row" style="margin-top:8px"><code id="keyhash" style="font-size:12px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:7px;padding:8px 10px;word-break:break-all;flex:1">${esc(cl.keyHash || '')}</code></div>`}

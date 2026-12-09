@@ -75,6 +75,29 @@ const path = require('path');
   await db.query('select public.logout($1)', [l2.token]);
   assert.strictEqual((await call('get_data', l2.token)).error, 'session_expiree');
 
+  // 1.6.76 : envoi incrémental : partie changée, partie et séance retirées, codes échangés entre deux joueurs
+  await db.exec(`delete from login_attempts where true`);
+  const s2 = JSON.parse(JSON.stringify(snapshot));
+  s2.players[0].code = '5678'; s2.players[1].code = '1234';
+  s2.games = s2.games.filter(g => g.matchId !== 'EUW1_2');
+  s2.games[0].comment = 'revu';
+  s2.sessions = [];
+  assert.deepStrictEqual(await call('admin_push', JSON.stringify(s2)), { ok: true, players: 2, games: 2 });
+  const lA = await call('login', '5678');
+  assert.strictEqual(lA.playerId, 'p1', 'codes échangés');
+  const dA = await call('get_data', lA.token);
+  assert.deepStrictEqual(dA.games.map(g => [g.matchId, g.comment]), [['EUW1_1', 'revu']], 'partie retirée, partie changée');
+  assert.strictEqual(dA.sessions.length, 0, 'séance retirée');
+  // même envoi une 2e fois : aucune ligne réécrite
+  const rows = async () => JSON.stringify((await db.query(`select xmin::text as x from games union all select xmin::text from ranks union all select xmin::text from players`)).rows);
+  const avant = await rows();
+  await call('admin_push', JSON.stringify(s2));
+  assert.strictEqual(await rows(), avant, 'rien de changé : rien de réécrit');
+  // retour à l'envoi de départ pour la suite
+  await call('admin_push', JSON.stringify(snapshot));
+  await db.exec(`delete from login_attempts where true`);
+  assert.strictEqual((await call('login', '1234')).playerId, 'p1');
+
   // nouvel envoi : un joueur supprimé disparaît, ses jetons ne voient plus rien
   const l3 = await call('login', '5678');
   await call('admin_push', JSON.stringify({ ...snapshot, players: [snapshot.players[0]] }));
@@ -96,6 +119,9 @@ const path = require('path');
   assert.strictEqual(await can('anon', 'public.login(text)'), true);
   assert.strictEqual(await can('service_role', 'public.admin_push(jsonb)'), true);
   assert.strictEqual(await can('anon', 'public.coach_push(text,jsonb)'), true);
+  // 1.6.76 : 30 s pour l'envoi du coach seulement
+  assert.ok((await one(`select proconfig from pg_proc where proname = 'coach_push'`)).proconfig.includes('statement_timeout=30s'));
+  assert.ok(!((await one(`select proconfig from pg_proc where proname = 'login'`)).proconfig || []).some(x => /statement_timeout/.test(x)), 'les autres fonctions gardent leur limite');
   const rls = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`);
   assert.deepStrictEqual(rls.rows, [], 'RLS active sur toutes les tables');
 

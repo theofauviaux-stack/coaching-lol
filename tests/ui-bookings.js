@@ -52,14 +52,20 @@ module.exports = async function ({ app, win, fs, path }) {
       out.enCoaching = await js(`document.querySelector('.live-banner').textContent.trim()`);
       out.joueurVoitTimer = await js(`!!document.getElementById('live-clock')`);
       await shot('b6-joueur-en-coaching');
-      await js(`document.querySelector('.live-banner').scrollIntoView(); document.querySelector('.slots').scrollIntoView()`);
+      // grille complète : « Tout le planning » de la carte Prochaine séance (l'accueil ne montre que quelques créneaux)
+      await js(`document.querySelector('[data-action="dash-plan"]').click(); 0`);
+      await until(`!!document.querySelector('#modal .slots')`);
+      await js(`document.querySelector('#modal .slots').scrollIntoView()`);
       await shot('b7-joueur-grille');
       const t = await js(`slotTime(2, 18)`);
       await js(`document.querySelector('[data-action="slot-free"][data-t="${t}"]').click()`);
       await wait(400);
       await shot('b8-joueur-confirmation');
       await js(`document.querySelector('[data-act="demander"]').click()`);
-      await until(`!!document.querySelector('.slot.mine')`);
+      // la demande part, la fenêtre se ferme : on rouvre le planning pour voir le créneau demandé
+      await until(`(state.data.bookings.mine || []).some(b => b.status === 'en_attente') && document.querySelector('#modal').classList.contains('hidden')`);
+      await js(`document.querySelector('[data-action="dash-plan"]').click(); 0`);
+      await until(`!!document.querySelector('#modal .slot.mine')`);
       out.demande = await js(`document.querySelector('.slot.mine').textContent`);
       out.slotDemande = t;
     }
