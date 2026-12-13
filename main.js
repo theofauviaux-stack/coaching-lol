@@ -31,6 +31,197 @@ function streamsView() {
   if (process.env.COACHING_LOL_TEST) { try { return JSON.parse(fs.readFileSync(process.env.COACHING_LOL_STREAMS, 'utf8')); } catch (e) { return { at: 0, n: 0, live: [] }; } }
   return streams ? streams.view() : { at: 0, n: 0, live: [] };
 }
+// ---------------------------------------------------------------- écran du joueur en direct (1.6.77)
+// Chez le joueur qui l'a accepté (« Mon coach peut voir mon écran »), pendant une partie personnalisée seulement :
+// l'app se signale au serveur (supabase/pov.sql), attend la demande du coach, filme la fenêtre du jeu (émetteur
+// caché renderer/pov-send.html) et l'envoie en direct à l'app du coach (WebRTC, d'ordinateur à ordinateur).
+// Chez le coach : liste des joueurs en partie personnalisée, fenêtre de visionnage (renderer/pov-view.html).
+// Le serveur ne sert qu'à la mise en relation (offre, réponse, adresses réseau) ; jamais l'image.
+const POV = { w: 1280, h: 720, fps: 30, bps: 2500000 };
+const pov = { sid: '', live: false, gameId: null, info: null, after: 0, win: null, state: 'idle', watched: false, stopped: false, hbAt: 0, gameAt: 0, game: null, pollAt: 0, fastUntil: 0, busy: false, err: '' };
+const povViews = new Map(); // coach : joueur → { win, sid, after, timer, fastUntil, state, frames }
+let povList = [], povListBusy = false;
+const povPerm = () => (process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') : 'granted');
+const povIsPlayer = () => !!(cloud && session && session.role === 'joueur' && session.source === 'cloud');
+function povViewData() {
+  if (povIsPlayer()) return { pov: { share: !!store.data.settings.povShare, live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err } };
+  if (isCoachMachine()) return { povLive: povList.map(x => Object.assign({}, x, { watching: povViews.has(x.playerId) })) };
+  return {};
+}
+// partie personnalisée en cours (pas le practice tool) : { gameId, mode, champ }
+async function povGame() {
+  const c = lcuLockfile();
+  if (!c) return null;
+  const get = p => localJson(c.base, 'GET', p, null, c.password);
+  const phase = await get('/lol-gameflow/v1/gameflow-phase').catch(() => null);
+  if (!['GameStart', 'InProgress', 'Reconnect'].includes(phase)) return null;
+  const gs = await get('/lol-gameflow/v1/session').catch(() => null);
+  const gd = (gs && gs.gameData) || {};
+  const q = gd.queue || {};
+  const mode = q.gameMode || (gs && gs.map && gs.map.gameMode) || '';
+  if (!(gd.isCustomGame === true || q.id === -1) || ['PRACTICETOOL', 'TUTORIAL'].includes(mode)) return null;
+  let champ = '';
+  try {
+    const me = await get('/lol-summoner/v1/current-summoner').catch(() => null);
+    const sel = (gd.playerChampionSelections || []).find(x => me && x.puuid === me.puuid);
+    const all = (gd.teamOne || []).concat(gd.teamTwo || []).find(x => me && x.puuid === me.puuid);
+    champ = champOfKey((sel && sel.championId) || (all && all.championId)) || '';
+  } catch (e) { /* sans champion */ }
+  return { gameId: gd.gameId || 0, mode, champ, size: ((gd.teamOne || []).length || 0) + 'v' + ((gd.teamTwo || []).length || 0) };
+}
+async function povSay(kind, data) { if (pov.live && povIsPlayer()) return cloud.povSend(session.token, pov.sid, kind, data); }
+function povCloseSender() { try { if (pov.win && !pov.win.isDestroyed()) pov.win.destroy(); } catch (e) { /* déjà fermée */ } pov.win = null; }
+async function povSender() {
+  if (pov.win && !pov.win.isDestroyed()) return pov.win;
+  const w = new BrowserWindow({ show: false, width: 320, height: 200, webPreferences: { preload: path.join(__dirname, 'pov-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  pov.win = w;
+  await w.loadFile(path.join(__dirname, 'renderer', 'pov-send.html'));
+  w.webContents.send('pov:init', POV);
+  return w;
+}
+// la fenêtre du jeu (sinon l'écran où il se joue)
+async function povSource() {
+  const sources = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 0, height: 0 } });
+  const game = process.env.COACHING_LOL_TEST ? null : sources.find(x => x.id.startsWith('window') && /League of Legends \(TM\)/i.test(x.name));
+  if (game) return game.id;
+  const { screen } = require('electron');
+  let disp = null;
+  try { disp = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()); } catch (e) { /* écran principal */ }
+  const scr = sources.filter(x => x.id.startsWith('screen'));
+  const s = (disp && scr.find(x => String(x.display_id) === String(disp.id))) || scr[0];
+  if (!s) throw new Error('aucun écran à filmer');
+  return s.id;
+}
+async function povEnd(why = 'ended') {
+  if (pov.live) {
+    try { await povSay('state', { s: why }); } catch (e) { /* hors ligne */ }
+    try { await cloud.povSet(session.token, { sid: pov.sid, live: false }); } catch (e) { /* le serveur l'oubliera dans 3 min */ }
+  }
+  povCloseSender();
+  Object.assign(pov, { live: false, gameId: null, info: null, watched: false, stopped: false, state: 'idle', after: 0, fastUntil: 0 });
+  refreshView();
+}
+// joueur : toutes les secondes (client LoL relu toutes les 3 s, messages du coach toutes les 3 s, chaque seconde pendant une demande)
+async function watchPov() {
+  if (pov.busy) return;
+  pov.busy = true;
+  try {
+    if (!povIsPlayer() || !store.data.settings.povShare) { if (pov.live) await povEnd(); return; }
+    if (Date.now() - pov.gameAt > (FAST ? 900 : 3000)) { pov.gameAt = Date.now(); pov.game = await povGame(); }
+    const g = pov.game;
+    if (!g) { if (pov.live) await povEnd(); return; }
+    if (!pov.live || pov.gameId !== g.gameId) {
+      if (Date.now() < (pov.retryAt || 0)) return; // serveur pas encore prêt : on réessaie dans une minute
+      if (pov.live) await povEnd();
+      pov.sid = crypto.randomBytes(16).toString('hex');
+      pov.after = 0; pov.stopped = false; pov.gameId = g.gameId;
+      pov.info = { champ: g.champ, mode: g.mode, size: g.size, since: Date.now() };
+      const r = await cloud.povSet(session.token, { sid: pov.sid, live: true, info: pov.info });
+      if (r && r.error) throw new Error(r.error);
+      pov.live = true; pov.hbAt = Date.now(); pov.err = ''; pov.retryAt = 0;
+      refreshView();
+    } else if (Date.now() - pov.hbAt > 60e3) {
+      pov.hbAt = Date.now();
+      await cloud.povSet(session.token, { sid: pov.sid, live: !pov.stopped, info: pov.info });
+    }
+    if (Date.now() < pov.pollAt) return;
+    const r = await cloud.povRecv(session.token, pov.sid, pov.after);
+    for (const m of (r && r.messages) || []) {
+      pov.after = Math.max(pov.after, m.id);
+      if (m.kind === 'watch') {
+        if (pov.stopped) { await povSay('state', { s: 'stopped' }); continue; }
+        pov.fastUntil = Date.now() + 60e3;
+        if (povPerm() !== 'granted' && process.platform === 'darwin') { await povSay('state', { s: 'noperm' }); pov.err = 'noperm'; refreshView(); continue; }
+        const w = await povSender();
+        w.webContents.send('pov:signal', { kind: 'watch', sourceId: await povSource() });
+        pov.watched = true;
+        refreshView();
+      } else if (pov.win && !pov.win.isDestroyed()) pov.win.webContents.send('pov:signal', m);
+      if (m.kind === 'bye') { pov.watched = false; povCloseSender(); refreshView(); }
+    }
+    pov.pollAt = Date.now() + (Date.now() < pov.fastUntil ? (FAST ? 300 : 1000) : (FAST ? 800 : 3000));
+  } catch (e) {
+    if (!pov.live) pov.retryAt = Date.now() + (FAST ? 2000 : 60e3);
+    if (pov.err !== e.message) { pov.err = e.message; refreshView(); }
+  } finally { pov.busy = false; }
+}
+// coach : joueurs en partie personnalisée (toutes les 15 s)
+async function pollPovList() {
+  if (povListBusy || !cloud || !isCoachMachine()) return;
+  povListBusy = true;
+  try {
+    const r = await cloud.coachPovList(getPushToken());
+    const live = ((r && r.live) || []).filter(x => store.data.players.some(p => p.id === x.playerId)).map(x => {
+      const p = store.data.players.find(q => q.id === x.playerId);
+      return { playerId: x.playerId, sid: x.sid, info: x.info || {}, name: String(p.riotId || '').split('#')[0], role: p.role || '' };
+    });
+    // partie finie ou nouvelle partie : la fenêtre ouverte le dit
+    for (const [id, v] of povViews) {
+      const now = live.find(x => x.playerId === id);
+      if (!now || now.sid !== v.sid) { try { v.win.webContents.send('pov:signal', { kind: 'state', data: { s: 'ended' } }); } catch (e) { /* fermée */ } }
+    }
+    const sig = JSON.stringify(live.map(x => [x.playerId, x.sid]));
+    const before = JSON.stringify(povList.map(x => [x.playerId, x.sid]));
+    povList = live;
+    if (sig !== before) refreshView();
+  } catch (e) { /* serveur indisponible : liste gardée */ } finally { povListBusy = false; }
+}
+function povOpen(playerId) {
+  const x = povList.find(y => y.playerId === playerId);
+  if (!x) throw new Error('Ce joueur n\'est plus en partie personnalisée.');
+  const cur = povViews.get(playerId);
+  if (cur && !cur.win.isDestroyed()) { cur.win.show(); cur.win.focus(); return { ok: true }; }
+  const win = new BrowserWindow({ width: 1180, height: 700, minWidth: 480, minHeight: 300, title: 'Écran de ' + x.name, backgroundColor: '#000000', autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'pov-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  const v = { win, sid: x.sid, after: 0, timer: null, fastUntil: Date.now() + 60e3, state: 'connecting', frames: null, busy: false };
+  povViews.set(playerId, v);
+  const dd = store.data.settings.ddVersion;
+  const since = x.info && x.info.since ? ' · depuis ' + new Date(x.info.since).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  win.loadFile(path.join(__dirname, 'renderer', 'pov-view.html')).then(async () => {
+    win.webContents.send('pov:init', { name: x.name, sub: 'Partie personnalisée' + (x.info.champ ? ' · ' + champName(x.info.champ) : '') + since, icon: dd && x.info.champ ? `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/${x.info.champ}.png` : '' });
+    try { await cloud.coachPovSend(getPushToken(), playerId, v.sid, 'watch', { at: Date.now() }); } catch (e) { /* nouvel essai par le joueur */ }
+    const tick = async () => {
+      if (v.busy || win.isDestroyed()) return;
+      v.busy = true;
+      try {
+        const r = await cloud.coachPovRecv(getPushToken(), playerId, v.sid, v.after);
+        for (const m of (r && r.messages) || []) { v.after = Math.max(v.after, m.id); win.webContents.send('pov:signal', m); }
+      } catch (e) { /* on réessaie */ } finally { v.busy = false; }
+      v.timer = setTimeout(tick, Date.now() < v.fastUntil ? (FAST ? 300 : 1000) : 3000);
+    };
+    tick();
+  });
+  win.on('closed', () => {
+    clearTimeout(v.timer);
+    povViews.delete(playerId);
+    cloud.coachPovSend(getPushToken(), playerId, v.sid, 'bye', {}).catch(() => {});
+    refreshView();
+  });
+  refreshView();
+  return { ok: true };
+}
+ipcMain.on('pov:out', (e, m) => {
+  if (!m || typeof m.kind !== 'string') return;
+  if (pov.win && !pov.win.isDestroyed() && e.sender === pov.win.webContents) {
+    if (['offer', 'ice'].includes(m.kind)) { pov.fastUntil = Date.now() + 60e3; povSay(m.kind, m.data).catch(() => {}); }
+    return;
+  }
+  for (const [id, v] of povViews) {
+    if (v.win.isDestroyed() || e.sender !== v.win.webContents) continue;
+    if (['answer', 'ice'].includes(m.kind)) { v.fastUntil = Date.now() + 60e3; cloud.coachPovSend(getPushToken(), id, v.sid, m.kind, m.data).catch(() => {}); }
+  }
+});
+ipcMain.on('pov:state', (e, st) => {
+  if (!st) return;
+  if (pov.win && !pov.win.isDestroyed() && e.sender === pov.win.webContents) {
+    pov.state = st.s;
+    if (st.s === 'error') pov.err = st.detail;
+    if (['failed', 'closed'].includes(st.s)) { pov.watched = false; refreshView(); }
+    return;
+  }
+  for (const v of povViews.values()) if (!v.win.isDestroyed() && e.sender === v.win.webContents) { if (st.s === 'frames') { try { v.frames = JSON.parse(st.detail); } catch (x) { /* ignoré */ } } else v.state = st.s; }
+});
+
 // ---------------------------------------------------------------- pros en direct (1.6.72)
 // Ordinateur du coach : parties classées en cours des pros (src/prolive.js, clé Riot). Les joueurs les reçoivent
 // par la boîte des moments clés (une ligne « pros-en-direct » par joueur, coach_moments_push / moments_get) :
@@ -205,6 +396,7 @@ function viewData() {
   d.champSelect = champSel.state;
   d.streams = streamsView();
   d.prosLive = prosLiveView();
+  Object.assign(d, povViewData()); // écran du joueur en direct (1.6.77)
   for (const pl of d.players || []) if (pl.courses && pl.courses.skins) pl.courses.skins = fixServerSkins(pl.courses.skins);
   if (canEdit()) d.matchupsView = matchupsView();
   if (session.role === 'joueur') mergePendingCustoms(d);
@@ -3275,6 +3467,32 @@ function registerIpc() {
   handle('drill:stop', () => drillStop());
   handle('drill:undo', () => drillUndo());
   handle('overlay:calibrate', () => overlayCalibrate());
+  // écran du joueur en direct (1.6.77)
+  handle('pov:share', async on => {
+    store.data.settings.povShare = !!on;
+    store.save();
+    if (on && process.platform === 'darwin' && povPerm() !== 'granted') { try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch (e) { /* demande de macOS */ } }
+    if (!on) await povEnd('stopped');
+    refreshView();
+    return { ok: true, message: on ? 'Ton coach pourra voir ton écran pendant tes parties personnalisées.' : 'Partage coupé.' };
+  });
+  handle('pov:stop', async () => {
+    pov.stopped = true; pov.watched = false;
+    try { await povSay('state', { s: 'stopped' }); await cloud.povSet(session.token, { sid: pov.sid, live: false, info: pov.info }); } catch (e) { /* hors ligne */ }
+    povCloseSender();
+    refreshView();
+    return { ok: true, message: 'Partage coupé pour cette partie.' };
+  });
+  handle('pov:resume', async () => {
+    if (!pov.live) return { ok: true };
+    pov.stopped = false;
+    await cloud.povSet(session.token, { sid: pov.sid, live: true, info: pov.info });
+    pov.hbAt = Date.now();
+    refreshView();
+    return { ok: true, message: 'Ton coach peut de nouveau voir ton écran.' };
+  });
+  handle('pov:perm', () => { shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'); return { ok: true }; });
+  handle('pov:open', id => povOpen(String(id || '')));
   ipcMain.on('overlay:calib', (e, a) => { if (overlayWin && !overlayWin.isDestroyed() && e.sender === overlayWin.webContents && ['smaller', 'bigger', 'save', 'reset', 'cancel'].includes(a)) overlayCalibAction(a); });
   handle('champ:skins', id => champSkins(id));
   handle('maintenance:set', on => {
@@ -3475,6 +3693,8 @@ app.whenReady().then(async () => {
         setInterval(pushMoments, 4000);
         setInterval(pullCustomGames, 2000);
         setInterval(watchSkins, 1000);
+        setInterval(watchPov, 300);
+        setInterval(pollPovList, 1500);
         setInterval(watchChampSelect, 700);
         setInterval(scanGameLogs, 3000);
         setInterval(purgeClips, 3000);
@@ -3507,6 +3727,8 @@ app.whenReady().then(async () => {
     setTimeout(pullCustomGames, FAST ? 1000 : 20 * 1000);
     setInterval(pullCustomGames, FAST ? 2000 : 2 * 60 * 1000);
     setInterval(watchSkins, FAST ? 1000 : 15 * 1000); // skins joués : seulement chez un joueur, client LoL ouvert
+    setInterval(watchPov, FAST ? 300 : 1000); // écran du joueur en direct (1.6.77), parties personnalisées
+    setInterval(pollPovList, FAST ? 1500 : 15 * 1000); setTimeout(pollPovList, 3000);
     setInterval(watchChampSelect, FAST ? 700 : 2000); // sélection des champions : picks, builds et runes en direct
     startStreams(); // streams des pros en live
     setInterval(pullProsLive, 2 * 60e3); setTimeout(pullProsLive, 6000); // pros en direct (joueur relié)

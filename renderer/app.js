@@ -254,7 +254,7 @@ function render() {
   const maint = maintenance();
   const body = maint && !isCoach() && !MAINT_OPEN.includes(state.page) ? pageMaintenance() : PAGES[state.page]();
   const dashWide = ((state.page === 'accueil' && !isCoach()) || ['dashboard', 'draft', 'streams', 'entrainement', 'cours'].includes(state.page)) && !(maint && !isCoach() && !MAINT_OPEN.includes(state.page)); // accueil du joueur et tableau de bord : toute la largeur
-  const html = `<div class="wrap${dashWide ? ' wide' : ''}">${maint && isCoach() ? maintBanner() : ''}${body}</div>`;
+  const html = `<div class="wrap${dashWide ? ' wide' : ''}">${maint && isCoach() ? maintBanner() : ''}${povBanner()}${body}</div>`;
   const view = [state.page, state.playerId, state.settingsTab].join('|');
   if (!state.shown || state.shown.view !== view || !$('#page .wrap')) {
     $('#page').innerHTML = html; // nouvelle page : on la crée (petite animation d'entrée)
@@ -525,7 +525,7 @@ function pages() {
     { id: 'cours', label: 'Cours', ico: 'graduation', sec: 'Espace', badge: Cours.badge() },
     { id: 'entrainement', label: 'Entraînement', ico: 'play', sec: 'Espace', badge: D().drill && D().drill.running ? '●' : 0 }
   ];
-  if (coach && canEdit()) list.splice(1, 0, { id: 'direct', label: 'En direct', ico: 'radio', sec: 'Espace', badge: liveGames().length });
+  if (coach && canEdit()) list.splice(1, 0, { id: 'direct', label: 'En direct', ico: 'radio', sec: 'Espace', badge: liveGames().length + POVL().length });
   if (!coach) list.push({ id: 'objectifs', label: 'Mes objectifs', ico: 'target', sec: 'Espace' });
   if (D().analyses) list.splice(list.findIndex(x => x.id === 'seances') + 1, 0, { id: 'analyses', label: 'Analyses', ico: 'chat', sec: 'Espace', badge: D().analyses.unread });
   if (coach && canEdit()) list.push({ id: 'joueurs', label: 'Joueurs', ico: 'players', sec: 'Coach' }, { id: 'parametres', label: 'Paramètres', ico: 'settings', sec: 'Coach' });
@@ -1936,6 +1936,7 @@ function pageSeances() {
   }).join('');
   return `<div class="row"><h1>Séances</h1><span class="spacer"></span>${tabs}${canEdit() ? `<button class="btn primary" data-action="new-session">${icon('plus', 16)} Nouvelle séance</button>` : ''}</div>
     <div class="sub">${canEdit() ? 'Pour chaque séance : l\'axe travaillé, les exercices, un indicateur à suivre et une cible. Le joueur remplit sa fiche une fois les exercices faits.' : 'Tes séances, les exercices à faire et ta fiche à remplir une fois qu\'ils sont faits.'}</div>
+    ${isPlayerSpace() ? povCard() : ''}
     ${cards || `<div class="empty">${canEdit() ? 'Aucune séance pour ce joueur. Crée la première après votre prochain échange.' : 'Pas encore de séance.'}</div>`}`;
 }
 function fmtDelta(v, f) {
@@ -2624,9 +2625,42 @@ function liveCard(g) {
     <div class="faint tiny lv-foot">${facing ? 'Postes devinés d\'après les champions et les sorts (Riot ne les donne pas pendant la partie). ' : ''}À la fin de la partie, le résultat (victoire ou défaite, K/D/A) s'affiche en pop-up dès que Riot le publie, en général quelques minutes après.</div>
   </div>`;
 }
+// ======================================================================== écran du joueur en direct (1.6.77)
+const POVL = () => D().povLive || [];
+function povSection() {
+  const list = POVL();
+  if (!list.length) return '';
+  const mins = x => (x.info && x.info.since ? Math.max(0, Math.floor((Date.now() - x.info.since) / 60e3)) + ' min' : 'en cours');
+  return `<section class="pov-sec"><h2>${icon('video', 17)} Écrans en direct <span class="pov-cnt"><i></i>${list.length} en partie personnalisée</span></h2>
+    <div class="pov-cards">${list.map(x => `<div class="pov-card ${x.watching ? 'on' : ''}">${x.info.champ ? splashImg(x.info.champ, 0, 'pov-bg') : ''}
+      <div class="pov-top"><span class="pov-live"><i></i>EN PARTIE</span><span class="pov-mode">Perso${x.info.size && x.info.size !== '0v0' ? ' · ' + esc(x.info.size) : ''}</span></div>
+      <div class="pov-who">${x.info.champ ? img(x.info.champ, 'pov-face') : `<span class="pov-face">${icon('players', 18)}</span>`}<div><b>${esc(x.name)}</b><span>${x.info.champ ? champ(x.info.champ) + ' · ' : ''}${esc(x.role || '')}${x.role ? ' · ' : ''}${mins(x)}</span></div></div>
+      <button class="btn ${x.watching ? '' : 'primary'} pov-go" data-action="pov-open" data-id="${esc(x.playerId)}">${icon('video', 15)} ${x.watching ? 'Tu regardes · ramener la fenêtre' : 'Voir son écran'}</button></div>`).join('')}</div>
+    <div class="pov-note">${icon('info', 14)} Seuls les joueurs qui l'ont accepté apparaissent ici, et seulement en partie personnalisée (jamais en classée).</div></section>`;
+}
+// bandeau du joueur : son coach regarde
+function povBanner() {
+  const v = D().pov;
+  if (!v || !v.watched) return '';
+  return `<div class="pov-banner"><span class="pov-dot"></span><span><b>Ton coach regarde ton écran</b> · partie personnalisée</span><span class="spacer"></span><button class="btn" data-action="pov-stop">Couper</button></div>`;
+}
+// carte du joueur (page Séances) : son accord, l'autorisation de macOS
+function povCard() {
+  const v = D().pov;
+  if (!v) return '';
+  const perm = v.mac ? (v.perm === 'granted'
+    ? `<div class="pov-ok">${icon('check', 15)} macOS autorise Coaching LoL à filmer l'écran</div>`
+    : `<div class="pov-warn">${icon('alert', 15)} macOS n'autorise pas encore Coaching LoL à filmer l'écran.<button class="btn" data-action="pov-perm">Ouvrir les réglages</button></div><div class="pov-note">Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran › coche Coaching LoL, puis relance l'app.</div>`) : '';
+  return `<section class="pov-set ${v.share ? 'on' : ''}"><span class="th-bg" style="--c:#69c3d8" aria-hidden="true"><i></i>${icon('video', 160)}</span>
+    <div class="pov-row"><span class="tr-ico" style="--c:#69c3d8">${icon('video', 18)}</span><div><b>Ton écran en partie personnalisée</b><span>Pour que ton coach suive tes parties perso en direct</span></div>
+      <button class="pov-tg ${v.share ? 'on' : ''}" data-action="pov-share" data-v="${v.share ? '0' : '1'}" role="switch" aria-checked="${v.share}" aria-label="Mon coach peut voir mon écran en partie personnalisée"></button></div>
+    <p>Pendant tes parties personnalisées, ton coach peut ouvrir ton écran depuis son app, comme un stream : la fenêtre du jeu seulement, sans le son, en direct de ton ordinateur au sien. Jamais en classée ni en normale. Tu vois quand il regarde, et tu peux couper à tout moment.</p>
+    ${v.share ? (v.live ? (v.stopped ? `<div class="pov-warn">${icon('alert', 15)} Partage coupé pour cette partie.<button class="btn" data-action="pov-resume">Remettre le partage</button></div>` : `<div class="pov-ok">${icon('radio', 15)} En partie personnalisée : ton coach te voit dans « En direct »</div>`) : '') + (v.err && v.err !== 'noperm' && !v.live ? `<div class="pov-warn">${icon('alert', 15)} Le serveur ne répond pas encore pour le partage (${esc(v.err)}). Nouvel essai chaque minute.</div>` : '') + perm : ''}
+  </section>`;
+}
 function pageDirect() {
   const L = LIVE();
-  const head = '<h1>En direct</h1><div class="sub">Les parties classées Solo/Duo en cours de tes joueurs, avec leurs adversaires. Vérification automatique chaque minute.</div>';
+  const head = '<h1>En direct</h1><div class="sub">Les parties classées Solo/Duo en cours de tes joueurs, avec leurs adversaires. Vérification automatique chaque minute.</div>' + povSection();
   if (!L || !L.enabled) return head + `<div class="empty">Ajoute ta clé API Riot dans Paramètres › Général pour voir les parties en direct.</div>`;
   const games = L.games || [];
   const status = `<div class="lv-status"><span class="dot ${L.error ? 'err' : 'on'}"></span><span>${L.error ? 'Dernière vérification impossible : ' + esc(L.error) : L.checkedAt ? 'Vérifié ' + esc(ago(L.checkedAt)) : 'Première vérification en cours…'}</span><span class="spacer"></span><button class="btn" data-action="live-refresh">${icon('sync', 15)} Vérifier maintenant</button></div>`;
@@ -3185,6 +3219,11 @@ document.addEventListener('click', async e => {
     case 'maint-set': apply(await window.api.setMaintenance(el.dataset.on === '1')); break;
     case 'drill-undo': apply(await window.api.undoDrillHit()); break;
     case 'overlay-calib': apply(await window.api.calibrateOverlay()); break;
+    case 'pov-share': apply(await window.api.povShare(el.dataset.v === '1')); break;
+    case 'pov-stop': apply(await window.api.povStop()); break;
+    case 'pov-resume': apply(await window.api.povResume()); break;
+    case 'pov-perm': await window.api.povPerm(); break;
+    case 'pov-open': apply(await window.api.povOpen(el.dataset.id)); break;
     case 'memo-sort': state.memoSort = el.dataset.v; memoAgain(); break;
     case 'memo-role': state.memoRole = el.dataset.v; state.memoRef = null; if (state.memoSort !== 'nom') state.memoSort = null; memoAgain(); break;
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;

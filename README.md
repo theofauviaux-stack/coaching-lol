@@ -156,6 +156,16 @@ Page « Sélection » (joueurs et coach) : quand l'app est ouverte et le client 
 - Pas de bouton « Regarder » : la page montre seulement les parties. Fin de partie : quand une partie suivie disparaît de la liste, l'app la cherche chez Riot (match-v5) chaque minute pendant 30 min au plus (publiée en général 1 à 5 min après la fin). Victoire ou défaite, K/D/A, KDA, CS et durée de chaque joueur suivi s'affichent en pop-up en haut à droite (« Voir ses parties », fermeture) et en notification de l'ordinateur, puis la partie est ajoutée à « Parties ». Seulement quand l'app est ouverte sur l'ordinateur du coach.
 - Les joueurs ne voient pas cette page : la clé API Riot reste sur l'ordinateur du coach.
 
+### Écran du joueur en direct (1.6.77, parties personnalisées)
+
+- Le joueur l'accepte une fois, dans sa page Séances (« Ton écran en partie personnalisée »). Seulement en partie personnalisée (client LoL : `isCustomGame` ou file -1 ; pas le practice tool ni le tutoriel), jamais en classée ou en normale.
+- Pendant une telle partie, son app se signale au serveur (`pov_set`, `supabase/pov.sql`) avec son champion et le format ; signal renouvelé chaque minute, oublié après 3 min sans nouvelles.
+- Coach (sur son ordinateur) : section « Écrans en direct » en haut de la page En direct (compteur dans le menu), relue toutes les 15 s. « Voir son écran » ouvre une fenêtre (bouton Plein écran) : l'app du joueur filme la fenêtre du jeu (sinon l'écran où il joue), 1280×720, 30 images/s, sans le son, et l'envoie directement à l'app du coach (WebRTC, d'ordinateur à ordinateur, serveurs STUN publics de Google et Cloudflare). Le serveur ne sert qu'à la mise en relation (`pov_send`/`pov_recv`, `coach_pov_send`/`coach_pov_recv` ; messages effacés après 20 min) et ne voit jamais l'image.
+- Chez le joueur : bandeau rouge « Ton coach regarde ton écran · Couper » tant que la fenêtre du coach est ouverte ; « Couper » arrête l'envoi pour cette partie (« Remettre le partage » dans la page Séances). Sur Mac, macOS doit autoriser Coaching LoL dans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran (bouton dans la carte).
+- Limite connue : sans serveur relais (TURN), certains réseaux très fermés (réseau d'entreprise, partage de connexion de certains opérateurs) empêchent la liaison directe ; la fenêtre du coach affiche alors « L'image ne passe pas ». Si l'app du joueur ne répond pas (fermée, version antérieure à 1.6.77), elle le dit au bout de 30 s.
+- À appliquer une fois dans Supabase › SQL Editor : `supabase/pov.sql` (relançable).
+- Tests : `tests/pov-sql.js` (serveur) et `tests/e2e-pov.js` (deux apps, faux client LoL en partie personnalisée, l'image reçue chez le coach doit avancer).
+
 ## Moments clés d'une partie
 
 - Parties › une partie › « Moments clés de la partie » (coach) : morts (zone, ennemis impliqués, alliés à côté, objectif perdu ensuite, étiquettes gank / seul / combat d'équipe / jungle ennemie), kills, objectifs (présent ou absent), retours à la base avec les achats, niveau 6 comparé au vis-à-vis, lane à 10 et 15 min, vision. Mini-carte avec la position des 10 joueurs au moment choisi (Riot donne une position par minute : positions interpolées).

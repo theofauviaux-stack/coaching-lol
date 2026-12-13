@@ -122,6 +122,13 @@ class CloudClient {
   courseSave(token, courseId, data) { return this.rpc('course_save', { p_token: token, p_course: courseId, p: data }); }
   coursesMine(token) { return this.rpc('courses_mine', { p_token: token }); }
   coachCourses(key) { return this.rpc('coach_courses', { p_key: key }); }
+  // écran du joueur en direct (1.6.77) : mise en relation des deux apps (supabase/pov.sql)
+  povSet(token, p) { return this.rpc('pov_set', { p_token: token, p }); }
+  povSend(token, sid, kind, data) { return this.rpc('pov_send', { p_token: token, p_sid: sid, p_kind: kind, p_data: data }); }
+  povRecv(token, sid, after) { return this.rpc('pov_recv', { p_token: token, p_sid: sid, p_after: after || 0 }); }
+  coachPovList(key) { return this.rpc('coach_pov_list', { p_key: key }); }
+  coachPovSend(key, player, sid, kind, data) { return this.rpc('coach_pov_send', { p_key: key, p_player: player, p_sid: sid, p_kind: kind, p_data: data }); }
+  coachPovRecv(key, player, sid, after) { return this.rpc('coach_pov_recv', { p_key: key, p_player: player, p_sid: sid, p_after: after || 0 }); }
   analysisExportDone(token, id) { return this.rpc('analysis_export_done', { p_token: token, p_id: id }); }
   analysisForget(token, id) { return this.rpc('analysis_forget', { p_token: token, p_id: id }); }
 

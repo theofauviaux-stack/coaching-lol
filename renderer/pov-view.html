@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ddragon.leagueoflegends.com data:">
+<title>Écran du joueur</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d1113; color: #e8ecea; font: 13px 'DM Sans', system-ui, sans-serif; overflow: hidden; }
+  header { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: linear-gradient(180deg, rgba(13, 17, 19, .92), rgba(13, 17, 19, 0)); transition: opacity .3s; }
+  body.idle header { opacity: 0; } body.idle:hover header { opacity: 1; }
+  header img { width: 30px; height: 30px; border-radius: 8px; }
+  header b { font: 800 15px Manrope, system-ui, sans-serif; }
+  header .sub { color: #aab2b6; font-size: 12px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px; background: #e5484d; color: #fff; font-weight: 800; font-size: 11px; letter-spacing: .05em; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: p 1.4s infinite; }
+  .live.off { background: #3a4247; } .live.off i { animation: none; opacity: .5; }
+  @keyframes p { 50% { opacity: .3; } }
+  .sp { flex: 1; }
+  button { border: 0; border-radius: 9px; padding: 7px 12px; background: rgba(255, 255, 255, .1); color: inherit; font: 600 12.5px inherit; cursor: pointer; }
+  button:hover { background: rgba(255, 255, 255, .18); }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; color: #aab2b6; font-size: 14px; line-height: 1.6; z-index: 1; pointer-events: none; }
+  #msg b { display: block; color: #e8ecea; font-size: 16px; margin-bottom: 4px; }
+</style></head>
+<body>
+  <video id="v" autoplay playsinline muted></video>
+  <div id="msg"><div><b>Connexion à son écran…</b>Son app filme la fenêtre du jeu et te l'envoie en direct.</div></div>
+  <header><img id="ico" alt="" hidden><div><b id="who">Joueur</b><div class="sub" id="info"></div></div><span class="live off" id="live"><i></i>EN DIRECT</span><span class="sp"></span><button id="fs">Plein écran</button></header>
+  <script src="pov-rtc.js"></script><script src="pov-view.js"></script>
+</body></html>

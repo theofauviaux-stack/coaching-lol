@@ -1767,3 +1767,43 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 @media (max-width: 1180px) { .th-hero > .th-bg svg { right: -30px; } .th-hero > .th-bg i { right: -80px; } }
 .tr-card > .th-bg.th-bg, .cs-card > .th-bg.th-bg, .tr-rec > .th-bg.th-bg { position: absolute; inset: 0; z-index: 0; }
 .dot.warn { background: #f0a35e; box-shadow: 0 0 0 3px rgba(240, 163, 94, .2); }
+/* ======================================== écran du joueur en direct (1.6.77) */
+.pov-sec { margin: 6px 0 22px; }
+.pov-sec h2 { display: flex; align-items: center; gap: 8px; }
+.pov-cnt { display: inline-flex; align-items: center; gap: 6px; font: 700 12px 'DM Sans', sans-serif; color: #ef8d91; }
+.pov-cnt i, .pov-live i, .pov-dot { width: 7px; height: 7px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 4px rgba(229, 72, 77, .2); display: inline-block; }
+.pov-live i { background: #fff; box-shadow: none; width: 6px; height: 6px; animation: povp 1.4s infinite; }
+@keyframes povp { 50% { opacity: .35; } }
+.pov-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.pov-card { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #161b1e; padding: 14px; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
+.pov-card .pov-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 20%; opacity: .5; z-index: 0; }
+.pov-card::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(22, 27, 30, .2), rgba(22, 27, 30, .92) 62%); }
+.pov-card > *:not(.pov-bg) { position: relative; z-index: 2; }
+.pov-card.on { border-color: rgba(195, 236, 127, .55); box-shadow: 0 0 0 3px rgba(195, 236, 127, .12); }
+.pov-card > .pov-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; }
+.pov-live { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px; background: #e5484d; color: #fff; font: 800 10.5px Manrope, sans-serif; letter-spacing: .05em; }
+.pov-mode { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: rgba(10, 12, 14, .7); color: #c8cfd2; }
+.pov-who { display: flex; align-items: center; gap: 10px; }
+.pov-face { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 0 0 2px var(--accent); display: grid; place-items: center; background: #1d2427; flex: none; }
+.pov-who b { font: 800 15px Manrope, sans-serif; display: block; }
+.pov-who span { font-size: 12px; color: #aab2b6; }
+.pov-go { justify-content: center; width: 100%; }
+.pov-note { margin-top: 10px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.pov-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: linear-gradient(90deg, rgba(229, 72, 77, .22), rgba(229, 72, 77, .08)); border: 1px solid rgba(229, 72, 77, .45); margin-bottom: 16px; }
+.pov-banner b { font-weight: 800; }
+.pov-set { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(160deg, #1a2024, #14181b); padding: 16px; margin: 4px 0 18px; }
+.pov-set > *:not(.th-bg) { position: relative; z-index: 1; }
+.pov-set > .th-bg.th-bg { position: absolute; inset: 0; z-index: 0; }
+.pov-set .th-bg svg { right: -30px; top: auto; bottom: -50px; opacity: .08; }
+.pov-set.on { border-color: rgba(105, 195, 216, .4); }
+.pov-row { display: flex; align-items: center; gap: 12px; }
+.pov-row > div { display: flex; flex-direction: column; min-width: 0; }
+.pov-row b { font: 800 15px Manrope, sans-serif; }
+.pov-row span { font-size: 12px; color: #aab2b6; }
+.pov-set p { color: #c3cacd; font-size: 12.5px; line-height: 1.55; margin: 10px 0; max-width: 820px; }
+.pov-tg { margin-left: auto; width: 44px; height: 25px; border-radius: 99px; border: 0; background: #3a4247; position: relative; flex: none; cursor: pointer; transition: background .2s; }
+.pov-tg::after { content: ''; position: absolute; left: 3px; top: 3px; width: 19px; height: 19px; border-radius: 50%; background: #e8ecea; transition: left .2s, background .2s; }
+.pov-tg.on { background: var(--accent); }
+.pov-tg.on::after { left: 22px; background: #0d1113; }
+.pov-ok { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent); margin-top: 6px; }
+.pov-warn { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #f0a35e; margin-top: 6px; flex-wrap: wrap; }
