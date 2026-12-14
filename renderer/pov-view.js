@@ -1,5 +1,5 @@
 // Fenêtre « Écrans en direct », chez le coach (1.6.77, refaite en 1.6.78).
-// En direct : un écran par joueur en partie personnalisée, regroupés par partie (même identifiant de partie côté
+// En direct : un écran par joueur en partie perso (ou en SoloQ s'il l'a accepté, 1.6.79), regroupés par partie (même identifiant de partie côté
 // client LoL) ; un joueur agrandi (les autres à côté) ou mosaïque ; « Moment » (touche M) note l'instant de la partie ;
 // « Revoir 30 s » rejoue la fin du joueur agrandi (mémoire de l'ordinateur) ; « Enregistrer la partie » écrit l'écran
 // de chaque joueur sur le disque du coach (Films ou Vidéos › Coaching LoL › Directs), jamais sur le serveur.
@@ -51,7 +51,7 @@ function makeTile(p) {
 function fillTile(t) {
   const p = t.p;
   t.el.querySelector('.ov b').textContent = p.name || 'Joueur';
-  t.el.querySelector('.ov small').textContent = [p.champName, p.role].filter(Boolean).join(' · ') || 'Partie personnalisée';
+  t.el.querySelector('.ov small').textContent = [p.champName, p.role, p.queue === 'soloq' ? 'SoloQ' : 'Perso'].filter(Boolean).join(' · ');
   const img = t.el.querySelector('.ov img');
   if (p.icon) { img.src = p.icon; img.hidden = false; } else img.hidden = true;
 }
@@ -83,10 +83,10 @@ function applyLayout() {
   $('l-focus').classList.toggle('on', S.layout === 'focus');
   $('l-mosaic').classList.toggle('on', S.layout === 'mosaic');
   $('empty').classList.toggle('on', !vis.length);
-  // onglets quand plusieurs parties perso tournent en même temps
+  // onglets quand plusieurs parties tournent en même temps
   $('games').innerHTML = games.length > 1 ? games.map((g, i) => {
     const ts = tilesOf(g);
-    return `<button data-g="${esc(g)}" class="${g === String(S.game) ? 'on' : ''}">Partie ${i + 1} · ${ts.length} joueur${ts.length > 1 ? 's' : ''}</button>`;
+    return `<button data-g="${esc(g)}" class="${g === String(S.game) ? 'on' : ''}">${ts[0] && ts[0].p.queue === 'soloq' ? 'SoloQ' : 'Perso'} ${i + 1} · ${ts.length} joueur${ts.length > 1 ? 's' : ''}</button>`;
   }).join('') : '';
   let big = null;
   if (vis.length) big = vis.find(t => t.id === S.focus) || vis[0];
@@ -232,7 +232,7 @@ window.pov.onSignal(async m => {
       if (s === 'ended' && t.cut) return;
       if (['stopped', 'ended'].includes(s)) { stopRecTile(t); if (t.buf) { t.buf.stop(); t.buf = null; } if (t.pc) t.pc.close(); t.connected = false; }
       if (s === 'stopped') { t.cut = true; tileLive(t, false); tileMsg(t, 'Le joueur a coupé le partage.', 'Il peut le remettre depuis sa page Séances.'); }
-      if (s === 'ended') { tileLive(t, false); tileMsg(t, 'Partie terminée.', 'Son écran reviendra ici à sa prochaine partie personnalisée.'); }
+      if (s === 'ended') { tileLive(t, false); tileMsg(t, 'Partie terminée.', 'Son écran reviendra ici à sa prochaine partie partagée.'); }
       if (s === 'noperm') { tileLive(t, false); tileMsg(t, 'Son Mac ne laisse pas encore filmer l\'écran.', 'Réglages Système › Confidentialité et sécurité › Enregistrement de l\'écran, puis relancer l\'app.'); }
       if (s === 'noreply') { tileMsg(t, 'Son app ne répond pas pour l\'instant.', 'Elle doit être ouverte et à jour. L\'image arrivera dès qu\'elle répond.'); }
       applyLayout();

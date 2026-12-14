@@ -1836,3 +1836,4 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .mo-ln { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; }
 .mo-ln:first-of-type { border-top: 0; }
 .mo-ln b { font: 800 12px Manrope, sans-serif; color: var(--accent); min-width: 40px; }
+.pov-mode.soloq { background: rgba(105, 195, 216, .22); color: #9fdcea; font-weight: 700; }

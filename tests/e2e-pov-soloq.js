@@ -1,0 +1,65 @@
+// Écran en direct en SoloQ (1.6.79) : sans l'accord « Aussi en SoloQ » du joueur, rien ne part ; avec, le coach le voit
+// (marqué SoloQ), comme en partie perso. Usage : node tests/e2e-pov-soloq.js <dossier de données de départ>  (xvfb-run)
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const { startFake } = require('./fake-supabase');
+
+const DIR = '/tmp/e2e-pov';
+function launch(phase, dataDir, url, extra) {
+  return new Promise(resolve => {
+    const p = spawn('xvfb-run', ['-a', '-s', '-screen 0 1440x900x24', path.join(__dirname, '..', 'node_modules/.bin/electron'), path.join(__dirname, '..'), '--no-sandbox'], {
+      env: Object.assign({}, process.env, { PHASE: phase, SYNC_DIR: DIR, COACHING_LOL_DATA: dataDir, COACHING_LOL_FAST: '1', COACHING_LOL_TEST: path.join(__dirname, 'ui-pov.js'), COACHING_LOL_CLOUD: JSON.stringify({ url, publicKey: 'cle-publique-test' }), COACHING_LOL_VOD: path.join(dataDir, 'directs') }, extra || {}),
+      stdio: 'ignore'
+    });
+    p.on('exit', resolve);
+  });
+}
+(async () => {
+  fs.rmSync(DIR, { recursive: true, force: true });
+  for (const d of ['coach', 'joueur']) fs.mkdirSync(path.join(DIR, d), { recursive: true });
+  const fake = await startFake();
+  const TOKEN = crypto.randomBytes(32).toString('hex');
+  const d = JSON.parse(fs.readFileSync(path.join(process.argv[2], 'coaching-data.json'), 'utf8'));
+  d.players = d.players.filter(p => ['secretalmasty#EUW', 'Test#EUW'].includes(p.riotId));
+  d.players.find(p => p.riotId === 'secretalmasty#EUW').code = '7391';
+  d.players.find(p => p.riotId === 'Test#EUW').code = '7392';
+  for (const k of ['coachCodeEnc', 'pushTokenEnc', 'apiKey', 'apiKeyEnc', 'lastPush', 'pushError']) delete d.settings[k];
+  d.settings.coachCode = '4821';
+  d.settings.pushToken = TOKEN;
+  fs.writeFileSync(path.join(DIR, 'coach', 'coaching-data.json'), JSON.stringify(d));
+  await fake.db.query(`insert into push_keys (hash) values ($1)`, [crypto.createHash('sha256').update(TOKEN).digest('hex')]);
+  // faux client LoL : classée Solo/Duo (file 420) en cours
+  const t0 = Date.now();
+  const srv = http.createServer((req, res) => {
+    const send = (c, b) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(b)); };
+    if (req.url === '/lol-gameflow/v1/gameflow-phase') return send(200, 'InProgress');
+    if (req.url === '/lol-gameflow/v1/session') return send(200, { phase: 'InProgress', map: { gameMode: 'CLASSIC' }, gameData: { gameId: 5555, isCustomGame: false, queue: { id: 420, gameMode: 'CLASSIC', type: 'RANKED_SOLO_5x5' }, teamOne: [{ puuid: 'moiC', championId: 103 }], teamTwo: [{ puuid: 'x', championId: 64 }], playerChampionSelections: [{ puuid: 'moiC', championId: 103 }] } });
+    if (req.url === '/lol-summoner/v1/current-summoner') return send(200, { puuid: 'moiC' });
+    if (req.url === '/liveclientdata/gamestats') return send(200, { gameTime: 600 + (Date.now() - t0) / 1000 });
+    send(404, { message: 'absent' });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const lol = 'http://127.0.0.1:' + srv.address().port;
+  await Promise.all([
+    launch('coach-soloq', path.join(DIR, 'coach'), fake.url),
+    launch('joueur-soloq', path.join(DIR, 'joueur'), fake.url, { COACHING_LOL_LCU: lol, COACHING_LOL_REPLAY: lol })
+  ]);
+  const R = n => JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-' + n + '.json'), 'utf8'));
+  const rc = R('coach-soloq'), rj = R('joueur-soloq');
+  console.log('Coach :', JSON.stringify(rc));
+  console.log('Joueur :', JSON.stringify(rj));
+  for (const r of [rc, rj]) assert.ok(!r.exception, r.phase + ' : ' + r.exception);
+  assert.deepStrictEqual(rj.sansAccord, { live: false, ranked: false, option: true }, 'partage activé mais pas « Aussi en SoloQ » : rien ne part en classée');
+  assert.strictEqual(rc.avant, 0, 'le coach ne voit rien sans son accord');
+  assert.ok(/SoloQ/.test(rj.avecAccord) && /Jamais en Flex ni en normale/.test(rj.avecAccord), 'texte du joueur : ' + rj.avecAccord);
+  assert.ok(/SoloQ/.test(rc.carte) && /SoloQ/.test(rc.titre), 'carte du coach : ' + rc.carte + ' / ' + rc.titre);
+  assert.ok(rc.tuile.length === 1 && /SoloQ/.test(rc.tuile[0].sub) && rc.tuile[0].w > 0 && rc.tuile[0].clock >= 600, 'écran reçu : ' + JSON.stringify(rc.tuile));
+  srv.close();
+  fake.close();
+  console.log('✅ Écran en direct en SoloQ (accord séparé du joueur) : OK');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -16,7 +16,48 @@ module.exports = async function ({ app, win, fs, path }) {
   const P = process.env.PHASE;
   try {
     await wait(1200);
-    if (P === 'coach') {
+    if (P === 'coach-soloq') {
+      await type('4821');
+      await until(`state.data.coach && state.data.coach.cloud.linked`);
+      mark('coach-pret');
+      await waitFile('sq-sans');
+      await wait(3000);
+      out.avant = await js(`(state.data.povLive || []).length`); // sans son accord SoloQ : rien
+      mark('coach-sq-avant');
+      await until(`(state.data.povLive || []).length === 1`, 60000);
+      await js(`state.page = 'direct'; render(); 0`);
+      await until(`!!document.querySelector('.pov-card [data-action="pov-open"]')`);
+      out.carte = await js(`document.querySelector('.pov-card').innerText.replace(/\\s+/g, ' ').trim()`);
+      out.titre = await js(`document.querySelector('.pov-sec h2').innerText.replace(/\\s+/g, ' ').trim()`);
+      await shot('s1-coach');
+      await js(`document.querySelector('.pov-card [data-action="pov-open"]').click(); 0`);
+      const vw = await findWin(/^Écrans en direct$/);
+      await until(`[...S.tiles.values()].every(t => t.v.videoWidth > 0 && t.v.currentTime > 1 && t.clock)`, 60000, vw);
+      out.tuile = await js(`[...S.tiles.values()].map(t => ({ sub: t.el.querySelector('.ov small').textContent, w: t.v.videoWidth, clock: Math.round(t.clock.t) }))`, vw);
+      await shot('s2-fenetre', vw);
+      vw.close();
+      mark('coach-sq-vu');
+    } else if (P === 'joueur-soloq') {
+      await waitFile('coach-pret');
+      await wait(1500);
+      await type('7392');
+      await until(`state.data.session && state.data.session.role === 'joueur'`);
+      await js(`state.page = 'seances'; render(); 0`);
+      await until(`!!document.querySelector('.pov-set [data-action="pov-share"]')`);
+      await js(`document.querySelector('.pov-set [data-action="pov-share"]').click(); 0`);
+      await until(`state.data.pov && state.data.pov.share`);
+      await wait(5000);
+      out.sansAccord = await js(`({ live: state.data.pov.live, ranked: state.data.pov.ranked, option: !!document.querySelector('[data-action="pov-ranked"]') })`);
+      await shot('s3-joueur-sans');
+      mark('sq-sans');
+      await waitFile('coach-sq-avant');
+      await js(`document.querySelector('[data-action="pov-ranked"]').click(); 0`);
+      await until(`state.data.pov.ranked && state.data.pov.live && state.data.pov.queue === 'soloq'`, 30000);
+      await js(`render(); 0`);
+      out.avecAccord = await js(`document.querySelector('.pov-set').innerText.replace(/\\s+/g, ' ').trim().slice(0, 400)`);
+      await shot('s4-joueur-avec');
+      await waitFile('coach-sq-vu');
+    } else if (P === 'coach') {
       await type('4821');
       await until(`state.data.coach && state.data.coach.cloud.linked`);
       mark('coach-pret');
@@ -89,9 +130,10 @@ module.exports = async function ({ app, win, fs, path }) {
       mark('coach-fini');
     } else {
       const A = P === 'joueurA';
+      await waitFile('coach-pret');
+      await wait(1500);
       await type(A ? '7391' : '7392');
       await until(`state.data.session && state.data.session.role === 'joueur'`);
-      await waitFile('coach-pret');
       await js(`state.page = 'seances'; render(); 0`);
       await until(`!!document.querySelector('.pov-set [data-action="pov-share"]')`);
       await js(`document.querySelector('.pov-set [data-action="pov-share"]').click(); 0`);
