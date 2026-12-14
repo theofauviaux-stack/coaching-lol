@@ -4108,6 +4108,16 @@ function registerIpc() {
     refreshView();
     return { ok: true, message: on ? 'Ton coach pourra voir ton écran pendant tes parties personnalisées.' : 'Partage coupé.' };
   });
+  // tout d'un coup (1.6.84) : persos, SoloQ, Flex, 5v5 classée et son du jeu ; ou tout couper
+  handle('pov:all', async on => {
+    Object.assign(store.data.settings, { povShare: !!on, povRanked: !!on, povFlex: !!on, pov5v5: !!on, povAudio: !!on });
+    store.save();
+    if (on && process.platform === 'darwin' && povPerm() !== 'granted') { try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch (e) { /* demande de macOS */ } }
+    if (!on) await povEnd('stopped');
+    pov.gameAt = 0;
+    refreshView();
+    return { ok: true, message: on ? 'Tout est activé : ton coach peut voir ton écran en perso, SoloQ, Flex et 5v5 classée' + (povAudioOk() ? ', avec le son du jeu.' : ' (sans le son : pas possible sur cet ordinateur).') : 'Tout est coupé : ton coach ne voit plus ton écran.' };
+  });
   handle('pov:stop', async () => {
     pov.stopped = true; pov.watched = false;
     try { await povSay('state', { s: 'stopped' }); await cloud.povSet(session.token, { sid: pov.sid, live: false, info: pov.info }); } catch (e) { /* hors ligne */ }

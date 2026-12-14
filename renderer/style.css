@@ -1831,6 +1831,15 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .vod-pick .vod-face { margin-left: 0; width: 26px; height: 26px; }
 .pov-sub { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 .pov-sub .pov-row b { font-size: 13.5px; }
+/* 1.6.84 : tout activer en un clic */
+.pov-all { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), rgba(255, 255, 255, .02)); position: relative; }
+.pov-all > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pov-all > div > b { font: 800 14.5px Manrope, sans-serif; }
+.pov-all > div > span { font-size: 12px; color: #aab2b6; }
+.pov-all > div > span b { color: #f0a35e; font-weight: 700; }
+.pov-all-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.pov-all .btn { flex: none; }
+.pov-all.on { border-color: color-mix(in srgb, var(--accent) 25%, transparent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
 /* 1.6.83 : un accord par file classée (SoloQ, Flex, 5v5 classée) */
 .pov-qs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 2px 44px; }
 .pov-q { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }

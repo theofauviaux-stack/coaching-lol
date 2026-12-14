@@ -74,6 +74,10 @@ function launch(phase, dataDir, url, extra) {
   assert.ok(/WindowMode=2/.test(rj.cfgApres) && /Damage_Enabled=1/.test(rj.cfgApres) && /GlobalScale=0.2800/.test(rj.cfgApres) && /\r\n/.test(rj.cfgApres), 'hors partie : Sans bordure, le reste intact : ' + JSON.stringify(rj.cfgApres));
   assert.ok(rj.sauvegarde, 'copie de sauvegarde');
   assert.ok(/Sans bordure/.test(rj.wmOk), 'confirmé au joueur : ' + rj.wmOk);
+  assert.ok(/Tout activer/.test(rj.toutAvant) && /Discord/.test(rj.toutAvant), 'bouton unique : ' + rj.toutAvant);
+  assert.ok(/Tout est activé/.test(rj.toutActive) && /Tout couper/.test(rj.toutActive), 'tout activé : ' + rj.toutActive);
+  assert.deepStrictEqual(rj.interrupteurs, [true, true, true, true], 'SoloQ, Flex, 5v5 classée et son cochés d\'un coup');
+  assert.ok(rj.toutCoupe, 'tout coupé d\'un clic');
   assert.ok(/Plein écran/.test(rc.etiquette), 'le coach voit « Plein écran » sur la carte : ' + rc.etiquette);
   srv.close();
   fake.close();

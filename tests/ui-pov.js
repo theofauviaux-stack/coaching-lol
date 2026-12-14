@@ -82,7 +82,7 @@ module.exports = async function ({ app, win, fs, path }) {
       out.cfgPendant = fs.readFileSync(process.env.COACHING_LOL_GAMECFG, 'utf8').match(/WindowMode=\d/)[0];
       await shot('s5-plein-ecran');
       await js(`render(); 0`);
-      out.avecAccord = await js(`document.querySelector('.pov-set').innerText.replace(/\\s+/g, ' ').trim().slice(0, 400)`);
+      out.avecAccord = await js(`document.querySelector('.pov-set').innerText.replace(/\\s+/g, ' ').trim().slice(0, 1200)`);
       await shot('s4-joueur-avec');
       await waitFile('coach-sq-vu');
       // partie finie : un clic passe le jeu en « Sans bordure » (game.cfg, copie de sauvegarde)
@@ -97,6 +97,18 @@ module.exports = async function ({ app, win, fs, path }) {
       out.sauvegarde = fs.existsSync(process.env.COACHING_LOL_GAMECFG + '.avant-coaching-lol');
       out.wmOk = await js(`[...document.querySelectorAll('.pov-ok')].map(x => x.innerText).join(' | ')`);
       await shot('s6-sans-bordure');
+      // 1.6.84 : « Tout activer » (persos, SoloQ, Flex, 5v5 classée, son), puis « Tout couper »
+      await until(`!!document.querySelector('.pov-all [data-action="pov-all"][data-v="1"]')`, 15000);
+      out.toutAvant = await js(`document.querySelector('.pov-all').innerText.replace(/\\s+/g, ' ').trim()`);
+      await js(`document.querySelector('.pov-all [data-action="pov-all"]').click(); 0`);
+      await until(`state.data.pov.share && state.data.pov.rq.soloq && state.data.pov.rq.flex && state.data.pov.rq['5v5'] && state.data.pov.audio`, 15000);
+      await js(`render(); 0`);
+      out.toutActive = await js(`document.querySelector('.pov-all').innerText.replace(/\\s+/g, ' ').trim()`);
+      out.interrupteurs = await js(`[...document.querySelectorAll('.pov-q .pov-tg, [data-action="pov-audio"]')].map(b => b.classList.contains('on'))`);
+      await shot('s7-tout-active');
+      await js(`document.querySelector('.pov-all [data-action="pov-all"][data-v="0"]').click(); 0`);
+      await until(`!state.data.pov.share && !state.data.pov.ranked && !state.data.pov.audio`, 15000);
+      out.toutCoupe = true;
     } else if (P === 'coach') {
       await type('4821');
       await until(`state.data.coach && state.data.coach.cloud.linked`);

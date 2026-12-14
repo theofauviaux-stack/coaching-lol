@@ -2739,6 +2739,14 @@ function povRankedOpt(v) {
 }
 // files classées acceptées, en toutes lettres (« la SoloQ et la Flex »)
 const povRkList = v => { const rq = v.rq || { soloq: !!v.ranked }; const n = POV_QOPT.filter(([q]) => rq[q]).map(([, x]) => x); return n.length > 1 ? n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1] : n[0] || ''; };
+// un seul bouton pour tout accepter (1.6.84) : persos, les 3 files classées et le son ; les réglages un par un restent dessous
+function povAllRow(v) {
+  const rq = v.rq || {};
+  const all = v.share && rq.soloq && rq.flex && rq['5v5'] && v.audio;
+  return all
+    ? `<div class="pov-all on"><span class="pov-all-ico">${icon('check', 16)}</span><div><b>Tout est activé</b><span>Persos, SoloQ, Flex, 5v5 classée et son du jeu</span></div><button class="btn" data-action="pov-all" data-v="0">Tout couper</button></div>`
+    : `<div class="pov-all"><span class="pov-all-ico">${icon('video', 16)}</span><div><b>Tout activer en un clic</b><span>Persos, SoloQ, Flex, 5v5 classée et son du jeu · le son part avec l'image, <b>Discord compris</b></span></div><button class="btn primary" data-action="pov-all" data-v="1">Tout activer</button></div>`;
+}
 function povAudioOpt(v) {
   return `<div class="pov-sub"><div class="pov-row"><span class="tr-ico" style="--c:#c3ec7f">${icon('waves', 16)}</span><div><b>Partager aussi le son du jeu</b><span>Désactivé par défaut</span></div>
     <button class="pov-tg ${v.audio ? 'on' : ''}" data-action="pov-audio" data-v="${v.audio ? '0' : '1'}" role="switch" aria-checked="${v.audio}" aria-label="Partager aussi le son du jeu"></button></div>
@@ -2755,6 +2763,7 @@ function povCard() {
   return `<section class="pov-set ${v.share ? 'on' : ''}"><span class="th-bg" style="--c:#69c3d8" aria-hidden="true"><i></i>${icon('video', 160)}</span>
     <div class="pov-row"><span class="tr-ico" style="--c:#69c3d8">${icon('video', 18)}</span><div><b>Ton écran en direct pour ton coach</b><span>Pour que ton coach suive tes parties perso${v.ranked ? ' et ' + povRkList(v) : ''} en direct</span></div>
       <button class="pov-tg ${v.share ? 'on' : ''}" data-action="pov-share" data-v="${v.share ? '0' : '1'}" role="switch" aria-checked="${v.share}" aria-label="Mon coach peut voir mon écran en partie personnalisée"></button></div>
+    ${povAllRow(v)}
     <p>Pendant tes parties personnalisées${v.ranked ? ' et en ' + povRkList(v) : ''}, ton coach peut ouvrir ton écran depuis son app, comme un stream : ${v.win ? 'l\'écran où tu joues (sur PC, tout l\'écran : ce que tu ouvres par-dessus le jeu, il le voit aussi)' : 'la fenêtre du jeu seulement'}, en direct de ton ordinateur au sien. ${v.ranked ? 'Jamais en normale, ni dans les files classées que tu n\'as pas cochées.' : 'Jamais en classée ni en normale, sauf dans les files que tu coches dans « Aussi en classée ».'} Tu vois quand il regarde, et tu peux couper à tout moment.</p>
     ${v.share ? povWmLine(v) : ''}
     ${v.share ? (v.live ? (v.stopped ? `<div class="pov-warn">${icon('alert', 15)} Partage coupé pour cette partie.<button class="btn" data-action="pov-resume">Remettre le partage</button></div>` : `<div class="pov-ok">${icon('radio', 15)} ${povRk(v.queue) ? 'En ' + POV_Q[v.queue] : 'En partie personnalisée'} : ton coach te voit dans « En direct »</div>`) : '') + (v.err && v.err !== 'noperm' && !v.live ? `<div class="pov-warn">${icon('alert', 15)} Le serveur ne répond pas encore pour le partage (${esc(v.err)}). Nouvel essai chaque minute.</div>` : '') + perm + povRankedOpt(v) + povAudioOpt(v) : ''}
@@ -3340,6 +3349,7 @@ document.addEventListener('click', async e => {
     case 'pov-open': apply(await window.api.povOpen(el.dataset.id)); break;
     case 'pov-open-game': apply(await window.api.povOpenGame(el.dataset.id)); break;
     case 'pov-audio': apply(await window.api.povAudio(el.dataset.v === '1')); break;
+    case 'pov-all': apply(await window.api.povAll(el.dataset.v === '1')); break;
     case 'pov-ranked': apply(await window.api.povRanked(el.dataset.v === '1', el.dataset.q || 'soloq')); break;
     case 'pov-borderless': apply(await window.api.povBorderless()); break;
     case 'vod-open': apply(await window.api.vodOpen(el.dataset.id)); break;
