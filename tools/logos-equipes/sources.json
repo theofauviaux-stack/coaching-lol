@@ -20,7 +20,7 @@
   "slug": "anubis-gaming",
   "src": "site",
   "url": "https://www.anubisgaming.com/content/uploads/2023/11/main-home-logo.png",
-  "site": "https://www.anubisgaming.com/",
+  "site": "https://www.anubisgaming.com",
   "names": [
    "Anubis Gaming"
   ],
@@ -204,7 +204,7 @@
   "slug": "crvena-zvezda-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Crvena_zvezda_Esportslogo_square.png",
-  "site": "http://czv-esports.com/",
+  "site": "http://czv-esports.com",
   "names": [
    "Crvena zvezda Esports",
    "Crvena Zvezda",
@@ -326,7 +326,7 @@
   "slug": "rlx-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:RLX_Esportslogo_square.png",
-  "site": "https://rlx.gg/",
+  "site": "https://rlx.gg",
   "names": [
    "RLX Esports",
    "Croatian Flair x RLX"
@@ -447,7 +447,7 @@
   "slug": "gamespace-mediterranean-college-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Gamespace_Mediterranean_College_Esportslogo_square.png",
-  "site": "https://gamespace.gr/",
+  "site": "https://gamespace.gr",
   "names": [
    "Gamespace Mediterranean College Esports",
    "Gamespace eSports",
@@ -501,7 +501,7 @@
   "slug": "team-phantasma",
   "src": "site",
   "url": "https://www.teamphantasma.com/wp-content/themes/teamphantasma/img/team-phantasma.png",
-  "site": "https://www.teamphantasma.com/",
+  "site": "https://www.teamphantasma.com",
   "names": [
    "Team Phantasma",
    "Phantasma"
@@ -543,7 +543,7 @@
   "slug": "wlgaming-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:WLGaming_Esportslogo_square.png",
-  "site": "https://wlgesports.com/",
+  "site": "https://wlgaming.org/",
   "names": [
    "WLGaming Esports",
    "Future Perfect WLG",
@@ -695,7 +695,7 @@
   "slug": "team-unity",
   "src": "site",
   "url": "https://unityesports.eu/assets/images/logo.png",
-  "site": "https://unityesports.eu/",
+  "site": "https://www.unityesports.eu/",
   "names": [
    "Team UNiTY"
   ],
@@ -708,7 +708,7 @@
   "slug": "esuba",
   "src": "site",
   "url": "https://esuba.gg/wp-content/uploads/cropped-icon512_esuba-180x180.png",
-  "site": "https://esuba.gg/",
+  "site": "http://www.esuba.eu/",
   "names": [
    "eSuba"
   ],
@@ -721,7 +721,7 @@
   "slug": "bnk-fearx",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:BNK_FEARXlogo_square.png",
-  "site": "https://www.fearx.gg/",
+  "site": "https://fearx.gg/",
   "names": [
    "BNK FEARX",
    "FearX"
@@ -772,7 +772,7 @@
   "slug": "gen-g",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Gen.Glogo_square.png",
-  "site": "https://geng.gg/",
+  "site": "https://geng.gg",
   "names": [
    "Gen.G",
    "Gen G",
@@ -789,7 +789,7 @@
   "slug": "hanjin-brion",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:HANJIN_BRIONlogo_square.png",
-  "site": "https://brionesports.gg/",
+  "site": "https://brionesports.gg",
   "names": [
    "HANJIN BRION",
    "BRION",
@@ -825,7 +825,7 @@
   "slug": "kt-rolster",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:KT_Rolsterlogo_square.png",
-  "site": "https://kt-sports.co.kr:443/sports/site/esports/rolster/bi.do",
+  "site": "http://kt-sports.co.kr/sports/site/esports/rolster/bi.do",
   "names": [
    "KT Rolster"
   ],
@@ -838,7 +838,7 @@
   "slug": "kiwoom-drx",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Kiwoom_DRXlogo_square.png",
-  "site": "https://drx.gg/",
+  "site": "https://drx.gg",
   "names": [
    "Kiwoom DRX",
    "DRX",
@@ -854,7 +854,7 @@
   "slug": "nongshim-redforce",
   "src": "site",
   "url": "https://www.ns-esports.com/theme/responsive_ns-esports/include/img/top_logo.svg",
-  "site": "https://www.ns-esports.com/",
+  "site": "https://www.NS-esports.com",
   "names": [
    "Nongshim RedForce"
   ],
@@ -867,7 +867,7 @@
   "slug": "t1",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:T1logo_square.png",
-  "site": "https://www.t1.gg/",
+  "site": "https://t1.gg",
   "names": [
    "T1"
   ],
@@ -925,7 +925,7 @@
   "slug": "gen-g-global-academy",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Gen.G_Global_Academylogo_square.png",
-  "site": "https://ggacademy.gg/",
+  "site": "https://ggacademy.gg",
   "names": [
    "Gen.G Global Academy",
    "Gen.G Challengers"
@@ -939,7 +939,7 @@
   "slug": "hanjin-brion-challengers",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:HANJIN_BRION_Challengerslogo_square.png",
-  "site": "https://brionesports.gg/",
+  "site": "https://brionesports.gg",
   "names": [
    "HANJIN BRION Challengers",
    "BRION Challengers",
@@ -969,7 +969,7 @@
   "slug": "kt-rolster-challengers",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:KT_Rolster_Challengerslogo_square.png",
-  "site": "https://kt-sports.co.kr/sports/site/main.do",
+  "site": "http://kt-sports.co.kr",
   "names": [
    "KT Rolster Challengers"
   ],
@@ -996,7 +996,7 @@
   "slug": "nongshim-esports-academy",
   "src": "site",
   "url": "https://www.ns-esports.com/theme/responsive_ns-esports/include/img/top_logo.svg",
-  "site": "https://www.ns-esports.com/",
+  "site": "https://www.NS-esports.com",
   "names": [
    "Nongshim Esports Academy",
    "Nongshim RedForce Challengers"
@@ -1010,7 +1010,7 @@
   "slug": "t1-esports-academy",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:T1_Esports_Academylogo_square.png",
-  "site": "https://www.t1.gg/",
+  "site": "https://t1.gg",
   "names": [
    "T1 Esports Academy",
    "T1 Challengers"
@@ -1041,7 +1041,7 @@
   "slug": "dignitas",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Dignitaslogo_square.png",
-  "site": "https://dignitas.gg/",
+  "site": "http://dignitas.gg",
   "names": [
    "Dignitas",
    "D",
@@ -1070,7 +1070,7 @@
   "slug": "flyquest",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:FlyQuestlogo_square.png",
-  "site": "https://flyquest.gg/",
+  "site": "http://www.flyquest.gg",
   "names": [
    "FlyQuest"
   ],
@@ -1083,7 +1083,7 @@
   "slug": "optic-gaming",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:OpTic_Gaminglogo_square.png",
-  "site": "https://opticgaming.com/",
+  "site": "https://opticgaming.com",
   "names": [
    "OpTic Gaming",
    "OPT",
@@ -1098,7 +1098,7 @@
   "slug": "sentinels",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Sentinelslogo_square.png",
-  "site": "https://sentinels.gg/",
+  "site": "https://sentinels.gg",
   "names": [
    "Sentinels"
   ],
@@ -1124,7 +1124,7 @@
   "slug": "team-liquid",
   "src": "site",
   "url": "https://teamliquid.com/ (svg du site)",
-  "site": "https://teamliquid.com/",
+  "site": "http://teamliquidpro.com",
   "names": [
    "Team Liquid",
    "Tl"
@@ -1138,7 +1138,7 @@
   "slug": "fnatic",
   "src": "site",
   "url": "https://fnatic.com/favicons/apple-touch-icon.png",
-  "site": "https://fnatic.com/",
+  "site": "https://fnatic.com",
   "names": [
    "Fnatic",
    "Fanatic",
@@ -1156,7 +1156,7 @@
   "slug": "g2-esports",
   "src": "site",
   "url": "https://g2esports.com/cdn/shop/files/g2-logo-clear.png?v=1675157476&width=120",
-  "site": "https://g2esports.com/",
+  "site": "https://www.g2esports.com",
   "names": [
    "G2 Esports",
    "G2"
@@ -1183,7 +1183,7 @@
   "slug": "karmine-corp",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Karmine_Corplogo_square.png",
-  "site": "https://www.karminecorp.fr/",
+  "site": "http://karminecorp.fr",
   "names": [
    "Karmine Corp",
    "Kcorp"
@@ -1197,7 +1197,7 @@
   "slug": "karmine-corp-blue",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Karmine_Corp_Bluelogo_square.png",
-  "site": "https://www.karminecorp.fr/",
+  "site": "http://karminecorp.fr",
   "names": [
    "Karmine Corp Blue",
    "Karmine Corp Academy"
@@ -1240,7 +1240,7 @@
   "slug": "natus-vincere",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Natus_Vincerelogo_square.png",
-  "site": "https://navi.gg/en?url=",
+  "site": "http://www.navi-gaming.com/",
   "names": [
    "Natus Vincere",
    "Na'Vi"
@@ -1254,7 +1254,7 @@
   "slug": "sk-gaming",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:SK_Gaminglogo_square.png",
-  "site": "https://www.sk-gaming.com/",
+  "site": "https://www.sk-gaming.com",
   "names": [
    "SK Gaming",
    "SK"
@@ -1268,7 +1268,7 @@
   "slug": "shifters",
   "src": "site",
   "url": "https://playandshare.ch/app/uploads/sites/2/2026/03/cropped-Ico_512-2-180x180.png",
-  "site": "https://shifters.gg/",
+  "site": "https://shifters.gg",
   "names": [
    "Shifters"
   ],
@@ -1281,7 +1281,7 @@
   "slug": "team-bds",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Team_BDSlogo_square.png",
-  "site": "https://www.bdsesport.com/",
+  "site": "https://www.bdsesport.com",
   "names": [
    "Team BDS",
    "BDS"
@@ -1295,7 +1295,7 @@
   "slug": "team-heretics",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Team_Hereticslogo_square.png",
-  "site": "https://teamheretics.com/es/",
+  "site": "https://teamheretics.com",
   "names": [
    "Team Heretics",
    "Heretics"
@@ -1309,7 +1309,7 @@
   "slug": "team-vitality",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Team_Vitalitylogo_square.png",
-  "site": "https://vitality.gg/fr-na",
+  "site": "https://vitality.gg",
   "names": [
    "Team Vitality",
    "Vitality"
@@ -1323,7 +1323,7 @@
   "slug": "barca-esports",
   "src": "site",
   "url": "https://www.fcbarcelona.com/resources/v14.2.2-9645/i/favicon/favicon-196x196.png",
-  "site": "https://www.fcbarcelona.com/en/",
+  "site": "https://www.fcbarcelona.com/",
   "names": [
    "Barça eSports"
   ],
@@ -1364,7 +1364,7 @@
   "slug": "lua-gaming",
   "src": "site",
   "url": "https://luagaming.com/wp-content/uploads/2023/03/cropped-LUA-Oficial_Png-1-180x180.png",
-  "site": "https://luagaming.com/",
+  "site": "https://luagaming.com",
   "names": [
    "LUA Gaming"
   ],
@@ -1391,7 +1391,7 @@
   "slug": "team-heretics-academy",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Team_Heretics_Academylogo_square.png",
-  "site": "https://teamheretics.com/es/",
+  "site": "https://teamheretics.com",
   "names": [
    "Team Heretics Academy",
    "Los Heretics"
@@ -1405,7 +1405,7 @@
   "slug": "ub-alma-mater",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:UB_Alma_Materlogo_square.png",
-  "site": "https://web.ub.edu/ca/web/esports/",
+  "site": "https://www.ub.edu/esports",
   "names": [
    "UB Alma Mater",
    "Universitat de Barcelona"
@@ -1526,7 +1526,7 @@
   "slug": "gentle-mates",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Gentle_Mateslogo_square.png",
-  "site": "https://www.gentlemates.com/fr",
+  "site": "https://www.gentlemates.com/fr/",
   "names": [
    "Gentle Mates"
   ],
@@ -1552,7 +1552,7 @@
   "slug": "joblife",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Joblifelogo_square.png",
-  "site": "https://joblife.fr/",
+  "site": "https://joblife.fr",
   "names": [
    "Joblife",
    "JL Team",
@@ -1567,7 +1567,7 @@
   "slug": "karmine-corp-blue-stars",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Karmine_Corp_Blue_Starslogo_square.png",
-  "site": "https://www.karminecorp.fr/",
+  "site": "http://karminecorp.fr",
   "names": [
    "Karmine Corp Blue Stars"
   ],
@@ -1619,7 +1619,7 @@
   "slug": "skillcamp",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Skillcamplogo_square.png",
-  "site": "https://skillcamp.gg/",
+  "site": "https://www.skillcamp.gg/",
   "names": [
    "Skillcamp"
   ],
@@ -1632,7 +1632,7 @@
   "slug": "solary",
   "src": "site",
   "url": "https://www.solary.fr/logo.png",
-  "site": "https://www.solary.fr/",
+  "site": "https://solary.fr",
   "names": [
    "Solary"
   ],
@@ -1645,7 +1645,7 @@
   "slug": "tln-pirates",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:TLN_Pirateslogo_square.png",
-  "site": "https://tln.gg/",
+  "site": "https://www.tln.gg/",
   "names": [
    "TLN Pirates"
   ],
@@ -1672,7 +1672,7 @@
   "slug": "vitality-rising-bees",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Vitality_Rising_Beeslogo_square.png",
-  "site": "https://vitality.gg/fr-na",
+  "site": "https://vitality.gg",
   "names": [
    "Vitality Rising Bees",
    "French Bees",
@@ -1687,7 +1687,7 @@
   "slug": "vitality-bee",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Vitality.Beelogo_square.png",
-  "site": "https://vitality.gg/fr-na",
+  "site": "https://vitality.gg",
   "names": [
    "Vitality.Bee",
    "Vit.Bee",
@@ -1822,7 +1822,7 @@
   "slug": "hmble",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:HMBLElogo_square.png",
-  "site": "https://hmble.it/",
+  "site": "https://hmble.it",
   "names": [
    "HMBLE"
   ],
@@ -1875,7 +1875,7 @@
   "slug": "team-aqua-asd",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Team_Aqua_ASDlogo_square.png",
-  "site": "https://teamaqua.it/",
+  "site": "https://teamaqua.it",
   "names": [
    "Team Aqua ASD"
   ],
@@ -2112,7 +2112,7 @@
   "slug": "weibo-gaming",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Weibo_Gaminglogo_square.png",
-  "site": "https://passport.weibo.com/visitor/visitor?entry=miniblog&a=enter&url=https%3A%2F%2Fweibo.com%2F&domain=weibo.com&ua=Mozilla%2F5.0%20%28Macintosh%3B%20Intel%20Mac%20OS%20X%2014_5%29%20AppleWebKit%2F537.36%20%28KHTML%2C%20like%20Gecko%29%20Chrome%2F126.0%20Safari%2F537.36&_rand=1797277115163&sudaref=",
+  "site": "https://weibo.com/",
   "names": [
    "Weibo Gaming",
    "Weibo Gaming FAWAUDI"
@@ -2191,7 +2191,7 @@
   "slug": "gtz-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:GTZ_Esportslogo_square.png",
-  "site": "https://gtz.pt/",
+  "site": "https://www.gtz.pt/",
   "names": [
    "GTZ Esports",
    "GTZ Bulls"
@@ -2258,7 +2258,7 @@
   "slug": "odivelas-sports-club",
   "src": "site",
   "url": "https://odivelassc.pt/assets/logo-osc-Baves2-7.png",
-  "site": "https://odivelassc.pt/",
+  "site": "https://www.odivelassc.pt",
   "names": [
    "Odivelas Sports Club"
   ],
@@ -2375,7 +2375,7 @@
   "slug": "citadel-gaming",
   "src": "site",
   "url": "https://citadelctg.com/wp-content/uploads/2025/09/cropped-main-logo-180x180.png",
-  "site": "https://citadelctg.com/",
+  "site": "https://citadelctg.com",
   "names": [
    "Citadel Gaming"
   ],
@@ -2428,7 +2428,7 @@
   "slug": "darkzero-dragonsteel",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:DarkZero_Dragonsteellogo_square.png",
-  "site": "https://darkzero.gg/",
+  "site": "https://darkzero.gg",
   "names": [
    "DarkZero Dragonsteel",
    "DarkZero"
@@ -2468,7 +2468,7 @@
   "slug": "maryville-university",
   "src": "site",
   "url": "https://images.squarespace-cdn.com/content/v1/62d9b485318015504b65cb97/a71a95ba-e298-4dc9-8907-c8192bebe06b/favicon.ico?format=100w",
-  "site": "https://www.maryville.gg/",
+  "site": "https://www.maryville.gg",
   "names": [
    "Maryville University",
    "Maryville",
@@ -2484,7 +2484,7 @@
   "slug": "nrg",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:NRGlogo_square.png",
-  "site": "https://nrg.gg/",
+  "site": "http://nrg.gg",
   "names": [
    "NRG",
    "NRG eSports"
@@ -2513,7 +2513,7 @@
   "slug": "university-of-mississippi",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:University_of_Mississippilogo_square.png",
-  "site": "https://www.outreach.olemiss.edu/esports/",
+  "site": "https://esports.olemiss.edu/",
   "names": [
    "University of Mississippi"
   ],
@@ -2539,7 +2539,7 @@
   "slug": "winthrop-university",
   "src": "site",
   "url": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/winthropeagles.com/images/responsive_2025/logo_main.svg",
-  "site": "https://winthropeagles.com/sports/esports",
+  "site": "https://winthropeagles.com/index.aspx?path=esports",
   "names": [
    "Winthrop University",
    "Winthrop Esports",
@@ -2633,7 +2633,7 @@
   "slug": "bulldog-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Bulldog_Esportslogo_square.png",
-  "site": "http://bulldogesports.com/",
+  "site": "http://bulldogesports.com",
   "names": [
    "Bulldog Esports"
   ],
@@ -2713,7 +2713,7 @@
   "slug": "lund-esports-organization",
   "src": "site",
   "url": "https://framerusercontent.com/images/FFpoFMmMZXeUoF4QmTjc87rbNM.png",
-  "site": "https://www.leoesports.com/",
+  "site": "https://www.leoesports.com",
   "names": [
    "Lund Esports Organization",
    "LEO (Swedish Team)",
@@ -2795,7 +2795,7 @@
   "slug": "verdant",
   "src": "site",
   "url": "https://verdant.gg/wp-content/uploads/2023/10/Header-Logo-1.png",
-  "site": "https://verdant.gg/",
+  "site": "https://www.verdant.gg/",
   "names": [
    "Verdant"
   ],
@@ -2835,7 +2835,7 @@
   "slug": "austrian-force-willhaben",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Austrian_Force_willhabenlogo_square.png",
-  "site": "https://austrianforce.at/",
+  "site": "https://www.austrianforce.at/",
   "names": [
    "Austrian Force willhaben",
    "Austrian Force",
@@ -2850,7 +2850,7 @@
   "slug": "berlin-international-gaming",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Berlin_International_Gaminglogo_square.png",
-  "site": "https://bigclan.gg/",
+  "site": "https://bigclan.gg",
   "names": [
    "Berlin International Gaming",
    "BIG (European Team)"
@@ -2905,7 +2905,7 @@
   "slug": "eintracht-spandau",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Eintracht_Spandaulogo_square.png",
-  "site": "https://shop.eintracht-spandau.de/",
+  "site": "https://www.eintracht-spandau.de/",
   "names": [
    "Eintracht Spandau"
   ],
@@ -2931,7 +2931,7 @@
   "slug": "kaufland-hangry-knights",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Kaufland_Hangry_Knightslogo_square.png",
-  "site": "https://filiale.kaufland.de/highlights.html",
+  "site": "https://hangry-knights.gg/",
   "names": [
    "Kaufland Hangry Knights"
   ],
@@ -2970,7 +2970,7 @@
   "slug": "unicorns-of-love-sexy-edition",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Unicorns_of_Love_Sexy_Editionlogo_square.png",
-  "site": "https://unicornsoflove.com/",
+  "site": "https://www.unicornsoflove.com",
   "names": [
    "Unicorns of Love Sexy Edition",
    "Unicorns Of Love Academy",
@@ -2998,7 +2998,7 @@
   "slug": "anonymo-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Anonymo_Esportslogo_square.png",
-  "site": "http://anonymo.com/",
+  "site": "http://anonymo.com",
   "names": [
    "Anonymo Esports",
    "OAE",
@@ -3070,7 +3070,7 @@
   "slug": "glore",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:GLORElogo_square.png",
-  "site": "http://glore.cz/",
+  "site": "http://glore.cz",
   "names": [
    "GLORE",
    "GLORE.FIFINE"
@@ -3111,7 +3111,7 @@
   "slug": "up2umedia-cebulaki",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:UP2UMEDIA_Cebulakilogo_square.png",
-  "site": "https://www.up2umedia.pl/",
+  "site": "https://www.up2umedia.pl",
   "names": [
    "UP2UMEDIA Cebulaki"
   ],
@@ -3124,7 +3124,7 @@
   "slug": "zero-tenacity",
   "src": "site",
   "url": "https://www.zerotenacity.com/favicon.png",
-  "site": "https://www.zerotenacity.com/",
+  "site": "http://zerotenacity.com",
   "names": [
    "Zero Tenacity",
    "Z10",
@@ -3139,7 +3139,7 @@
   "slug": "devils-one-instreamly",
   "src": "site",
   "url": "https://www.devils.one/favicon.ico",
-  "site": "https://www.devils.one/",
+  "site": "https://dv1.gg",
   "names": [
    "devils.one inStreamly"
   ],
@@ -3261,7 +3261,7 @@
   "slug": "pcific-esports",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:PCIFIC_Esportslogo_square.png",
-  "site": "https://www.pcific.com/",
+  "site": "https://www.pcific.com",
   "names": [
    "PCIFIC Esports",
    "PCIFIC Espor"
@@ -3275,7 +3275,7 @@
   "slug": "papara-supermassive",
   "src": "lp",
   "url": "https://lol.fandom.com/wiki/File:Papara_SuperMassivelogo_square.png",
-  "site": "https://www.supmass.gg/",
+  "site": "https://www.supmass.gg",
   "names": [
    "Papara SuperMassive",
    "Bahçeşehir SuperMassive",
