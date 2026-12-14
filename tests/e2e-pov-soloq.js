@@ -46,7 +46,7 @@ function launch(phase, dataDir, url, extra) {
   const lol = 'http://127.0.0.1:' + srv.address().port;
   await Promise.all([
     launch('coach-soloq', path.join(DIR, 'coach'), fake.url),
-    launch('joueur-soloq', path.join(DIR, 'joueur'), fake.url, { COACHING_LOL_LCU: lol, COACHING_LOL_REPLAY: lol })
+    launch('joueur-soloq', path.join(DIR, 'joueur'), fake.url, { COACHING_LOL_LCU: lol, COACHING_LOL_REPLAY: lol, COACHING_LOL_POV_FORCE_BLACK: '1' })
   ]);
   const R = n => JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-' + n + '.json'), 'utf8'));
   const rc = R('coach-soloq'), rj = R('joueur-soloq');
@@ -58,6 +58,11 @@ function launch(phase, dataDir, url, extra) {
   assert.ok(/SoloQ/.test(rj.avecAccord) && /Jamais en Flex ni en normale/.test(rj.avecAccord), 'texte du joueur : ' + rj.avecAccord);
   assert.ok(/SoloQ/.test(rc.carte) && /SoloQ/.test(rc.titre), 'carte du coach : ' + rc.carte + ' / ' + rc.titre);
   assert.ok(rc.tuile.length === 1 && /SoloQ/.test(rc.tuile[0].sub) && rc.tuile[0].w > 0 && rc.tuile[0].clock >= 600, 'écran reçu : ' + JSON.stringify(rc.tuile));
+  assert.ok(rc.bascule && rc.bascule.sawBlack && rc.bascule.src === 'screen', 'fenêtre noire : message puis écran entier : ' + JSON.stringify(rc.bascule) + ' ' + rc.msgNoir);
+  assert.ok(/Image noire/.test(rc.msgNoir), 'message au coach : ' + rc.msgNoir);
+  assert.ok(rc.apresBascule.ct2 > rc.apresBascule.ct1 + 1, 'l\'image continue après la bascule (même liaison) : ' + JSON.stringify(rc.apresBascule));
+  assert.ok(/tout son écran/.test(rc.apresBascule.toast) || rc.apresBascule.toast === '', 'annonce : ' + rc.apresBascule.toast);
+  assert.ok(rc.reconnexion && rc.reconnexion.ct2 > rc.reconnexion.ct1 + 0.5, 'reconnexion automatique : ' + JSON.stringify(rc.reconnexion));
   srv.close();
   fake.close();
   console.log('✅ Écran en direct en SoloQ (accord séparé du joueur) : OK');

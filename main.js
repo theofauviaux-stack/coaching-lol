@@ -102,10 +102,10 @@ async function povSender() {
   w.webContents.send('pov:init', POV);
   return w;
 }
-// la fenêtre du jeu (sinon l'écran où il se joue)
-async function povSource() {
+// la fenêtre du jeu (sinon l'écran où il se joue) ; screenOnly : l'écran entier (fenêtre du jeu noire, 1.6.80)
+async function povSource(screenOnly) {
   const sources = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 0, height: 0 } });
-  const game = process.env.COACHING_LOL_TEST ? null : sources.find(x => x.id.startsWith('window') && /League of Legends \(TM\)/i.test(x.name));
+  const game = process.env.COACHING_LOL_TEST || screenOnly ? null : sources.find(x => x.id.startsWith('window') && /League of Legends \(TM\)/i.test(x.name));
   if (game) return game;
   const { screen } = require('electron');
   let disp = null;
@@ -121,7 +121,7 @@ async function povEnd(why = 'ended') {
     try { await cloud.povSet(session.token, { sid: pov.sid, live: false }); } catch (e) { /* le serveur l'oubliera dans 3 min */ }
   }
   povCloseSender();
-  Object.assign(pov, { live: false, gameId: null, info: null, watched: false, stopped: false, state: 'idle', after: 0, fastUntil: 0, display: null });
+  Object.assign(pov, { live: false, gameId: null, info: null, watched: false, stopped: false, state: 'idle', after: 0, fastUntil: 0, display: null, blackWarned: false });
   refreshView();
 }
 // joueur : toutes les secondes (client LoL relu toutes les 3 s, messages du coach toutes les 3 s, chaque seconde pendant une demande)
@@ -165,7 +165,8 @@ async function watchPov() {
         const w = await povSender();
         const src = await povSource();
         pov.display = { source: src, audio: !!store.data.settings.povAudio && povAudioOk() };
-        w.webContents.send('pov:signal', { kind: 'watch', sourceId: src.id, audio: pov.display.audio, data: m.data });
+        const fakeWin = !!(process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_POV_FORCE_BLACK); // tests : fenêtre du jeu noire
+        w.webContents.send('pov:signal', { kind: 'watch', sourceId: src.id, srcKind: fakeWin ? 'window' : undefined, forceBlack: fakeWin, audio: pov.display.audio, data: m.data });
         pov.watched = true;
         refreshView();
       } else if (pov.win && !pov.win.isDestroyed()) pov.win.webContents.send('pov:signal', m);
@@ -295,6 +296,9 @@ ipcMain.on('pov:state', (e, st) => {
   if (pov.win && !pov.win.isDestroyed() && e.sender === pov.win.webContents) {
     pov.state = st.s;
     if (st.s === 'error') pov.err = st.detail;
+    // fenêtre du jeu noire ou muette (jeu en « Plein écran ») : on filme l'écran entier, sans couper la liaison
+    if (st.s === 'noimage') povSource(true).then(src => { if (pov.win && !pov.win.isDestroyed()) { pov.display = Object.assign({}, pov.display, { source: src }); pov.win.webContents.send('pov:signal', { kind: 'source', sourceId: src.id }); } }).catch(() => {});
+    if (st.s === 'stillblack' && !pov.blackWarned) { pov.blackWarned = true; notifyCoach('Ton coach voit un écran noir', 'Mets le jeu en « Sans bordure » : Échap › Vidéo › Mode fenêtre.'); }
     if (['failed', 'closed'].includes(st.s)) { pov.watched = false; refreshView(); }
     return;
   }
@@ -302,6 +306,11 @@ ipcMain.on('pov:state', (e, st) => {
   const v = viewer.tiles.get(st.playerId);
   if (!v) return;
   if (st.s === 'frames') { try { v.frames = JSON.parse(st.detail); } catch (x) { /* ignoré */ } } else v.state = st.s;
+  // liaison perdue : on redemande son écran (son app relance l'envoi), au plus toutes les 20 s
+  if (st.s === 'retry' && Date.now() - (v.retryAt || 0) > (FAST ? 3000 : 20e3)) {
+    v.retryAt = Date.now(); v.fastUntil = Date.now() + 60e3;
+    cloud.coachPovSend(getPushToken(), v.playerId, v.sid, 'watch', { at: Date.now(), retry: true }).catch(() => {});
+  }
 });
 ipcMain.on('pov:close-tile', (e, id) => {
   if (!fromViewer(e)) return;

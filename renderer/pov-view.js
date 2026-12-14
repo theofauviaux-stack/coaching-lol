@@ -167,7 +167,7 @@ function newPc(t) {
   if (t.pc) { try { t.pc.close(); } catch (e) { /* déjà fermée */ } }
   stopRecTile(t);
   if (t.buf) { t.buf.stop(); t.buf = null; }
-  t.connected = false; t.stream = null; t.dc = null; t.level = ''; t.enc = null;
+  t.connected = false; t.stream = null; t.dc = null; t.level = ''; t.enc = null; t.diag = null; t.blackMsg = false;
   const pc = new RTCPeerConnection(window.POV_RTC);
   t.pc = pc;
   pc.onicecandidate = e => { if (e.candidate) window.pov.signal('ice', e.candidate.toJSON(), t.id); };
@@ -185,6 +185,9 @@ function newPc(t) {
         t.clock = { t: m.t, at: Date.now() };
         if (S.rec && String(t.p.gameId) === String(S.rec.gameId) && Date.now() - (S.rec.clockAt || 0) > 5000) { S.rec.clockAt = Date.now(); window.pov.recClock({ id: S.rec.id, t: m.t, at: Date.now() }); }
       } else if (m.type === 'enc') { t.enc = m; renderQ(t); } else if (m.type === 'audio') { t.audio = m; applyLayout(); }
+      else if (m.type === 'diag') { t.diag = m; diagUi(t); }
+      else if (m.type === 'source') { t.src = m.kind; if (m.ok && m.kind === 'screen') toast(`${esc(t.p.name)} : la fenêtre du jeu restait noire, son app filme maintenant tout son écran.`); diagUi(t); }
+      else if (m.type === 'black') { t.still = true; diagUi(t); }
     };
   };
   pc.onconnectionstatechange = () => {
@@ -192,13 +195,32 @@ function newPc(t) {
     const s = pc.connectionState;
     window.pov.state(s, '', t.id);
     if (s === 'connected') {
+      t.fails = 0; clearTimeout(t.retryT);
       tileLive(t, true); tileMsg(t, '');
       setTimeout(() => { if (t.pc !== pc || !t.stream) return; t.connected = true; if (S.rec && String(t.p.gameId) === String(S.rec.gameId)) recTile(t); applyLayout(); }, 900);
     }
-    if (s === 'failed') { tileLive(t, false); tileMsg(t, 'L\'image ne passe pas.', 'Vos deux réseaux ne se laissent pas joindre directement (box très fermée, partage 4G…).'); }
-    if (s === 'disconnected') { tileLive(t, false); tileMsg(t, 'Connexion perdue…', 'Elle reprend toute seule si le réseau revient.'); }
+    // liaison perdue : nouvelle demande à son app (elle relance l'envoi) ; après 3 échecs, on explique
+    if (s === 'failed' || s === 'disconnected') {
+      tileLive(t, false); t.connected = false;
+      t.fails = (t.fails || 0) + (s === 'failed' ? 1 : 0);
+      if (t.fails >= 3) tileMsg(t, 'L\'image ne passe pas.', 'Vos deux réseaux ne se laissent pas joindre directement (box très fermée, partage 4G…). Nouvel essai toutes les 20 s.');
+      else tileMsg(t, 'Connexion perdue…', 'Nouvelle tentative dans quelques secondes.');
+      clearTimeout(t.retryT);
+      t.retryT = setTimeout(() => { if (t.pc === pc && ['failed', 'disconnected', 'closed'].includes(pc.connectionState)) window.pov.state('retry', '', t.id); }, s === 'failed' ? 2000 : 8000);
+    }
   };
   return pc;
+}
+// image noire chez le joueur (diagnostic envoyé par son app) : on dit pourquoi et quoi faire
+function diagUi(t) {
+  const d = t.diag;
+  if (!d || !t.connected || S.mode !== 'live') return;
+  const black = !d.has || d.lum < 4;
+  if (black) {
+    t.blackMsg = true;
+    if (d.src === 'window') tileMsg(t, 'Image noire', 'Son jeu ne se laisse pas filmer par sa fenêtre : son app passe à l\'écran entier…');
+    else tileMsg(t, 'Image noire', 'Son jeu est sans doute en mode « Plein écran ». Demande-lui de passer en « Sans bordure » : Échap › Vidéo › Mode fenêtre.');
+  } else if (t.blackMsg) { t.blackMsg = false; tileMsg(t, ''); }
 }
 function renderQ(t) {
   const q = t.el.querySelector('.q');
@@ -208,7 +230,7 @@ function renderQ(t) {
   const where = e.hw ? 'carte graphique' : 'processeur';
   q.hidden = false;
   q.classList.toggle('warn', e.h && e.h < 700 && e.level === 'high');
-  q.innerHTML = `<b>${e.h}p</b> · ${e.fps} i/s · ${(e.kbps / 1000).toFixed(1).replace('.', ',')} Mb/s · ${esc(codec)} (${where})`;
+  q.innerHTML = `<b>${e.h}p</b> · ${e.fps} i/s · ${(e.kbps / 1000).toFixed(1).replace('.', ',')} Mb/s · ${esc(codec)} (${where})${e.src === 'screen' && t.src === 'screen' ? ' · écran entier' : ''}`;
   q.title = e.impl ? 'Encodeur : ' + e.impl : '';
 }
 window.pov.onSignal(async m => {

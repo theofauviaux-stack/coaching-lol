@@ -5,11 +5,17 @@
 // quand le coach le regarde en petit (mosaïque), son du jeu en option, et un canal d'infos avec l'app du coach
 // (chrono de la partie, qualité, encodeur utilisé).
 let cfg = {}, pc = null, stream = null, pending = [], sender = null, dc = null, level = 'high', statT = null, last = null;
+// 1.6.80 : contrôle de l'image. Un jeu en « Plein écran » ne donne souvent rien à la capture de sa fenêtre (écran noir chez
+// le coach) : l'app le voit (image absente ou noire plusieurs secondes) et filme alors l'écran entier ; si l'image existe
+// mais que l'encodeur H.264 n'en sort rien, elle repart en VP8. Le coach reçoit le diagnostic par le canal d'infos.
+let probe = null, probeV = null, triedScreen = false, noH264 = false, triedVp8 = false, warned = false;
 const log = (s, d) => window.pov.state(s, d);
 const send = o => { try { if (dc && dc.readyState === 'open') dc.send(JSON.stringify(o)); } catch (e) { /* canal fermé */ } };
 
 function stop(reason) {
   clearInterval(statT);
+  clearInterval(probe); probe = null;
+  if (probeV) { try { probeV.srcObject = null; } catch (e) { /* ignoré */ } probeV = null; }
   if (pc) { try { pc.close(); } catch (e) { /* déjà fermée */ } }
   pc = null; sender = null; dc = null; last = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
@@ -20,6 +26,10 @@ function stop(reason) {
 
 // H.264 d'abord (profil de base, le plus souvent accéléré par la carte graphique), puis VP8, VP9, AV1
 function preferH264(tr) {
+  if (noH264) { // l'encodeur H.264 de cet ordinateur ne sort rien : VP8 en premier
+    try { const caps = RTCRtpSender.getCapabilities('video'); tr.setCodecPreferences(caps.codecs.slice().sort((a, b) => (/vp8/i.test(b.mimeType) ? 1 : 0) - (/vp8/i.test(a.mimeType) ? 1 : 0))); } catch (e) { /* préférences par défaut */ }
+    return;
+  }
   const rank = c => {
     const m = c.mimeType.toLowerCase(), f = c.sdpFmtpLine || '';
     if (m === 'video/h264') return /packetization-mode=1/.test(f) ? (/profile-level-id=42e0/.test(f) ? 0 : 1) : 2;
@@ -108,8 +118,69 @@ async function stats() {
     const now = performance.now();
     const kbps = last ? Math.round(((o.bytesSent - last.b) * 8) / (now - last.t)) : 0;
     last = { b: o.bytesSent, t: now };
-    send({ type: 'enc', codec, impl: o.encoderImplementation || '', hw: !!o.powerEfficientEncoder, w: o.frameWidth || 0, h: o.frameHeight || 0, fps: Math.round(o.framesPerSecond || 0), kbps, level });
+    send({ type: 'enc', codec, impl: o.encoderImplementation || '', hw: !!o.powerEfficientEncoder, w: o.frameWidth || 0, h: o.frameHeight || 0, fps: Math.round(o.framesPerSecond || 0), kbps, level, src: cfg.srcKind, fe: o.framesEncoded || 0 });
   } catch (e) { /* stats indisponibles */ }
+}
+
+// l'image filmée : présente ? noire ? encodée ? (une mesure par seconde, sur une vignette de 32 × 18)
+function watchImage() {
+  clearInterval(probe);
+  const vt = stream && stream.getVideoTracks()[0];
+  if (!vt) return;
+  probeV = document.createElement('video');
+  probeV.muted = true;
+  probeV.srcObject = new MediaStream([vt]);
+  probeV.play().catch(() => {});
+  const cv = document.createElement('canvas');
+  cv.width = 32; cv.height = 18;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  let dark = 0, noenc = 0, n = 0;
+  probe = setInterval(async () => {
+    if (!pc) return;
+    n++;
+    const has = probeV.readyState >= 2 && probeV.videoWidth > 0;
+    let lum = 0;
+    if (has) {
+      try {
+        g.drawImage(probeV, 0, 0, 32, 18);
+        const d = g.getImageData(0, 0, 32, 18).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
+        lum = sum / (d.length / 4);
+      } catch (e) { lum = 255; }
+    }
+    if (cfg.forceBlack && cfg.srcKind === 'window') lum = 0; // tests
+    const black = !has || lum < 4;
+    dark = black ? dark + 1 : 0;
+    let fe = -1;
+    try { const r = await pc.getStats(); r.forEach(x => { if (x.type === 'outbound-rtp' && x.kind === 'video') fe = x.framesEncoded || 0; }); } catch (e) { /* stats indisponibles */ }
+    noenc = !black && fe === 0 && pc.connectionState === 'connected' ? noenc + 1 : 0;
+    if (n % 2 === 0 || black) send({ type: 'diag', has, w: probeV.videoWidth || 0, h: probeV.videoHeight || 0, lum: Math.round(lum), src: cfg.srcKind, fe });
+    // fenêtre du jeu muette ou noire : l'écran entier (l'app principale choisit l'écran)
+    if (dark >= 5 && cfg.srcKind === 'window' && !triedScreen) { triedScreen = true; log('noimage', has ? 'noire' : 'absente'); }
+    // toujours noir en filmant l'écran : jeu en « Plein écran » (le joueur est prévenu une fois)
+    if (dark >= 8 && cfg.srcKind === 'screen' && !warned) { warned = true; log('stillblack', ''); send({ type: 'black', still: true }); }
+    // image présente mais rien d'encodé : on repart sans H.264
+    if (noenc >= 6 && !triedVp8) { triedVp8 = true; noH264 = true; send({ type: 'codec', h264: false }); start(cfg.audio); }
+  }, 1000);
+}
+// change la source filmée sans couper la liaison (même émetteur, nouvelle piste)
+async function switchSource(id) {
+  if (!pc || !sender) return;
+  cfg.sourceId = id;
+  cfg.srcKind = String(id).startsWith('window') ? 'window' : 'screen';
+  let s;
+  try {
+    s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: id, maxWidth: cfg.w || 1920, maxHeight: cfg.h || 1080, maxFrameRate: cfg.fps || 30 } } });
+  } catch (e) { send({ type: 'source', kind: cfg.srcKind, ok: false, why: e.message }); return; }
+  const nt = s.getVideoTracks()[0];
+  try { nt.contentHint = 'detail'; } catch (e) { /* ancien Chromium */ }
+  const old = stream.getVideoTracks()[0];
+  await sender.replaceTrack(nt);
+  if (old) { stream.removeTrack(old); old.stop(); }
+  stream.addTrack(nt);
+  send({ type: 'source', kind: cfg.srcKind, ok: true });
+  watchImage();
 }
 
 async function start(audio) {
@@ -135,6 +206,7 @@ async function start(audio) {
   await setQuality(level);
   window.pov.signal('offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
   statT = setInterval(stats, 3000);
+  watchImage();
   log('offering', cap.why ? 'son : ' + cap.why : '');
 }
 
@@ -143,9 +215,13 @@ window.pov.onGame && window.pov.onGame(g => send({ type: 'clock', t: g.t, at: Da
 window.pov.onSignal(async m => {
   try {
     if (m.kind === 'watch') {
-      if (m.sourceId) cfg.sourceId = m.sourceId;
+      if (m.sourceId) { cfg.sourceId = m.sourceId; cfg.srcKind = m.srcKind || (String(m.sourceId).startsWith('window') ? 'window' : 'screen'); }
+      cfg.audio = !!m.audio; cfg.forceBlack = !!m.forceBlack;
+      triedScreen = false; triedVp8 = false; warned = false;
       level = m.data && m.data.q === 'low' ? 'low' : 'high';
       await start(!!m.audio);
+    } else if (m.kind === 'source' && m.sourceId) {
+      await switchSource(m.sourceId);
     } else if (m.kind === 'answer' && pc) {
       await pc.setRemoteDescription({ type: m.data.type, sdp: tuneSdp(m.data.sdp) });
       for (const c of pending) await pc.addIceCandidate(c).catch(() => {});

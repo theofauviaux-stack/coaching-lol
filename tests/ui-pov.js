@@ -34,7 +34,25 @@ module.exports = async function ({ app, win, fs, path }) {
       const vw = await findWin(/^Écrans en direct$/);
       await until(`[...S.tiles.values()].every(t => t.v.videoWidth > 0 && t.v.currentTime > 1 && t.clock)`, 60000, vw);
       out.tuile = await js(`[...S.tiles.values()].map(t => ({ sub: t.el.querySelector('.ov small').textContent, w: t.v.videoWidth, clock: Math.round(t.clock.t) }))`, vw);
+      // fenêtre du jeu noire chez le joueur (simulée) : message, puis son app filme l'écran entier sans couper
+      const tb = Date.now();
+      let sawBlack = false;
+      while (Date.now() - tb < 40000) {
+        const st = await js(`(() => { const t = [...S.tiles.values()][0]; return { src: t.src || '', msg: t.el.querySelector('.msg').innerText, lum: t.diag ? t.diag.lum : null, ct: t.v.currentTime }; })()`, vw);
+        if (/Image noire/.test(st.msg)) { sawBlack = true; if (!out.msgNoir) { out.msgNoir = st.msg.replace(/\s+/g, ' '); await shot('s2b-noir', vw); } }
+        if (st.src === 'screen' && st.lum >= 4 && !st.msg) { out.bascule = Object.assign(st, { sawBlack }); break; }
+        await wait(300);
+      }
+      const ct1 = await js(`[...S.tiles.values()][0].v.currentTime`, vw);
+      await wait(2500);
+      out.apresBascule = { ct1, ct2: await js(`[...S.tiles.values()][0].v.currentTime`, vw), toast: await js(`document.getElementById('toast').innerText`, vw) };
       await shot('s2-fenetre', vw);
+      // liaison perdue : la fenêtre redemande son écran, son app relance l'envoi (nouvelle liaison)
+      await js(`(() => { const t = [...S.tiles.values()][0]; window.__oldPc = t.pc; window.pov.state('retry', '', t.id); return 1; })()`, vw);
+      await until(`(() => { const t = [...S.tiles.values()][0]; return t.pc !== window.__oldPc && t.connected && t.v.videoWidth > 0; })()`, 40000, vw);
+      const r1 = await js(`[...S.tiles.values()][0].v.currentTime`, vw);
+      await wait(2000);
+      out.reconnexion = { ct1: r1, ct2: await js(`[...S.tiles.values()][0].v.currentTime`, vw) };
       vw.close();
       mark('coach-sq-vu');
     } else if (P === 'joueur-soloq') {
