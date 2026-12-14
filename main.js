@@ -49,7 +49,7 @@ const povAudioOk = () => process.platform === 'win32' || (process.platform === '
 function povViewData() {
   if (povIsPlayer()) {
     return {
-      pov: { share: !!store.data.settings.povShare, ranked: !!store.data.settings.povRanked, queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
+      pov: { win: process.platform === 'win32', share: !!store.data.settings.povShare, ranked: !!store.data.settings.povRanked, queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
       vods: vodList(), xfers: xferView(), vodWhere: vodWhere()
     };
   }
@@ -102,10 +102,13 @@ async function povSender() {
   w.webContents.send('pov:init', POV);
   return w;
 }
-// la fenêtre du jeu (sinon l'écran où il se joue) ; screenOnly : l'écran entier (fenêtre du jeu noire, 1.6.80)
+// la fenêtre du jeu (sinon l'écran où il se joue) ; screenOnly : l'écran entier (fenêtre du jeu noire, 1.6.80).
+// Windows (1.6.81) : toujours l'écran où se joue la partie. Chromium y filme une fenêtre avec Windows.Graphics.Capture,
+// qui fait disparaître la souris du joueur dans un jeu en « Plein écran » (et donne souvent une image noire) ; l'écran
+// entier passe par DXGI (AllowWgcScreenCapturer est désactivé par défaut), sans ce défaut.
 async function povSource(screenOnly) {
   const sources = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 0, height: 0 } });
-  const game = process.env.COACHING_LOL_TEST || screenOnly ? null : sources.find(x => x.id.startsWith('window') && /League of Legends \(TM\)/i.test(x.name));
+  const game = process.env.COACHING_LOL_TEST || screenOnly || process.platform === 'win32' ? null : sources.find(x => x.id.startsWith('window') && /League of Legends \(TM\)/i.test(x.name));
   if (game) return game;
   const { screen } = require('electron');
   let disp = null;
