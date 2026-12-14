@@ -1831,6 +1831,14 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .vod-pick .vod-face { margin-left: 0; width: 26px; height: 26px; }
 .pov-sub { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 .pov-sub .pov-row b { font-size: 13.5px; }
+/* 1.6.83 : un accord par file classée (SoloQ, Flex, 5v5 classée) */
+.pov-qs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 2px 44px; }
+.pov-q { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
+.pov-q > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pov-q b { font: 800 13px Manrope, sans-serif; }
+.pov-q span { font-size: 11px; color: #8d969b; line-height: 1.3; }
+.pov-q:has(.pov-tg.on) { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+@media (max-width: 980px) { .pov-qs { grid-template-columns: 1fr; } }
 .mo-live { margin: 10px 0; border: 1px solid rgba(240, 163, 94, .35); border-radius: 12px; padding: 10px 12px; background: rgba(240, 163, 94, .05); }
 .mo-live h4 { margin: 0 0 6px; font: 800 13px Manrope, sans-serif; display: flex; align-items: center; gap: 7px; color: #f0a35e; }
 .mo-ln { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; }

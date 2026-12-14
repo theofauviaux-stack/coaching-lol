@@ -1,5 +1,5 @@
 // Fenêtre « Écrans en direct », chez le coach (1.6.77, refaite en 1.6.78).
-// En direct : un écran par joueur en partie perso (ou en SoloQ s'il l'a accepté, 1.6.79), regroupés par partie (même identifiant de partie côté
+// En direct : un écran par joueur en partie perso (ou en classée s'il l'a accepté : SoloQ 1.6.79, Flex et 5v5 classée 1.6.83), regroupés par partie (même identifiant de partie côté
 // client LoL) ; un joueur agrandi (les autres à côté) ou mosaïque ; « Moment » (touche M) note l'instant de la partie ;
 // « Revoir 30 s » rejoue la fin du joueur agrandi (mémoire de l'ordinateur) ; « Enregistrer la partie » écrit l'écran
 // de chaque joueur sur le disque du coach (Films ou Vidéos › Coaching LoL › Directs), jamais sur le serveur.
@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = s => { const n = Math.max(0, Math.floor(s || 0)); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const QL = { soloq: 'SoloQ', flex: 'Flex', '5v5': '5v5 classée' }; // files classées partagées (1.6.83)
 const svg = (d, s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const I = {
   one: svg('<rect x="3" y="4" width="18" height="16" rx="2"/>', 14),
@@ -51,7 +52,7 @@ function makeTile(p) {
 function fillTile(t) {
   const p = t.p;
   t.el.querySelector('.ov b').textContent = p.name || 'Joueur';
-  t.el.querySelector('.ov small').textContent = [p.champName, p.role, p.queue === 'soloq' ? 'SoloQ' : 'Perso', p.wm === 0 ? '⚠ jeu en plein écran' : ''].filter(Boolean).join(' · ');
+  t.el.querySelector('.ov small').textContent = [p.champName, p.role, QL[p.queue] || 'Perso', p.wm === 0 ? '⚠ jeu en plein écran' : ''].filter(Boolean).join(' · ');
   const img = t.el.querySelector('.ov img');
   if (p.icon) { img.src = p.icon; img.hidden = false; } else img.hidden = true;
 }
@@ -86,7 +87,7 @@ function applyLayout() {
   // onglets quand plusieurs parties tournent en même temps
   $('games').innerHTML = games.length > 1 ? games.map((g, i) => {
     const ts = tilesOf(g);
-    return `<button data-g="${esc(g)}" class="${g === String(S.game) ? 'on' : ''}">${ts[0] && ts[0].p.queue === 'soloq' ? 'SoloQ' : 'Perso'} ${i + 1} · ${ts.length} joueur${ts.length > 1 ? 's' : ''}</button>`;
+    return `<button data-g="${esc(g)}" class="${g === String(S.game) ? 'on' : ''}">${ts[0] && ts[0].QL[p.queue] || 'Perso'} ${i + 1} · ${ts.length} joueur${ts.length > 1 ? 's' : ''}</button>`;
   }).join('') : '';
   let big = null;
   if (vis.length) big = vis.find(t => t.id === S.focus) || vis[0];

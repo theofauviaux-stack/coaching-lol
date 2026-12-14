@@ -34,7 +34,7 @@ contextBridge.exposeInMainWorld('api', {
   povOpen: id => call('pov:open', String(id)),
   povOpenGame: id => call('pov:open-game', String(id)),
   povAudio: on => call('pov:audio', !!on),
-  povRanked: on => call('pov:ranked', !!on),
+  povRanked: (on, q) => call('pov:ranked', { on: !!on, q: q || 'soloq' }),
   povBorderless: () => call('pov:borderless'),
   vodOpen: id => call('vod:open', String(id)),
   vodOffer: o => call('vod:offer', o),

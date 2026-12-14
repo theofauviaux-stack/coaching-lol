@@ -115,5 +115,16 @@ const fetchFn = async (u, o) => {
   await w4.recheck();
   assert.strictEqual(calls - b4, 2, 'seulement les 2 chaînes en live');
   assert.deepStrictEqual(w4.view().live.map(x => x.login), ['busiolol']);
+  // 1.6.83 : liste des streamers ratée → les logos lus sont gardés quand même (builds des pros, pros en direct)
+  {
+    const dir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'streams5-'));
+    const noPlayers = async (u, o) => { if (decodeURIComponent(u.replace(/\+/g, ' ')).includes('tables=Players')) throw new Error('Leaguepedia 500'); return fetchFn(u, o); };
+    const seen5 = [];
+    const w5 = new S.StreamWatcher({ dir: dir5, fetchFn: noPlayers, now: () => t, onChange: v => seen5.push(Object.keys(v.logos).length) });
+    await w5.refreshList();
+    assert.ok(['G2', 'KC', 'KCB'].every(k => w5.view().logos[k]), 'logos gardés sans la liste des streamers');
+    assert.ok(seen5.length >= 1 && seen5[0] > 0, 'logos envoyés à l\'écran');
+    assert.ok(new S.StreamWatcher({ dir: dir5, fetchFn, now: () => t }).view().logos.KC, 'logos enregistrés');
+  }
   console.log('✅ Streams des pros (Leaguepedia, aperçus Twitch) : tests OK');
 })().catch(e => { console.error(e); process.exit(1); });

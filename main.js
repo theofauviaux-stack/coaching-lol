@@ -49,7 +49,7 @@ const povAudioOk = () => process.platform === 'win32' || (process.platform === '
 function povViewData() {
   if (povIsPlayer()) {
     return {
-      pov: { wm: store.data.settings.povShare ? lolWindowMode() : null, win: process.platform === 'win32', share: !!store.data.settings.povShare, ranked: !!store.data.settings.povRanked, queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
+      pov: { wm: store.data.settings.povShare ? lolWindowMode() : null, win: process.platform === 'win32', share: !!store.data.settings.povShare, ranked: Object.values(povRankedOk()).some(Boolean), rq: povRankedOk(), queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
       vods: vodList(), xfers: xferView(), vodWhere: vodWhere()
     };
   }
@@ -71,8 +71,23 @@ function lolWindowMode() {
   wmCache = { at: Date.now(), v };
   return v;
 }
-// partie partagée en cours : personnalisée (pas le practice tool ni le tutoriel) ; ou SoloQ (file 420) si le joueur l'a
-// accepté à part (« Aussi en SoloQ », 1.6.79) ; jamais en Flex ni en normale. { gameId, mode, champ, size, queue }
+// partie partagée en cours : personnalisée (pas le practice tool ni le tutoriel) ; ou classée si le joueur l'a accepté à
+// part, file par file : SoloQ (420, 1.6.79), Flex (440) et 5v5 classée (1.6.83) ; jamais en normale. { gameId, mode, champ, size, queue }
+// 5v5 classée : la file expérimentale « Ranked 5s » de Riot (équipes complètes de 5, le week-end), dont le numéro n'est pas
+// publié : reconnue au drapeau « classée » que donne le client pour sa file, sur la Faille de l'invocateur
+const POV_RANKED = ['soloq', 'flex', '5v5'];
+const POV_QLABEL = { soloq: 'SoloQ', flex: 'Flex', '5v5': '5v5 classée', perso: 'perso' };
+const povQueue = q => (POV_RANKED.includes(q) ? q : 'perso');
+function rankedQueueOf(q) {
+  if (!q || q.id === -1 || q.isCustom === true) return '';
+  const t = String(q.type || '');
+  if (q.id === 420 || /RANKED_SOLO/i.test(t)) return 'soloq';
+  if (q.id === 440 || /RANKED_FLEX/i.test(t)) return 'flex';
+  if ((q.isRanked === true || /^RANKED/i.test(t)) && (!q.mapId || q.mapId === 11) && (!q.gameMode || q.gameMode === 'CLASSIC')) return '5v5';
+  return '';
+}
+// accords du joueur, un par file classée (« povRanked » : la SoloQ, depuis la 1.6.79)
+function povRankedOk() { const st = store.data.settings; return { soloq: !!st.povRanked, flex: !!st.povFlex, '5v5': !!st.pov5v5 }; }
 async function povGame() {
   const c = lcuLockfile();
   if (!c) return null;
@@ -84,8 +99,9 @@ async function povGame() {
   const q = gd.queue || {};
   const mode = q.gameMode || (gs && gs.map && gs.map.gameMode) || '';
   const custom = (gd.isCustomGame === true || q.id === -1) && !['PRACTICETOOL', 'TUTORIAL'].includes(mode);
-  const soloq = !custom && q.id === 420 && !!store.data.settings.povRanked;
-  if (!custom && !soloq) return null;
+  const rq = custom ? '' : rankedQueueOf(q);
+  const ranked = rq && povRankedOk()[rq] ? rq : '';
+  if (!custom && !ranked) return null;
   let champ = '';
   try {
     const me = await get('/lol-summoner/v1/current-summoner').catch(() => null);
@@ -93,7 +109,7 @@ async function povGame() {
     const all = (gd.teamOne || []).concat(gd.teamTwo || []).find(x => me && x.puuid === me.puuid);
     champ = champOfKey((sel && sel.championId) || (all && all.championId)) || '';
   } catch (e) { /* sans champion */ }
-  return { gameId: gd.gameId || 0, mode, champ, size: ((gd.teamOne || []).length || 0) + 'v' + ((gd.teamTwo || []).length || 0), queue: soloq ? 'soloq' : 'perso', wm: lolWindowMode() };
+  return { gameId: gd.gameId || 0, mode, champ, size: ((gd.teamOne || []).length || 0) + 'v' + ((gd.teamTwo || []).length || 0), queue: ranked || 'perso', wm: lolWindowMode() };
 }
 async function povSay(kind, data) { if (pov.live && povIsPlayer()) return cloud.povSend(session.token, pov.sid, kind, data); }
 function povCloseSender() { try { if (pov.win && !pov.win.isDestroyed()) pov.win.destroy(); } catch (e) { /* déjà fermée */ } pov.win = null; }
@@ -202,7 +218,7 @@ function povPlayerView(x) {
   const dd = store.data.settings.ddVersion, i = x.info || {};
   return {
     playerId: x.playerId, sid: x.sid, name: x.name, role: x.role, champ: i.champ || '', champName: i.champ ? champName(i.champ) : '',
-    gameId: String(i.gameId || 'p-' + x.playerId), size: i.size || '', since: i.since || 0, mode: i.mode || '', queue: i.queue === 'soloq' ? 'soloq' : 'perso', wm: typeof i.wm === 'number' ? i.wm : null,
+    gameId: String(i.gameId || 'p-' + x.playerId), size: i.size || '', since: i.since || 0, mode: i.mode || '', queue: povQueue(i.queue), wm: typeof i.wm === 'number' ? i.wm : null,
     icon: dd && i.champ ? `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/${i.champ}.png` : ''
   };
 }
@@ -530,7 +546,7 @@ ipcMain.handle('pov:vod-load', (e, id) => {
   return {
     ok: true, meta: M, base: `vod://f/${encodeURIComponent(x.dir)}/`, canNote: coach, canFolder: true,
     notes: coach ? povNotesFor([String(M.gameId)]) : { [String(M.gameId)]: M.notes || [] },
-    title: `Partie ${M.queue === 'soloq' ? 'SoloQ' : 'perso'} du ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    title: `Partie ${POV_QLABEL[povQueue(M.queue)]} du ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
   };
 });
 ipcMain.handle('pov:folder', (e, id) => {
@@ -603,7 +619,7 @@ async function vodOffer({ vodId, playerIds, all }) {
     let clock = M.clock || [];
     while (clock.length > 300) clock = clock.filter((c, i) => i % 2 === 0);
     const meta = {
-      vodId: M.id, queue: M.queue || 'perso', title: `Partie ${M.queue === 'soloq' ? 'SoloQ' : 'perso'} du ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, date: M.date, gameId: M.gameId,
+      vodId: M.id, queue: M.queue || 'perso', title: `Partie ${POV_QLABEL[povQueue(M.queue)]} du ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, date: M.date, gameId: M.gameId,
       size: M.size, since: M.since, all: !!all, files, players, clock,
       parts: parts.map(p => ({ playerId: p.playerId, file: p.file, wallStart: p.wallStart, wallEnd: p.wallEnd, mime: p.mime, audio: p.audio, bytes: p.bytes })),
       notes: (M.notes || []).filter(nt => all || !nt.playerId || nt.playerId === pid).slice(0, 150).map(nt => ({ t: nt.t, approx: nt.approx, text: nt.text, playerId: nt.playerId || null }))
@@ -736,7 +752,7 @@ async function vodAccept(id) {
   const m = x.meta || {}, d = new Date(m.date || Date.now());
   store.data.vodRecv = store.data.vodRecv || {};
   if (!store.data.vodRecv[x.id]) {
-    const dir = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}h${two(d.getMinutes())} ${m.queue === 'soloq' ? 'soloq' : 'perso'} (coach ${x.id})`;
+    const dir = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}h${two(d.getMinutes())} ${povQueue(m.queue)} (coach ${x.id})`;
     fs.mkdirSync(path.join(vodRoot(), dir), { recursive: true });
     store.data.vodRecv[x.id] = { dir, at: Date.now() };
     store.save();
@@ -4127,7 +4143,15 @@ function registerIpc() {
     refreshView();
     return { ok: true, message: 'Jeu passé en « Sans bordure » : ce sera actif à ta prochaine partie.' };
   });
-  handle('pov:ranked', on => { store.data.settings.povRanked = !!on; store.save(); pov.gameAt = 0; refreshView(); return { ok: true, message: on ? 'Ton coach pourra aussi voir ton écran en SoloQ.' : 'Plus de partage en SoloQ.' }; });
+  // accord par file classée (1.6.83 : Flex et 5v5 classée, en plus de la SoloQ)
+  handle('pov:ranked', a => {
+    const on = a && typeof a === 'object' ? !!a.on : !!a, q = (a && a.q) || 'soloq';
+    const k = { soloq: 'povRanked', flex: 'povFlex', '5v5': 'pov5v5' }[q];
+    if (!k) return { ok: false, message: 'File inconnue.' };
+    store.data.settings[k] = !!on; store.save(); pov.gameAt = 0; refreshView();
+    const n = q === 'soloq' ? 'en SoloQ' : q === 'flex' ? 'en Flex' : 'en 5v5 classée';
+    return { ok: true, message: on ? 'Ton coach pourra aussi voir ton écran ' + n + '.' : 'Plus de partage ' + n + '.' };
+  });
   handle('pov:audio', on => { store.data.settings.povAudio = !!on; store.save(); refreshView(); return { ok: true, message: on ? 'Le son du jeu partira avec l\'image (à la prochaine demande de ton coach).' : 'Son du jeu coupé.' }; });
   handle('vod:open', id => vodOpen(String(id || '')));
   handle('vod:offer', o => vodOffer(o || {}));

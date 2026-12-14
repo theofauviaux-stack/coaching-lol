@@ -98,16 +98,20 @@ class StreamWatcher {
     if (this.listFailAt && this.now() - this.listFailAt < 3600e3) return false;
     try {
       const teams = await LP.proTeams(this.fetchFn, this.now(), { tier: 2 });
-      // streams : joueurs des ligues majeures seulement
-      const players = await fetchStreamers(this.fetchFn, { teams: new Map([...teams].filter(([, t]) => t.tier === 1)) });
-      // logos des équipes des ligues majeures et secondaires, par sigle et par nom (streams, builds, pros en direct)
+      // logos des équipes des ligues majeures et secondaires, par sigle et par nom (streams, builds, pros en direct).
+      // 1.6.83 : en complément des logos embarqués dans l'app (renderer/teams), et lus avant les streams : une liste
+      // des streams ratée ne fait plus perdre les logos
       const old = this.data.list || {};
       let logos = {}, tones = {};
       try {
         logos = await LP.teamLogos(this.fetchFn, teams);
         tones = await this.toneAll(logos, old.tones || {});
       } catch (e) { logos = old.logos || {}; tones = old.tones || {}; }
+      // streams : joueurs des ligues majeures seulement
+      let players = [];
+      try { players = await fetchStreamers(this.fetchFn, { teams: new Map([...teams].filter(([, t]) => t.tier === 1)) }); } catch (e) { players = []; }
       if (players.length) { this.data.list = { at: this.now(), lv: LIST_V, players, logos, tones }; this.save(); return true; }
+      if (Object.keys(logos).length) { this.data.list = { at: old.at || 0, lv: LIST_V, players: old.players || [], logos, tones }; this.save(); this.onChange(this.view()); }
       this.listFailAt = this.now();
     } catch (e) { this.listFailAt = this.now(); }
     return false;

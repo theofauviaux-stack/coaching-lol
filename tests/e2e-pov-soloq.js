@@ -60,7 +60,7 @@ function launch(phase, dataDir, url, extra) {
   for (const r of [rc, rj]) assert.ok(!r.exception, r.phase + ' : ' + r.exception);
   assert.deepStrictEqual(rj.sansAccord, { live: false, ranked: false, option: true }, 'partage activé mais pas « Aussi en SoloQ » : rien ne part en classée');
   assert.strictEqual(rc.avant, 0, 'le coach ne voit rien sans son accord');
-  assert.ok(/SoloQ/.test(rj.avecAccord) && /Jamais en Flex ni en normale/.test(rj.avecAccord), 'texte du joueur : ' + rj.avecAccord);
+  assert.ok(/SoloQ/.test(rj.avecAccord) && /Jamais en normale/.test(rj.avecAccord), 'texte du joueur : ' + rj.avecAccord);
   assert.ok(/SoloQ/.test(rc.carte) && /SoloQ/.test(rc.titre), 'carte du coach : ' + rc.carte + ' / ' + rc.titre);
   assert.ok(rc.tuile.length === 1 && /SoloQ/.test(rc.tuile[0].sub) && rc.tuile[0].w > 0 && rc.tuile[0].clock >= 600, 'écran reçu : ' + JSON.stringify(rc.tuile));
   assert.ok(rc.bascule && rc.bascule.sawBlack && rc.bascule.src === 'screen', 'fenêtre noire : message puis écran entier : ' + JSON.stringify(rc.bascule) + ' ' + rc.msgNoir);

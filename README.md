@@ -9,6 +9,12 @@ Application privée (Mac et Windows) de suivi de coaching League of Legends.
 - Tableau de bord interactif (survol des points = détail de la partie, clic = panneau de détail), forme récente, objectifs, champions, adversaires.
 - Séances de coaching avec indicateur suivi : moyenne avant et depuis la séance, cible, courbe partie par partie.
 
+## 1.6.83 : logos des équipes et directs en Flex / 5v5 classée
+
+- **Logos des équipes embarqués dans l'app** (`renderer/teams`, 245 équipes des 18 ligues suivies) : pris sur le site officiel de l'équipe quand il donne le même logo, sinon sur Leaguepedia. Ils s'affichent sans réseau dans les builds des pros, les pros en direct et les streams. Sources dans `tools/logos-equipes/sources.json` ; pour les refaire, lancer les scripts de `tools/logos-equipes`.
+- Les logos lus sur Leaguepedia restent un complément. Ils sont gardés même quand la liste des streamers échoue.
+- **Écran en direct en Flex et en 5v5 classée** (Ranked 5s, en équipe complète de 5, reconnue au drapeau « classée » du client) : le joueur donne un accord à part pour chaque file classée (SoloQ, Flex, 5v5 classée). Jamais en normale.
+
 ## Fonctionnement en ligne (espaces joueurs)
 
 - L'ordinateur du coach est le seul à parler à l'API Riot. Il envoie automatiquement les données vers une base Supabase (plan gratuit) avec la clé secrète du projet, collée une fois dans *Paramètres › Général › Serveur en ligne* et gardée chiffrée sur cet ordinateur.

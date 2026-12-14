@@ -1,0 +1,3382 @@
+[
+ {
+  "page": "3BL Esports",
+  "short": "3BL",
+  "league": "AL",
+  "slug": "3bl-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:3BL_Esportslogo_square.png",
+  "site": "https://www.3blesports.com/",
+  "names": [
+   "3BL Esports",
+   "عبعال والصحبة"
+  ],
+  "last": "2026-07-15"
+ },
+ {
+  "page": "Anubis Gaming",
+  "short": "ANB",
+  "league": "AL",
+  "slug": "anubis-gaming",
+  "src": "site",
+  "url": "https://www.anubisgaming.com/content/uploads/2023/11/main-home-logo.png",
+  "site": "https://www.anubisgaming.com/",
+  "names": [
+   "Anubis Gaming"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Disruptors",
+  "short": "DS",
+  "league": "AL",
+  "slug": "disruptors",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Disruptorslogo_square.png",
+  "site": "",
+  "names": [
+   "Disruptors"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Dragons Esports",
+  "short": "DRAG",
+  "league": "AL",
+  "slug": "dragons-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dragons_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Dragons Esports"
+  ],
+  "last": "2026-05-12"
+ },
+ {
+  "page": "FN Esports",
+  "short": "FNE",
+  "league": "AL",
+  "slug": "fn-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:FN_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "FN Esports"
+  ],
+  "last": "2026-05-12"
+ },
+ {
+  "page": "Fox Gaming",
+  "short": "F0X",
+  "league": "AL",
+  "slug": "fox-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Fox_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "Fox Gaming",
+   "Fox Gaming Academy"
+  ],
+  "last": "2025-07-14"
+ },
+ {
+  "page": "Geekay Esports",
+  "short": "GK",
+  "league": "AL",
+  "slug": "geekay-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Geekay_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Geekay Esports"
+  ],
+  "last": "2025-07-14"
+ },
+ {
+  "page": "GnG Amazigh",
+  "short": "GNG",
+  "league": "AL",
+  "slug": "gng-amazigh",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GnG_Amazighlogo_square.png",
+  "site": "https://www.gngesports.gg",
+  "names": [
+   "GnG Amazigh"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "JSK Esports",
+  "short": "JSK",
+  "league": "AL",
+  "slug": "jsk-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:JSK_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "JSK Esports"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "NextGeneration Esports",
+  "short": "NG",
+  "league": "AL",
+  "slug": "nextgeneration-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:NextGeneration_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "NextGeneration Esports"
+  ],
+  "last": "2026-01-13"
+ },
+ {
+  "page": "One More Esports",
+  "short": "1M",
+  "league": "AL",
+  "slug": "one-more-esports",
+  "src": "site",
+  "url": "https://onemoreesports.gg/logo_crop_white.png",
+  "site": "https://onemoreesports.gg/",
+  "names": [
+   "One More Esports"
+  ],
+  "last": "2026-07-15"
+ },
+ {
+  "page": "Pyramid IV Esports",
+  "short": "P4",
+  "league": "AL",
+  "slug": "pyramid-iv-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Pyramid_IV_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Pyramid IV Esports",
+   "Pyramid IV Esport"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "BeFive",
+  "short": "BE5",
+  "league": "EBL",
+  "slug": "befive",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:BeFivelogo_square.png",
+  "site": "",
+  "names": [
+   "BeFive"
+  ],
+  "last": "2026-02-18"
+ },
+ {
+  "page": "Connect Arena Esports",
+  "short": "CNA",
+  "league": "EBL",
+  "slug": "connect-arena-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Connect_Arena_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Connect Arena Esports"
+  ],
+  "last": "2025-07-23"
+ },
+ {
+  "page": "Croatian Flair",
+  "short": "CF",
+  "league": "EBL",
+  "slug": "croatian-flair",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Croatian_Flairlogo_square.png",
+  "site": "",
+  "names": [
+   "Croatian Flair"
+  ],
+  "last": "2026-04-15"
+ },
+ {
+  "page": "Crvena zvezda Esports",
+  "short": "CZV",
+  "league": "EBL",
+  "slug": "crvena-zvezda-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Crvena_zvezda_Esportslogo_square.png",
+  "site": "http://czv-esports.com/",
+  "names": [
+   "Crvena zvezda Esports",
+   "Crvena Zvezda",
+   "CZV",
+   "Red Star Belgrade"
+  ],
+  "last": "2026-01-28"
+ },
+ {
+  "page": "Definitely not washed up",
+  "short": "DNWU",
+  "league": "EBL",
+  "slug": "definitely-not-washed-up",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Definitely_not_washed_uplogo_square.png",
+  "site": "",
+  "names": [
+   "Definitely not washed up"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Hooligans",
+  "short": "HLG",
+  "league": "EBL",
+  "slug": "hooligans",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Hooliganslogo_square.png",
+  "site": "",
+  "names": [
+   "Hooligans"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Lenovo Legion Honvéd",
+  "short": "LLH",
+  "league": "EBL",
+  "slug": "lenovo-legion-honved",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Lenovo_Legion_Honvédlogo_square.png",
+  "site": "https://honvedesport.hu/",
+  "names": [
+   "Lenovo Legion Honvéd"
+  ],
+  "last": "2026-09-07"
+ },
+ {
+  "page": "Lupus Esports",
+  "short": "LUP",
+  "league": "EBL",
+  "slug": "lupus-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Lupus_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Lupus Esports"
+  ],
+  "last": "2026-07-28"
+ },
+ {
+  "page": "Magaza Esports",
+  "short": "MGZ",
+  "league": "EBL",
+  "slug": "magaza-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Magaza_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Magaza Esports",
+   "MAIKATA NA DIMO"
+  ],
+  "last": "2026-09-07"
+ },
+ {
+  "page": "Only The Family",
+  "short": "OTF",
+  "league": "EBL",
+  "slug": "only-the-family",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Only_The_Familylogo_square.png",
+  "site": "",
+  "names": [
+   "Only The Family",
+   "ØTF"
+  ],
+  "last": "2026-09-07"
+ },
+ {
+  "page": "Partizan Sangal",
+  "short": "PXS",
+  "league": "EBL",
+  "slug": "partizan-sangal",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Partizan_Sangallogo_square.png",
+  "site": "https://partizanesports.com/",
+  "names": [
+   "Partizan Sangal"
+  ],
+  "last": "2026-05-06"
+ },
+ {
+  "page": "REDPack Esports",
+  "short": "RP",
+  "league": "EBL",
+  "slug": "redpack-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:REDPack_Esportslogo_square.png",
+  "site": "https://redpack.org/",
+  "names": [
+   "REDPack Esports"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "RLX Esports",
+  "short": "RLX",
+  "league": "EBL",
+  "slug": "rlx-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:RLX_Esportslogo_square.png",
+  "site": "https://rlx.gg/",
+  "names": [
+   "RLX Esports",
+   "Croatian Flair x RLX"
+  ],
+  "last": "2026-07-28"
+ },
+ {
+  "page": "SPIKE Syndicate",
+  "short": "SPK",
+  "league": "EBL",
+  "slug": "spike-syndicate",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:SPIKE_Syndicatelogo_square.png",
+  "site": "https://spikesports.agency/",
+  "names": [
+   "SPIKE Syndicate"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "TQ DURPA KASHLQ",
+  "short": "TQD",
+  "league": "EBL",
+  "slug": "tq-durpa-kashlq",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:TQ_DURPA_KASHLQlogo_square.png",
+  "site": "",
+  "names": [
+   "TQ DURPA KASHLQ"
+  ],
+  "last": "2026-05-06"
+ },
+ {
+  "page": "Team Spawn Peek",
+  "short": "TSP",
+  "league": "EBL",
+  "slug": "team-spawn-peek",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_Spawn_Peeklogo_square.png",
+  "site": "https://spawnpeek.com",
+  "names": [
+   "Team Spawn Peek"
+  ],
+  "last": "2026-05-06"
+ },
+ {
+  "page": "The Secret Club",
+  "short": "TSC",
+  "league": "EBL",
+  "slug": "the-secret-club",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:The_Secret_Clublogo_square.png",
+  "site": "",
+  "names": [
+   "The Secret Club",
+   "The Secret Club Esport"
+  ],
+  "last": "2026-09-07"
+ },
+ {
+  "page": "ALMO Players",
+  "short": "ALMO",
+  "league": "HLL",
+  "slug": "almo-players",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:ALMO_Playerslogo_square.png",
+  "site": "",
+  "names": [
+   "ALMO Players"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "Actions Per Minute",
+  "short": "APM",
+  "league": "HLL",
+  "slug": "actions-per-minute",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Actions_Per_Minutelogo_square.png",
+  "site": "",
+  "names": [
+   "Actions Per Minute",
+   "Action Per Minute"
+  ],
+  "last": "2025-07-15"
+ },
+ {
+  "page": "Alpha Impact",
+  "short": "AIM",
+  "league": "HLL",
+  "slug": "alpha-impact",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Alpha_Impactlogo_square.png",
+  "site": "",
+  "names": [
+   "Alpha Impact"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "GOAL",
+  "short": "GOAL",
+  "league": "HLL",
+  "slug": "goal",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GOALlogo_square.png",
+  "site": "",
+  "names": [
+   "GOAL",
+   "Olympiacos Alimou"
+  ],
+  "last": "2026-05-13"
+ },
+ {
+  "page": "Gamespace Mediterranean College Esports",
+  "short": "GSMC",
+  "league": "HLL",
+  "slug": "gamespace-mediterranean-college-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Gamespace_Mediterranean_College_Esportslogo_square.png",
+  "site": "https://gamespace.gr/",
+  "names": [
+   "Gamespace Mediterranean College Esports",
+   "Gamespace eSports",
+   "Gamespace v1"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "Howl Esports",
+  "short": "HOWL",
+  "league": "HLL",
+  "slug": "howl-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Howl_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Howl Esports"
+  ],
+  "last": "2026-01-14"
+ },
+ {
+  "page": "Spartans EU",
+  "short": "SPAR",
+  "league": "HLL",
+  "slug": "spartans-eu",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Spartans_EUlogo_square.png",
+  "site": "",
+  "names": [
+   "Spartans EU"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "Team Insidious",
+  "short": "IN5",
+  "league": "HLL",
+  "slug": "team-insidious",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_Insidiouslogo_square.png",
+  "site": "",
+  "names": [
+   "Team Insidious"
+  ],
+  "last": "2026-05-13"
+ },
+ {
+  "page": "Team Phantasma",
+  "short": "TP",
+  "league": "HLL",
+  "slug": "team-phantasma",
+  "src": "site",
+  "url": "https://www.teamphantasma.com/wp-content/themes/teamphantasma/img/team-phantasma.png",
+  "site": "https://www.teamphantasma.com/",
+  "names": [
+   "Team Phantasma",
+   "Phantasma"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "The ParadOx Invaders",
+  "short": "TPX",
+  "league": "HLL",
+  "slug": "the-paradox-invaders",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:The_ParadOx_Invaderslogo_square.png",
+  "site": "",
+  "names": [
+   "The ParadOx Invaders",
+   "The ParadOx",
+   "Team ParadOx"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "Valerion",
+  "short": "VLR",
+  "league": "HLL",
+  "slug": "valerion",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Valerionlogo_square.png",
+  "site": "",
+  "names": [
+   "Valerion"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "WLGaming Esports",
+  "short": "WLG",
+  "league": "HLL",
+  "slug": "wlgaming-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:WLGaming_Esportslogo_square.png",
+  "site": "https://wlgesports.com/",
+  "names": [
+   "WLGaming Esports",
+   "Future Perfect WLG",
+   "Future Perfect WLGaming",
+   "Karabines",
+   "We Love Gaming",
+   "WLG",
+   "WLGaming"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "Zerolag Esports",
+  "short": "HELL",
+  "league": "HLL",
+  "slug": "zerolag-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Zerolag_Esportslogo_square.png",
+  "site": "https://www.zerolag.gr/",
+  "names": [
+   "Zerolag Esports",
+   "Here To Win It"
+  ],
+  "last": "2026-11-06"
+ },
+ {
+  "page": "BRUTE",
+  "short": "BRT",
+  "league": "HM",
+  "slug": "brute",
+  "src": "site",
+  "url": "https://brute.gg/build/favicon/safari-pinned-tab.svg",
+  "site": "https://brute.gg/",
+  "names": [
+   "BRUTE",
+   "Team Brute"
+  ],
+  "last": "2026-09-08"
+ },
+ {
+  "page": "Bohemian Guardians",
+  "short": "BG",
+  "league": "HM",
+  "slug": "bohemian-guardians",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Bohemian_Guardianslogo_square.png",
+  "site": "",
+  "names": [
+   "Bohemian Guardians"
+  ],
+  "last": "2026-08-11"
+ },
+ {
+  "page": "CITA Kaizen",
+  "short": "CKZ",
+  "league": "HM",
+  "slug": "cita-kaizen",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:CITA_Kaizenlogo_square.png",
+  "site": "",
+  "names": [
+   "CITA Kaizen",
+   "Team Kaizen"
+  ],
+  "last": "2026-09-08"
+ },
+ {
+  "page": "EXILE esports",
+  "short": "EXE",
+  "league": "HM",
+  "slug": "exile-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:EXILE_esportslogo_square.png",
+  "site": "",
+  "names": [
+   "EXILE esports"
+  ],
+  "last": "2026-09-08"
+ },
+ {
+  "page": "Entropiq",
+  "short": "EIQ",
+  "league": "HM",
+  "slug": "entropiq",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Entropiqlogo_square.png",
+  "site": "https://www.entropiq.gg/en",
+  "names": [
+   "Entropiq"
+  ],
+  "last": "2025-08-16"
+ },
+ {
+  "page": "Meavedron",
+  "short": "MVE",
+  "league": "HM",
+  "slug": "meavedron",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Meavedronlogo_square.png",
+  "site": "",
+  "names": [
+   "Meavedron"
+  ],
+  "last": "2026-09-08"
+ },
+ {
+  "page": "Nightbirds",
+  "short": "NBS",
+  "league": "HM",
+  "slug": "nightbirds",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Nightbirdslogo_square.png",
+  "site": "",
+  "names": [
+   "Nightbirds"
+  ],
+  "last": "2026-09-08"
+ },
+ {
+  "page": "Onion Team",
+  "short": "ONT",
+  "league": "HM",
+  "slug": "onion-team",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Onion_Teamlogo_square.png",
+  "site": "",
+  "names": [
+   "Onion Team"
+  ],
+  "last": "2026-08-11"
+ },
+ {
+  "page": "Tan'i eSports CZ",
+  "short": "TNI",
+  "league": "HM",
+  "slug": "tan-i-esports-cz",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Tan'i_eSports_CZlogo_square.png",
+  "site": "",
+  "names": [
+   "Tan'i eSports CZ"
+  ],
+  "last": "2025-08-16"
+ },
+ {
+  "page": "Team UNiTY",
+  "short": "UNIT",
+  "league": "HM",
+  "slug": "team-unity",
+  "src": "site",
+  "url": "https://unityesports.eu/assets/images/logo.png",
+  "site": "https://unityesports.eu/",
+  "names": [
+   "Team UNiTY"
+  ],
+  "last": "2025-08-16"
+ },
+ {
+  "page": "eSuba",
+  "short": "ESB",
+  "league": "HM",
+  "slug": "esuba",
+  "src": "site",
+  "url": "https://esuba.gg/wp-content/uploads/cropped-icon512_esuba-180x180.png",
+  "site": "https://esuba.gg/",
+  "names": [
+   "eSuba"
+  ],
+  "last": "2026-09-08"
+ },
+ {
+  "page": "BNK FEARX",
+  "short": "BFX",
+  "league": "LCK",
+  "slug": "bnk-fearx",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:BNK_FEARXlogo_square.png",
+  "site": "https://www.fearx.gg/",
+  "names": [
+   "BNK FEARX",
+   "FearX"
+  ],
+  "last": "2026-08-29"
+ },
+ {
+  "page": "DN SOOPers",
+  "short": "DNS",
+  "league": "LCK",
+  "slug": "dn-soopers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:DN_SOOPerslogo_square.png",
+  "site": "https://soopers.gg/",
+  "names": [
+   "DN SOOPers",
+   "DN Freecs",
+   "Afreeca",
+   "Afreeca Freecs",
+   "Afreeca Freecs Ares",
+   "Afreeca Freecs Fatal",
+   "AFs",
+   "Kwangdong Freecs"
+  ],
+  "last": "2026-07-29"
+ },
+ {
+  "page": "Dplus Kia",
+  "short": "DK",
+  "league": "LCK",
+  "slug": "dplus-kia",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dplus_Kialogo_square.png",
+  "site": "https://dpluskia.gg/",
+  "names": [
+   "Dplus Kia",
+   "Damwon",
+   "Damwon Gaming",
+   "DWG",
+   "DWG KIA"
+  ],
+  "last": "2026-08-29"
+ },
+ {
+  "page": "Gen.G",
+  "short": "GEN",
+  "league": "LCK",
+  "slug": "gen-g",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Gen.Glogo_square.png",
+  "site": "https://geng.gg/",
+  "names": [
+   "Gen.G",
+   "Gen G",
+   "Gen.G Black",
+   "Gen.G Gold",
+   "GenG"
+  ],
+  "last": "2026-08-29"
+ },
+ {
+  "page": "HANJIN BRION",
+  "short": "BRO",
+  "league": "LCK",
+  "slug": "hanjin-brion",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:HANJIN_BRIONlogo_square.png",
+  "site": "https://brionesports.gg/",
+  "names": [
+   "HANJIN BRION",
+   "BRION",
+   "Brion Blade",
+   "Brion Company",
+   "Brion Esports",
+   "Fredit BRION",
+   "HyFresh Blade",
+   "OKSavingsBank BRION"
+  ],
+  "last": "2026-08-26"
+ },
+ {
+  "page": "Hanwha Life Esports",
+  "short": "HLE",
+  "league": "LCK",
+  "slug": "hanwha-life-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Hanwha_Life_Esportslogo_square.png",
+  "site": "https://hle.kr/en",
+  "names": [
+   "Hanwha Life Esports",
+   "Hanwha",
+   "Hanwha Life",
+   "HLE"
+  ],
+  "last": "2026-08-29"
+ },
+ {
+  "page": "KT Rolster",
+  "short": "KT",
+  "league": "LCK",
+  "slug": "kt-rolster",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:KT_Rolsterlogo_square.png",
+  "site": "https://kt-sports.co.kr:443/sports/site/esports/rolster/bi.do",
+  "names": [
+   "KT Rolster"
+  ],
+  "last": "2026-08-29"
+ },
+ {
+  "page": "Kiwoom DRX",
+  "short": "KRX",
+  "league": "LCK",
+  "slug": "kiwoom-drx",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Kiwoom_DRXlogo_square.png",
+  "site": "https://drx.gg/",
+  "names": [
+   "Kiwoom DRX",
+   "DRX",
+   "Dragon X",
+   "DragonX"
+  ],
+  "last": "2026-07-29"
+ },
+ {
+  "page": "Nongshim RedForce",
+  "short": "NS",
+  "league": "LCK",
+  "slug": "nongshim-redforce",
+  "src": "site",
+  "url": "https://www.ns-esports.com/theme/responsive_ns-esports/include/img/top_logo.svg",
+  "site": "https://www.ns-esports.com/",
+  "names": [
+   "Nongshim RedForce"
+  ],
+  "last": "2026-08-26"
+ },
+ {
+  "page": "T1",
+  "short": "T1",
+  "league": "LCK",
+  "slug": "t1",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:T1logo_square.png",
+  "site": "https://www.t1.gg/",
+  "names": [
+   "T1"
+  ],
+  "last": "2026-08-29"
+ },
+ {
+  "page": "BNK FEARX Youth",
+  "short": "BFX.Y",
+  "league": "LCK CL",
+  "slug": "bnk-fearx-youth",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:BNK_FEARX_Youthlogo_square.png",
+  "site": "https://www.sbxg.gg",
+  "names": [
+   "BNK FEARX Youth",
+   "FearX Youth"
+  ],
+  "last": "2026-08-24"
+ },
+ {
+  "page": "DN SOOPers Challengers",
+  "short": "DNS.C",
+  "league": "LCK CL",
+  "slug": "dn-soopers-challengers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:DN_SOOPers_Challengerslogo_square.png",
+  "site": "https://soopers.gg/",
+  "names": [
+   "DN SOOPers Challengers",
+   "DN Freecs Challengers",
+   "Afreeca Freecs Challengers",
+   "Kwangdong Freecs Challengers"
+  ],
+  "last": "2026-08-31"
+ },
+ {
+  "page": "Dplus Kia Challengers",
+  "short": "DK.C",
+  "league": "LCK CL",
+  "slug": "dplus-kia-challengers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dplus_Kia_Challengerslogo_square.png",
+  "site": "https://dpluskia.gg/",
+  "names": [
+   "Dplus Kia Challengers",
+   "DAMWON Gaming Challengers",
+   "DWG KIA Challengers"
+  ],
+  "last": "2026-08-31"
+ },
+ {
+  "page": "Gen.G Global Academy",
+  "short": "GEN.GA",
+  "league": "LCK CL",
+  "slug": "gen-g-global-academy",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Gen.G_Global_Academylogo_square.png",
+  "site": "https://ggacademy.gg/",
+  "names": [
+   "Gen.G Global Academy",
+   "Gen.G Challengers"
+  ],
+  "last": "2026-07-27"
+ },
+ {
+  "page": "HANJIN BRION Challengers",
+  "short": "BRO.C",
+  "league": "LCK CL",
+  "slug": "hanjin-brion-challengers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:HANJIN_BRION_Challengerslogo_square.png",
+  "site": "https://brionesports.gg/",
+  "names": [
+   "HANJIN BRION Challengers",
+   "BRION Challengers",
+   "Fredit BRION Challengers",
+   "HyFresh Blade Challengers",
+   "OKSavingsBank BRION Challengers"
+  ],
+  "last": "2026-07-27"
+ },
+ {
+  "page": "Hanwha Life Esports Challengers",
+  "short": "HLE.C",
+  "league": "LCK CL",
+  "slug": "hanwha-life-esports-challengers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Hanwha_Life_Esports_Challengerslogo_square.png",
+  "site": "https://hle.kr/en",
+  "names": [
+   "Hanwha Life Esports Challengers"
+  ],
+  "last": "2026-08-24"
+ },
+ {
+  "page": "KT Rolster Challengers",
+  "short": "KT.C",
+  "league": "LCK CL",
+  "slug": "kt-rolster-challengers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:KT_Rolster_Challengerslogo_square.png",
+  "site": "https://kt-sports.co.kr/sports/site/main.do",
+  "names": [
+   "KT Rolster Challengers"
+  ],
+  "last": "2026-08-31"
+ },
+ {
+  "page": "Kiwoom DRX Challengers",
+  "short": "KRX.C",
+  "league": "LCK CL",
+  "slug": "kiwoom-drx-challengers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Kiwoom_DRX_Challengerslogo_square.png",
+  "site": "https://www.drx.gg/",
+  "names": [
+   "Kiwoom DRX Challengers",
+   "DRX Challengers"
+  ],
+  "last": "2026-08-31"
+ },
+ {
+  "page": "Nongshim Esports Academy",
+  "short": "NS.EA",
+  "league": "LCK CL",
+  "slug": "nongshim-esports-academy",
+  "src": "site",
+  "url": "https://www.ns-esports.com/theme/responsive_ns-esports/include/img/top_logo.svg",
+  "site": "https://www.ns-esports.com/",
+  "names": [
+   "Nongshim Esports Academy",
+   "Nongshim RedForce Challengers"
+  ],
+  "last": "2026-08-31"
+ },
+ {
+  "page": "T1 Esports Academy",
+  "short": "T1.EA",
+  "league": "LCK CL",
+  "slug": "t1-esports-academy",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:T1_Esports_Academylogo_square.png",
+  "site": "https://www.t1.gg/",
+  "names": [
+   "T1 Esports Academy",
+   "T1 Challengers"
+  ],
+  "last": "2026-08-31"
+ },
+ {
+  "page": "Cloud9",
+  "short": "C9",
+  "league": "LCS",
+  "slug": "cloud9",
+  "src": "site",
+  "url": "https://cloud9.gg/wp-content/themes/cloud9/resources/img/favicon/apple-touch-icon.png",
+  "site": "https://cloud9.gg/",
+  "names": [
+   "Cloud9",
+   "C9",
+   "Cloud 9",
+   "Cloud Nine",
+   "CloudNine"
+  ],
+  "last": "2027-01-23"
+ },
+ {
+  "page": "Dignitas",
+  "short": "DIG",
+  "league": "LCS",
+  "slug": "dignitas",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dignitaslogo_square.png",
+  "site": "https://dignitas.gg/",
+  "names": [
+   "Dignitas",
+   "D",
+   "Dig",
+   "Team Dignitas"
+  ],
+  "last": "2026-07-25"
+ },
+ {
+  "page": "Disguised",
+  "short": "DSG",
+  "league": "LCS",
+  "slug": "disguised",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Disguisedlogo_square.png",
+  "site": "https://www.disguised.gg/",
+  "names": [
+   "Disguised"
+  ],
+  "last": "2027-01-23"
+ },
+ {
+  "page": "FlyQuest",
+  "short": "FLY",
+  "league": "LCS",
+  "slug": "flyquest",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:FlyQuestlogo_square.png",
+  "site": "https://flyquest.gg/",
+  "names": [
+   "FlyQuest"
+  ],
+  "last": "2027-01-23"
+ },
+ {
+  "page": "OpTic Gaming",
+  "short": "OPT",
+  "league": "LCS",
+  "slug": "optic-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:OpTic_Gaminglogo_square.png",
+  "site": "https://opticgaming.com/",
+  "names": [
+   "OpTic Gaming",
+   "OPT",
+   "OpTic"
+  ],
+  "last": "2027-01-23"
+ },
+ {
+  "page": "Sentinels",
+  "short": "SEN",
+  "league": "LCS",
+  "slug": "sentinels",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Sentinelslogo_square.png",
+  "site": "https://sentinels.gg/",
+  "names": [
+   "Sentinels"
+  ],
+  "last": "2027-01-23"
+ },
+ {
+  "page": "Shopify Rebellion",
+  "short": "SR",
+  "league": "LCS",
+  "slug": "shopify-rebellion",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Shopify_Rebellionlogo_square.png",
+  "site": "https://shopifyrebellion.gg/",
+  "names": [
+   "Shopify Rebellion"
+  ],
+  "last": "2027-01-23"
+ },
+ {
+  "page": "Team Liquid",
+  "short": "TL",
+  "league": "LCS",
+  "slug": "team-liquid",
+  "src": "site",
+  "url": "https://teamliquid.com/ (svg du site)",
+  "site": "https://teamliquid.com/",
+  "names": [
+   "Team Liquid",
+   "Tl"
+  ],
+  "last": "2027-01-23"
+ },
+ {
+  "page": "Fnatic",
+  "short": "FNC",
+  "league": "LEC",
+  "slug": "fnatic",
+  "src": "site",
+  "url": "https://fnatic.com/favicons/apple-touch-icon.png",
+  "site": "https://fnatic.com/",
+  "names": [
+   "Fnatic",
+   "Fanatic",
+   "Fnatic MIX",
+   "FnaticMSI",
+   "FnaticRC",
+   "Fnc"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "G2 Esports",
+  "short": "G2",
+  "league": "LEC",
+  "slug": "g2-esports",
+  "src": "site",
+  "url": "https://g2esports.com/cdn/shop/files/g2-logo-clear.png?v=1675157476&width=120",
+  "site": "https://g2esports.com/",
+  "names": [
+   "G2 Esports",
+   "G2"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "GIANTX",
+  "short": "GX",
+  "league": "LEC",
+  "slug": "giantx",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GIANTXlogo_square.png",
+  "site": "https://giantx.gg/es",
+  "names": [
+   "GIANTX"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "Karmine Corp",
+  "short": "KC",
+  "league": "LEC",
+  "slug": "karmine-corp",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Karmine_Corplogo_square.png",
+  "site": "https://www.karminecorp.fr/",
+  "names": [
+   "Karmine Corp",
+   "Kcorp"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "Karmine Corp Blue",
+  "short": "KCB",
+  "league": "LEC",
+  "slug": "karmine-corp-blue",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Karmine_Corp_Bluelogo_square.png",
+  "site": "https://www.karminecorp.fr/",
+  "names": [
+   "Karmine Corp Blue",
+   "Karmine Corp Academy"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "Los Ratones",
+  "short": "LR",
+  "league": "LEC",
+  "slug": "los-ratones",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Los_Ratoneslogo_square.png",
+  "site": "https://losratones.shop/",
+  "names": [
+   "Los Ratones"
+  ],
+  "last": "2026-01-17"
+ },
+ {
+  "page": "Movistar KOI",
+  "short": "MKOI",
+  "league": "LEC",
+  "slug": "movistar-koi",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Movistar_KOIlogo_square.png",
+  "site": "",
+  "names": [
+   "Movistar KOI",
+   "MKOI",
+   "Movistar Riders",
+   "MRS"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "Natus Vincere",
+  "short": "NAVI",
+  "league": "LEC",
+  "slug": "natus-vincere",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Natus_Vincerelogo_square.png",
+  "site": "https://navi.gg/en?url=",
+  "names": [
+   "Natus Vincere",
+   "Na'Vi"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "SK Gaming",
+  "short": "SK",
+  "league": "LEC",
+  "slug": "sk-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:SK_Gaminglogo_square.png",
+  "site": "https://www.sk-gaming.com/",
+  "names": [
+   "SK Gaming",
+   "SK"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "Shifters",
+  "short": "SHFT",
+  "league": "LEC",
+  "slug": "shifters",
+  "src": "site",
+  "url": "https://playandshare.ch/app/uploads/sites/2/2026/03/cropped-Ico_512-2-180x180.png",
+  "site": "https://shifters.gg/",
+  "names": [
+   "Shifters"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "Team BDS",
+  "short": "BDS",
+  "league": "LEC",
+  "slug": "team-bds",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_BDSlogo_square.png",
+  "site": "https://www.bdsesport.com/",
+  "names": [
+   "Team BDS",
+   "BDS"
+  ],
+  "last": "2025-09-05"
+ },
+ {
+  "page": "Team Heretics",
+  "short": "TH",
+  "league": "LEC",
+  "slug": "team-heretics",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_Hereticslogo_square.png",
+  "site": "https://teamheretics.com/es/",
+  "names": [
+   "Team Heretics",
+   "Heretics"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "Team Vitality",
+  "short": "VIT",
+  "league": "LEC",
+  "slug": "team-vitality",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_Vitalitylogo_square.png",
+  "site": "https://vitality.gg/fr-na",
+  "names": [
+   "Team Vitality",
+   "Vitality"
+  ],
+  "last": "2027-01-15"
+ },
+ {
+  "page": "Barça eSports",
+  "short": "BAR",
+  "league": "LES",
+  "slug": "barca-esports",
+  "src": "site",
+  "url": "https://www.fcbarcelona.com/resources/v14.2.2-9645/i/favicon/favicon-196x196.png",
+  "site": "https://www.fcbarcelona.com/en/",
+  "names": [
+   "Barça eSports"
+  ],
+  "last": "2026-09-01"
+ },
+ {
+  "page": "Falke Esports",
+  "short": "FLK",
+  "league": "LES",
+  "slug": "falke-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Falke_Esportslogo_square.png",
+  "site": "https://shop.falkeesports.com/",
+  "names": [
+   "Falke Esports"
+  ],
+  "last": "2026-07-14"
+ },
+ {
+  "page": "GIANTX iTero",
+  "short": "GXI",
+  "league": "LES",
+  "slug": "giantx-itero",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GIANTX_iTerologo_square.png",
+  "site": "",
+  "names": [
+   "GIANTX iTero",
+   "GIANTX Academy",
+   "GIANTX PRIDE"
+  ],
+  "last": "2026-07-14"
+ },
+ {
+  "page": "LUA Gaming",
+  "short": "LUA",
+  "league": "LES",
+  "slug": "lua-gaming",
+  "src": "site",
+  "url": "https://luagaming.com/wp-content/uploads/2023/03/cropped-LUA-Oficial_Png-1-180x180.png",
+  "site": "https://luagaming.com/",
+  "names": [
+   "LUA Gaming"
+  ],
+  "last": "2026-07-14"
+ },
+ {
+  "page": "Movistar KOI Fénix",
+  "short": "MKF",
+  "league": "LES",
+  "slug": "movistar-koi-fenix",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Movistar_KOI_Fénixlogo_square.png",
+  "site": "",
+  "names": [
+   "Movistar KOI Fénix",
+   "Movistar KOI Academy"
+  ],
+  "last": "2026-09-01"
+ },
+ {
+  "page": "Team Heretics Academy",
+  "short": "HRTS",
+  "league": "LES",
+  "slug": "team-heretics-academy",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_Heretics_Academylogo_square.png",
+  "site": "https://teamheretics.com/es/",
+  "names": [
+   "Team Heretics Academy",
+   "Los Heretics"
+  ],
+  "last": "2026-09-01"
+ },
+ {
+  "page": "UB Alma Mater",
+  "short": "UB",
+  "league": "LES",
+  "slug": "ub-alma-mater",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:UB_Alma_Materlogo_square.png",
+  "site": "https://web.ub.edu/ca/web/esports/",
+  "names": [
+   "UB Alma Mater",
+   "Universitat de Barcelona"
+  ],
+  "last": "2026-07-14"
+ },
+ {
+  "page": "UCAM Esports",
+  "short": "UCAM",
+  "league": "LES",
+  "slug": "ucam-esports",
+  "src": "site",
+  "url": "https://www.ucamdeportes.com/sites/default/files/favicons/apple-touch-icon.png",
+  "site": "https://www.ucamdeportes.com/esports",
+  "names": [
+   "UCAM Esports",
+   "UCAM",
+   "UCAM Esports Club",
+   "UCAM Tokiers"
+  ],
+  "last": "2026-09-01"
+ },
+ {
+  "page": "BK ROG Esports",
+  "short": "BKR",
+  "league": "LFL",
+  "slug": "bk-rog-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:BK_ROG_Esportslogo_square.png",
+  "site": "https://www.bkrogesports.com/",
+  "names": [
+   "BK ROG Esports"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Caldya Esport",
+  "short": "CLA",
+  "league": "LFL",
+  "slug": "caldya-esport",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Caldya_Esportlogo_square.png",
+  "site": "",
+  "names": [
+   "Caldya Esport"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Esprit Shōnen",
+  "short": "ES",
+  "league": "LFL",
+  "slug": "esprit-shonen",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Esprit_Shōnenlogo_square.png",
+  "site": "",
+  "names": [
+   "Esprit Shōnen"
+  ],
+  "last": "2026-07-21"
+ },
+ {
+  "page": "French Flair",
+  "short": "FK",
+  "league": "LFL",
+  "slug": "french-flair",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:French_Flairlogo_square.png",
+  "site": "",
+  "names": [
+   "French Flair"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Galions",
+  "short": "GL",
+  "league": "LFL",
+  "slug": "galions",
+  "src": "site",
+  "url": "https://galions.fr/cdn/shop/files/Fichier_1_d358dec6-92b6-4f67-a98e-a23947118608.svg?v=1733503853&width=3840",
+  "site": "https://galions.fr/",
+  "names": [
+   "Galions"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "Galions Sharks",
+  "short": "GLSH",
+  "league": "LFL",
+  "slug": "galions-sharks",
+  "src": "site",
+  "url": "https://galions.fr/cdn/shop/files/Fichier_1_d358dec6-92b6-4f67-a98e-a23947118608.svg?v=1733503853&width=3840",
+  "site": "https://galions.fr/",
+  "names": [
+   "Galions Sharks"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "GameWard",
+  "short": "GW",
+  "league": "LFL",
+  "slug": "gameward",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GameWardlogo_square.png",
+  "site": "https://gameward.team",
+  "names": [
+   "GameWard"
+  ],
+  "last": "2025-07-23"
+ },
+ {
+  "page": "Gentle Mates",
+  "short": "M8",
+  "league": "LFL",
+  "slug": "gentle-mates",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Gentle_Mateslogo_square.png",
+  "site": "https://www.gentlemates.com/fr",
+  "names": [
+   "Gentle Mates"
+  ],
+  "last": "2025-09-02"
+ },
+ {
+  "page": "Ici Japon Corp. Esport",
+  "short": "IJC",
+  "league": "LFL",
+  "slug": "ici-japon-corp-esport",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Ici_Japon_Corp._Esportlogo_square.png",
+  "site": "",
+  "names": [
+   "Ici Japon Corp. Esport"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "Joblife",
+  "short": "JL",
+  "league": "LFL",
+  "slug": "joblife",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Joblifelogo_square.png",
+  "site": "https://joblife.fr/",
+  "names": [
+   "Joblife",
+   "JL Team",
+   "Team JL"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "Karmine Corp Blue Stars",
+  "short": "KCBS",
+  "league": "LFL",
+  "slug": "karmine-corp-blue-stars",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Karmine_Corp_Blue_Starslogo_square.png",
+  "site": "https://www.karminecorp.fr/",
+  "names": [
+   "Karmine Corp Blue Stars"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Lausanne-Sport Esports",
+  "short": "ELS",
+  "league": "LFL",
+  "slug": "lausanne-sport-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Lausanne-Sport_Esportslogo_square.png",
+  "site": "https://els.team/",
+  "names": [
+   "Lausanne-Sport Esports"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Lille Esport",
+  "short": "LIL",
+  "league": "LFL",
+  "slug": "lille-esport",
+  "src": "site",
+  "url": "https://www.lille-esport.gg/assets/img/logo-bordeaux.svg",
+  "site": "https://www.lille-esport.gg/",
+  "names": [
+   "Lille Esport"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Project Conquerors",
+  "short": "PCS",
+  "league": "LFL",
+  "slug": "project-conquerors",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Project_Conquerorslogo_square.png",
+  "site": "https://www.project-conquerors.com/",
+  "names": [
+   "Project Conquerors"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Skillcamp",
+  "short": "SC",
+  "league": "LFL",
+  "slug": "skillcamp",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Skillcamplogo_square.png",
+  "site": "https://skillcamp.gg/",
+  "names": [
+   "Skillcamp"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "Solary",
+  "short": "SLY",
+  "league": "LFL",
+  "slug": "solary",
+  "src": "site",
+  "url": "https://www.solary.fr/logo.png",
+  "site": "https://www.solary.fr/",
+  "names": [
+   "Solary"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "TLN Pirates",
+  "short": "TLNP",
+  "league": "LFL",
+  "slug": "tln-pirates",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:TLN_Pirateslogo_square.png",
+  "site": "https://tln.gg/",
+  "names": [
+   "TLN Pirates"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "Team BDS Academy",
+  "short": "BDSA",
+  "league": "LFL",
+  "slug": "team-bds-academy",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_BDS_Academylogo_square.png",
+  "site": "https://www.bdsesport.com/",
+  "names": [
+   "Team BDS Academy",
+   "BDS Academy"
+  ],
+  "last": "2025-07-23"
+ },
+ {
+  "page": "Vitality Rising Bees",
+  "short": "VRB",
+  "league": "LFL",
+  "slug": "vitality-rising-bees",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Vitality_Rising_Beeslogo_square.png",
+  "site": "https://vitality.gg/fr-na",
+  "names": [
+   "Vitality Rising Bees",
+   "French Bees",
+   "Vitality French Bees"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Vitality.Bee",
+  "short": "VITB",
+  "league": "LFL",
+  "slug": "vitality-bee",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Vitality.Beelogo_square.png",
+  "site": "https://vitality.gg/fr-na",
+  "names": [
+   "Vitality.Bee",
+   "Vit.Bee",
+   "Vitality Bee"
+  ],
+  "last": "2026-08-12"
+ },
+ {
+  "page": "Yumeea",
+  "short": "YUA",
+  "league": "LFL",
+  "slug": "yumeea",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Yumeealogo_square.png",
+  "site": "",
+  "names": [
+   "Yumeea"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "ZYB Esport",
+  "short": "ZYB",
+  "league": "LFL",
+  "slug": "zyb-esport",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:ZYB_Esportlogo_square.png",
+  "site": "",
+  "names": [
+   "ZYB Esport"
+  ],
+  "last": "2026-07-21"
+ },
+ {
+  "page": "Zephyr Esport",
+  "short": "ZPR",
+  "league": "LFL",
+  "slug": "zephyr-esport",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Zephyr_Esportlogo_square.png",
+  "site": "https://www.zephyr-community.com/",
+  "names": [
+   "Zephyr Esport",
+   "Zephyr E-Sport"
+  ],
+  "last": "2026-01-21"
+ },
+ {
+  "page": "Aeterna Esports",
+  "short": "ATA",
+  "league": "LIT",
+  "slug": "aeterna-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Aeterna_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Aeterna Esports"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "Axolotl",
+  "short": "AXL",
+  "league": "LIT",
+  "slug": "axolotl",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Axolotllogo_square.png",
+  "site": "https://axolotl.gg/",
+  "names": [
+   "Axolotl",
+   "AVE Axolotl"
+  ],
+  "last": "2026-01-28"
+ },
+ {
+  "page": "Colossal Gaming",
+  "short": "CG",
+  "league": "LIT",
+  "slug": "colossal-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Colossal_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "Colossal Gaming"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Deacoy",
+  "short": "DEA",
+  "league": "LIT",
+  "slug": "deacoy",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Deacoylogo_square.png",
+  "site": "",
+  "names": [
+   "Deacoy",
+   "Dea Esports"
+  ],
+  "last": "2026-01-28"
+ },
+ {
+  "page": "EKO Esports",
+  "short": "EKO",
+  "league": "LIT",
+  "slug": "eko-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:EKO_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "EKO Esports"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "GMBLERS Esports",
+  "short": "GMB",
+  "league": "LIT",
+  "slug": "gmblers-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GMBLERS_Esportslogo_square.png",
+  "site": "https://www.gmblers.it/",
+  "names": [
+   "GMBLERS Esports"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "HMBLE",
+  "short": "HMB",
+  "league": "LIT",
+  "slug": "hmble",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:HMBLElogo_square.png",
+  "site": "https://hmble.it/",
+  "names": [
+   "HMBLE"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "P11 Esports",
+  "short": "P11",
+  "league": "LIT",
+  "slug": "p11-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:P11_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "P11 Esports",
+   "Project11"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "StoneHenge Esports",
+  "short": "SHE",
+  "league": "LIT",
+  "slug": "stonehenge-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:StoneHenge_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "StoneHenge Esports"
+  ],
+  "last": "2026-04-22"
+ },
+ {
+  "page": "TITANS",
+  "short": "TTS",
+  "league": "LIT",
+  "slug": "titans",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:TITANSlogo_square.png",
+  "site": "",
+  "names": [
+   "TITANS"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Team Aqua ASD",
+  "short": "TA",
+  "league": "LIT",
+  "slug": "team-aqua-asd",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_Aqua_ASDlogo_square.png",
+  "site": "https://teamaqua.it/",
+  "names": [
+   "Team Aqua ASD"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Zena Esports",
+  "short": "ZNE",
+  "league": "LIT",
+  "slug": "zena-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Zena_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Zena Esports"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "aNc Legends",
+  "short": "ANC",
+  "league": "LIT",
+  "slug": "anc-legends",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:aNc_Legendslogo_square.png",
+  "site": "",
+  "names": [
+   "aNc Legends"
+  ],
+  "last": "2025-07-30"
+ },
+ {
+  "page": "Anyone's Legend",
+  "short": "AL",
+  "league": "LPL",
+  "slug": "anyone-s-legend",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Anyone's_Legendlogo_square.png",
+  "site": "",
+  "names": [
+   "Anyone's Legend",
+   "AG.AL",
+   "Anyones Legend"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "Bilibili Gaming",
+  "short": "BLG",
+  "league": "LPL",
+  "slug": "bilibili-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Bilibili_Gaminglogo_square.png",
+  "site": "https://space.bilibili.com/268999208",
+  "names": [
+   "Bilibili Gaming",
+   "Bilibili",
+   "BLG"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "EDward Gaming",
+  "short": "EDG",
+  "league": "LPL",
+  "slug": "edward-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:EDward_Gaminglogo_square.png",
+  "site": "http://www.edgteam.cn",
+  "names": [
+   "EDward Gaming",
+   "Edg"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "FunPlus Phoenix",
+  "short": "FPX",
+  "league": "LPL",
+  "slug": "funplus-phoenix",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:FunPlus_Phoenixlogo_square.png",
+  "site": "",
+  "names": [
+   "FunPlus Phoenix",
+   "FPX",
+   "Fun plus phoenix"
+  ],
+  "last": "2025-08-30"
+ },
+ {
+  "page": "Invictus Gaming",
+  "short": "IG",
+  "league": "LPL",
+  "slug": "invictus-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Invictus_Gaminglogo_square.png",
+  "site": "http://www.igaming.com.cn",
+  "names": [
+   "Invictus Gaming",
+   "Catastrophic Cruel Memory",
+   "CCM",
+   "Ig",
+   "Invictus"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "JD Gaming",
+  "short": "JDG",
+  "league": "LPL",
+  "slug": "jd-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:JD_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "JD Gaming",
+   "JD Gaming (京东电子竞技俱乐部)",
+   "JDG"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "LGD Gaming",
+  "short": "LGD",
+  "league": "LPL",
+  "slug": "lgd-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:LGD_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "LGD Gaming",
+   "LGD",
+   "LGD Gaming (老干爹)",
+   "Lgd-gaming",
+   "Lgd.taobao"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "LNG Esports",
+  "short": "LNG",
+  "league": "LPL",
+  "slug": "lng-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:LNG_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "LNG Esports",
+   "Li-Ning",
+   "Li-Ning Gaming",
+   "LNG"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "Oh My God",
+  "short": "OMG",
+  "league": "LPL",
+  "slug": "oh-my-god",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Oh_My_Godlogo_square.png",
+  "site": "",
+  "names": [
+   "Oh My God",
+   "OMG"
+  ],
+  "last": "2026-04-04"
+ },
+ {
+  "page": "Team WE",
+  "short": "WE",
+  "league": "LPL",
+  "slug": "team-we",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_WElogo_square.png",
+  "site": "https://www.teamwe.com",
+  "names": [
+   "Team WE",
+   "Team World Elite",
+   "WE",
+   "World Elite",
+   "Xian Team WE",
+   "XianTeamWE"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "ThunderTalk Gaming",
+  "short": "TT",
+  "league": "LPL",
+  "slug": "thundertalk-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:ThunderTalk_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "ThunderTalk Gaming",
+   "TT (Chinese Team)"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "Top Esports",
+  "short": "TES",
+  "league": "LPL",
+  "slug": "top-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Top_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Top Esports",
+   "TES",
+   "Topsports Gaming"
+  ],
+  "last": "2026-08-28"
+ },
+ {
+  "page": "Ultra Prime",
+  "short": "UP",
+  "league": "LPL",
+  "slug": "ultra-prime",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Ultra_Primelogo_square.png",
+  "site": "",
+  "names": [
+   "Ultra Prime"
+  ],
+  "last": "2026-04-04"
+ },
+ {
+  "page": "Weibo Gaming",
+  "short": "WBG",
+  "league": "LPL",
+  "slug": "weibo-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Weibo_Gaminglogo_square.png",
+  "site": "https://passport.weibo.com/visitor/visitor?entry=miniblog&a=enter&url=https%3A%2F%2Fweibo.com%2F&domain=weibo.com&ua=Mozilla%2F5.0%20%28Macintosh%3B%20Intel%20Mac%20OS%20X%2014_5%29%20AppleWebKit%2F537.36%20%28KHTML%2C%20like%20Gecko%29%20Chrome%2F126.0%20Safari%2F537.36&_rand=1797277115163&sudaref=",
+  "names": [
+   "Weibo Gaming",
+   "Weibo Gaming FAWAUDI"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "Bubliki",
+  "short": "BBK",
+  "league": "LPLOL",
+  "slug": "bubliki",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Bublikilogo_square.png",
+  "site": "",
+  "names": [
+   "Bubliki"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "Crusaders",
+  "short": "CRZ",
+  "league": "LPLOL",
+  "slug": "crusaders",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Crusaderslogo_square.png",
+  "site": "",
+  "names": [
+   "Crusaders"
+  ],
+  "last": "2026-05-28"
+ },
+ {
+  "page": "Dominion Goblins",
+  "short": "GOB",
+  "league": "LPLOL",
+  "slug": "dominion-goblins",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dominion_Goblinslogo_square.png",
+  "site": "",
+  "names": [
+   "Dominion Goblins"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "Dream Esports",
+  "short": "DRM",
+  "league": "LPLOL",
+  "slug": "dream-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dream_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Dream Esports"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "FlameHard",
+  "short": "FLH",
+  "league": "LPLOL",
+  "slug": "flamehard",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:FlameHardlogo_square.png",
+  "site": "",
+  "names": [
+   "FlameHard"
+  ],
+  "last": "2025-08-06"
+ },
+ {
+  "page": "GTZ Esports",
+  "short": "GTZ",
+  "league": "LPLOL",
+  "slug": "gtz-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GTZ_Esportslogo_square.png",
+  "site": "https://gtz.pt/",
+  "names": [
+   "GTZ Esports",
+   "GTZ Bulls"
+  ],
+  "last": "2026-04-29"
+ },
+ {
+  "page": "Grow uP eSports",
+  "short": "GUP",
+  "league": "LPLOL",
+  "slug": "grow-up-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Grow_uP_eSportslogo_square.png",
+  "site": "",
+  "names": [
+   "Grow uP eSports",
+   "Grow uP Gaming"
+  ],
+  "last": "2025-08-06"
+ },
+ {
+  "page": "Hurricane of Feathers",
+  "short": "HOF",
+  "league": "LPLOL",
+  "slug": "hurricane-of-feathers",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Hurricane_of_Featherslogo_square.png",
+  "site": "",
+  "names": [
+   "Hurricane of Feathers"
+  ],
+  "last": "2025-08-06"
+ },
+ {
+  "page": "Keypulse Esports",
+  "short": "KYP",
+  "league": "LPLOL",
+  "slug": "keypulse-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Keypulse_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Keypulse Esports"
+  ],
+  "last": "2026-02-12"
+ },
+ {
+  "page": "Leões Porto Salvo Esports",
+  "short": "LPS",
+  "league": "LPLOL",
+  "slug": "leoes-porto-salvo-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Leões_Porto_Salvo_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Leões Porto Salvo Esports"
+  ],
+  "last": "2025-08-06"
+ },
+ {
+  "page": "Odivelas Sports Club",
+  "short": "OSC",
+  "league": "LPLOL",
+  "slug": "odivelas-sports-club",
+  "src": "site",
+  "url": "https://odivelassc.pt/assets/logo-osc-Baves2-7.png",
+  "site": "https://odivelassc.pt/",
+  "names": [
+   "Odivelas Sports Club"
+  ],
+  "last": "2025-08-06"
+ },
+ {
+  "page": "Otter Side",
+  "short": "OTS",
+  "league": "LPLOL",
+  "slug": "otter-side",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Otter_Sidelogo_square.png",
+  "site": "",
+  "names": [
+   "Otter Side"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "Team High Ground",
+  "short": "THG",
+  "league": "LPLOL",
+  "slug": "team-high-ground",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Team_High_Groundlogo_square.png",
+  "site": "https://teamhighground.fr/",
+  "names": [
+   "Team High Ground"
+  ],
+  "last": "2025-08-06"
+ },
+ {
+  "page": "Vantex Esports",
+  "short": "VE",
+  "league": "LPLOL",
+  "slug": "vantex-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Vantex_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Vantex Esports"
+  ],
+  "last": "2026-02-12"
+ },
+ {
+  "page": "White Dragons",
+  "short": "WD",
+  "league": "LPLOL",
+  "slug": "white-dragons",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:White_Dragonslogo_square.png",
+  "site": "",
+  "names": [
+   "White Dragons"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "ZeroZone Gaming",
+  "short": "ZZG",
+  "league": "LPLOL",
+  "slug": "zerozone-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:ZeroZone_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "ZeroZone Gaming"
+  ],
+  "last": "2026-07-22"
+ },
+ {
+  "page": "Apex Mission Impossible",
+  "short": "AMI",
+  "league": "NACL",
+  "slug": "apex-mission-impossible",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Apex_Mission_Impossiblelogo_square.png",
+  "site": "",
+  "names": [
+   "Apex Mission Impossible"
+  ],
+  "last": "2026-03-26"
+ },
+ {
+  "page": "Blue Otter",
+  "short": "BLUE",
+  "league": "NACL",
+  "slug": "blue-otter",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Blue_Otterlogo_square.png",
+  "site": "",
+  "names": [
+   "Blue Otter"
+  ],
+  "last": "2026-07-16"
+ },
+ {
+  "page": "CCG Esports",
+  "short": "CCG",
+  "league": "NACL",
+  "slug": "ccg-esports",
+  "src": "site",
+  "url": "https://static.wixstatic.com/media/9295e6_f8f11386957c4eae9af543f3c47e282c%7Emv2.png/v1/fill/w_180%2Ch_180%2Clg_1%2Cusm_0.66_1.00_0.01/9295e6_f8f11386957c4eae9af543f3c47e282c%7Emv2.png",
+  "site": "https://www.ccg-esports.com/",
+  "names": [
+   "CCG Esports"
+  ],
+  "last": "2026-07-16"
+ },
+ {
+  "page": "Citadel Gaming",
+  "short": "CTG",
+  "league": "NACL",
+  "slug": "citadel-gaming",
+  "src": "site",
+  "url": "https://citadelctg.com/wp-content/uploads/2025/09/cropped-main-logo-180x180.png",
+  "site": "https://citadelctg.com/",
+  "names": [
+   "Citadel Gaming"
+  ],
+  "last": "2026-03-26"
+ },
+ {
+  "page": "Contingent Esports",
+  "short": "CONT",
+  "league": "NACL",
+  "slug": "contingent-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Contingent_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Contingent Esports"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "Conviction",
+  "short": "CNV",
+  "league": "NACL",
+  "slug": "conviction",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Convictionlogo_square.png",
+  "site": "",
+  "names": [
+   "Conviction",
+   "ConViction B"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "Cupid Esports",
+  "short": "CPD",
+  "league": "NACL",
+  "slug": "cupid-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Cupid_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Cupid Esports"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "DarkZero Dragonsteel",
+  "short": "DZ",
+  "league": "NACL",
+  "slug": "darkzero-dragonsteel",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:DarkZero_Dragonsteellogo_square.png",
+  "site": "https://darkzero.gg/",
+  "names": [
+   "DarkZero Dragonsteel",
+   "DarkZero"
+  ],
+  "last": "2025-08-14"
+ },
+ {
+  "page": "Dorado Gaming",
+  "short": "DOG",
+  "league": "NACL",
+  "slug": "dorado-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dorado_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "Dorado Gaming"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "Luminosity Gaming",
+  "short": "LG",
+  "league": "NACL",
+  "slug": "luminosity-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Luminosity_Gaminglogo_square.png",
+  "site": "https://luminosity.gg/",
+  "names": [
+   "Luminosity Gaming"
+  ],
+  "last": "2025-08-14"
+ },
+ {
+  "page": "Maryville University",
+  "short": "MU",
+  "league": "NACL",
+  "slug": "maryville-university",
+  "src": "site",
+  "url": "https://images.squarespace-cdn.com/content/v1/62d9b485318015504b65cb97/a71a95ba-e298-4dc9-8907-c8192bebe06b/favicon.ico?format=100w",
+  "site": "https://www.maryville.gg/",
+  "names": [
+   "Maryville University",
+   "Maryville",
+   "Maryville Black",
+   "Maryville University B"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "NRG",
+  "short": "NRG",
+  "league": "NACL",
+  "slug": "nrg",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:NRGlogo_square.png",
+  "site": "https://nrg.gg/",
+  "names": [
+   "NRG",
+   "NRG eSports"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "Supernova",
+  "short": "SN",
+  "league": "NACL",
+  "slug": "supernova",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Supernovalogo_square.png",
+  "site": "",
+  "names": [
+   "Supernova",
+   "Super Nova",
+   "Super Nova eSports"
+  ],
+  "last": "2026-05-20"
+ },
+ {
+  "page": "University of Mississippi",
+  "short": "MISS",
+  "league": "NACL",
+  "slug": "university-of-mississippi",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:University_of_Mississippilogo_square.png",
+  "site": "https://www.outreach.olemiss.edu/esports/",
+  "names": [
+   "University of Mississippi"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "Vancouver Impact",
+  "short": "VI",
+  "league": "NACL",
+  "slug": "vancouver-impact",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Vancouver_Impactlogo_square.png",
+  "site": "",
+  "names": [
+   "Vancouver Impact"
+  ],
+  "last": "2025-07-17"
+ },
+ {
+  "page": "Winthrop University",
+  "short": "WU",
+  "league": "NACL",
+  "slug": "winthrop-university",
+  "src": "site",
+  "url": "https://dxbhsrqyrr690.cloudfront.net/sidearm.nextgen.sites/winthropeagles.com/images/responsive_2025/logo_main.svg",
+  "site": "https://winthropeagles.com/sports/esports",
+  "names": [
+   "Winthrop University",
+   "Winthrop Esports",
+   "Winthrop University B"
+  ],
+  "last": "2026-08-20"
+ },
+ {
+  "page": "2 Massive",
+  "short": "2M",
+  "league": "NLC",
+  "slug": "2-massive",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:2_Massivelogo_square.png",
+  "site": "",
+  "names": [
+   "2 Massive"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "4 Swines & A Bum",
+  "short": "FF15",
+  "league": "NLC",
+  "slug": "4-swines-a-bum",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:4_Swines_&_A_Bumlogo_square.png",
+  "site": "",
+  "names": [
+   "4 Swines & A Bum"
+  ],
+  "last": "2026-01-15"
+ },
+ {
+  "page": "Absolved",
+  "short": "ABV",
+  "league": "NLC",
+  "slug": "absolved",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Absolvedlogo_square.png",
+  "site": "https://absolved.gg",
+  "names": [
+   "Absolved",
+   "Absolved Denmark"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Arctic Pandas",
+  "short": "AP",
+  "league": "NLC",
+  "slug": "arctic-pandas",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Arctic_Pandaslogo_square.png",
+  "site": "https://pandas.gg/",
+  "names": [
+   "Arctic Pandas"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "B2U",
+  "short": "B2U",
+  "league": "NLC",
+  "slug": "b2u",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:B2Ulogo_square.png",
+  "site": "",
+  "names": [
+   "B2U"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Brod n Friends",
+  "short": "BROD",
+  "league": "NLC",
+  "slug": "brod-n-friends",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Brod_n_Friendslogo_square.png",
+  "site": "",
+  "names": [
+   "Brod n Friends"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Bulldog Esports",
+  "short": "BDG",
+  "league": "NLC",
+  "slug": "bulldog-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Bulldog_Esportslogo_square.png",
+  "site": "http://bulldogesports.com/",
+  "names": [
+   "Bulldog Esports"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "DMG Esports",
+  "short": "DMG",
+  "league": "NLC",
+  "slug": "dmg-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:DMG_Esportslogo_square.png",
+  "site": "https://dmgesports.com/",
+  "names": [
+   "DMG Esports",
+   "Domino esport",
+   "Domino esports"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Deer Gaming",
+  "short": "DEER",
+  "league": "NLC",
+  "slug": "deer-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Deer_Gaminglogo_square.png",
+  "site": "",
+  "names": [
+   "Deer Gaming"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Epic Avalanche",
+  "short": "EA",
+  "league": "NLC",
+  "slug": "epic-avalanche",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Epic_Avalanchelogo_square.png",
+  "site": "",
+  "names": [
+   "Epic Avalanche"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "KAOS e-sport",
+  "short": "KAOS",
+  "league": "NLC",
+  "slug": "kaos-e-sport",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:KAOS_e-sportlogo_square.png",
+  "site": "",
+  "names": [
+   "KAOS e-sport"
+  ],
+  "last": "2025-07-30"
+ },
+ {
+  "page": "La BOMBAS",
+  "short": "BOMB",
+  "league": "NLC",
+  "slug": "la-bombas",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:La_BOMBASlogo_square.png",
+  "site": "",
+  "names": [
+   "La BOMBAS"
+  ],
+  "last": "2026-01-15"
+ },
+ {
+  "page": "Lund Esports Organization",
+  "short": "LEO",
+  "league": "NLC",
+  "slug": "lund-esports-organization",
+  "src": "site",
+  "url": "https://framerusercontent.com/images/FFpoFMmMZXeUoF4QmTjc87rbNM.png",
+  "site": "https://www.leoesports.com/",
+  "names": [
+   "Lund Esports Organization",
+   "LEO (Swedish Team)",
+   "LEO Esports"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Lundqvist Lightside",
+  "short": "LLS",
+  "league": "NLC",
+  "slug": "lundqvist-lightside",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Lundqvist_Lightsidelogo_square.png",
+  "site": "",
+  "names": [
+   "Lundqvist Lightside"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "NORD Esports",
+  "short": "NORD",
+  "league": "NLC",
+  "slug": "nord-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:NORD_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "NORD Esports"
+  ],
+  "last": "2025-07-30"
+ },
+ {
+  "page": "Ruddy Corporation",
+  "short": "RUD",
+  "league": "NLC",
+  "slug": "ruddy-corporation",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Ruddy_Corporationlogo_square.png",
+  "site": "",
+  "names": [
+   "Ruddy Corporation",
+   "Ruddy Esports",
+   "The Ruddy Sack"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Sørby eSport",
+  "short": "SE",
+  "league": "NLC",
+  "slug": "srby-esport",
+  "src": "site",
+  "url": "https://usercontent.one/wp/sorby-esport.dk/wp-content/uploads/2024/09/sorby_export_without_bg-01.png",
+  "site": "https://sorby-esport.dk/",
+  "names": [
+   "Sørby eSport"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Venomcrest Esports",
+  "short": "VNC",
+  "league": "NLC",
+  "slug": "venomcrest-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Venomcrest_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Venomcrest Esports"
+  ],
+  "last": "2025-07-30"
+ },
+ {
+  "page": "Verdant",
+  "short": "VER",
+  "league": "NLC",
+  "slug": "verdant",
+  "src": "site",
+  "url": "https://verdant.gg/wp-content/uploads/2023/10/Header-Logo-1.png",
+  "site": "https://verdant.gg/",
+  "names": [
+   "Verdant"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "Volda E-Sport",
+  "short": "VES",
+  "league": "NLC",
+  "slug": "volda-e-sport",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Volda_E-Sportlogo_square.png",
+  "site": "",
+  "names": [
+   "Volda E-Sport"
+  ],
+  "last": "2026-07-20"
+ },
+ {
+  "page": "A One Man Army",
+  "short": "AOMA",
+  "league": "PRM",
+  "slug": "a-one-man-army",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:A_One_Man_Armylogo_square.png",
+  "site": "https://www.aomaesports.com/",
+  "names": [
+   "A One Man Army",
+   "AOMA Esports"
+  ],
+  "last": "2026-02-11"
+ },
+ {
+  "page": "Austrian Force willhaben",
+  "short": "AFW",
+  "league": "PRM",
+  "slug": "austrian-force-willhaben",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Austrian_Force_willhabenlogo_square.png",
+  "site": "https://austrianforce.at/",
+  "names": [
+   "Austrian Force willhaben",
+   "Austrian Force",
+   "Austrian Force eSports"
+  ],
+  "last": "2025-08-11"
+ },
+ {
+  "page": "Berlin International Gaming",
+  "short": "BIG",
+  "league": "PRM",
+  "slug": "berlin-international-gaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Berlin_International_Gaminglogo_square.png",
+  "site": "https://bigclan.gg/",
+  "names": [
+   "Berlin International Gaming",
+   "BIG (European Team)"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "CGN Esports",
+  "short": "CGN",
+  "league": "PRM",
+  "slug": "cgn-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:CGN_Esportslogo_square.png",
+  "site": "https://www.cgn.gg/",
+  "names": [
+   "CGN Esports"
+  ],
+  "last": "2025-07-15"
+ },
+ {
+  "page": "E WIE EINFACH E-SPORTS",
+  "short": "EWI",
+  "league": "PRM",
+  "slug": "e-wie-einfach-e-sports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:E_WIE_EINFACH_E-SPORTSlogo_square.png",
+  "site": "https://esports.e-wie-einfach.de",
+  "names": [
+   "E WIE EINFACH E-SPORTS"
+  ],
+  "last": "2026-06-30"
+ },
+ {
+  "page": "Eintracht Frankfurt",
+  "short": "SGE",
+  "league": "PRM",
+  "slug": "eintracht-frankfurt",
+  "src": "site",
+  "url": "https://esports.eintracht.de/icons/icon-96x96.png?v=46b01e6647191c912265e0627fec2d11",
+  "site": "https://esports.eintracht.de/",
+  "names": [
+   "Eintracht Frankfurt",
+   "Eintracht eSports",
+   "Eintracht Frankfurt eSports"
+  ],
+  "last": "2026-06-30"
+ },
+ {
+  "page": "Eintracht Spandau",
+  "short": "EINS",
+  "league": "PRM",
+  "slug": "eintracht-spandau",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Eintracht_Spandaulogo_square.png",
+  "site": "https://shop.eintracht-spandau.de/",
+  "names": [
+   "Eintracht Spandau"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "G2 NORD",
+  "short": "G2N",
+  "league": "PRM",
+  "slug": "g2-nord",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:G2_NORDlogo_square.png",
+  "site": "",
+  "names": [
+   "G2 NORD"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "Kaufland Hangry Knights",
+  "short": "KHK",
+  "league": "PRM",
+  "slug": "kaufland-hangry-knights",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Kaufland_Hangry_Knightslogo_square.png",
+  "site": "https://filiale.kaufland.de/highlights.html",
+  "names": [
+   "Kaufland Hangry Knights"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "ROSSMANN Centaurs",
+  "short": "ROSS",
+  "league": "PRM",
+  "slug": "rossmann-centaurs",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:ROSSMANN_Centaurslogo_square.png",
+  "site": "",
+  "names": [
+   "ROSSMANN Centaurs"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "TeamOrangeGaming",
+  "short": "TOG",
+  "league": "PRM",
+  "slug": "teamorangegaming",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:TeamOrangeGaminglogo_square.png",
+  "site": "",
+  "names": [
+   "TeamOrangeGaming"
+  ],
+  "last": "2026-06-30"
+ },
+ {
+  "page": "Unicorns of Love Sexy Edition",
+  "short": "USE",
+  "league": "PRM",
+  "slug": "unicorns-of-love-sexy-edition",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Unicorns_of_Love_Sexy_Editionlogo_square.png",
+  "site": "https://unicornsoflove.com/",
+  "names": [
+   "Unicorns of Love Sexy Edition",
+   "Unicorns Of Love Academy",
+   "UOL Academy"
+  ],
+  "last": "2026-08-19"
+ },
+ {
+  "page": "VfB eSports",
+  "short": "VFB",
+  "league": "PRM",
+  "slug": "vfb-esports",
+  "src": "site",
+  "url": "https://www.vfb.de/?proxy=img/logos/vfb-logo-facelift.png",
+  "site": "https://www.vfb.de/de/",
+  "names": [
+   "VfB eSports"
+  ],
+  "last": "2026-06-30"
+ },
+ {
+  "page": "Anonymo Esports",
+  "short": "ANO",
+  "league": "RL",
+  "slug": "anonymo-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Anonymo_Esportslogo_square.png",
+  "site": "http://anonymo.com/",
+  "names": [
+   "Anonymo Esports",
+   "OAE",
+   "Orbit Anonymo",
+   "Orbit Anonymo Esports"
+  ],
+  "last": "2026-08-04"
+ },
+ {
+  "page": "Back2TheGame",
+  "short": "B2TG",
+  "league": "RL",
+  "slug": "back2thegame",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Back2TheGamelogo_square.png",
+  "site": "https://back2thegame.pl",
+  "names": [
+   "Back2TheGame",
+   "Back2TheGame Outlaws"
+  ],
+  "last": "2025-07-22"
+ },
+ {
+  "page": "Barcząca Esports by Yumisu",
+  "short": "BCE",
+  "league": "RL",
+  "slug": "barczaca-esports-by-yumisu",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Barcząca_Esports_by_Yumisulogo_square.png",
+  "site": "",
+  "names": [
+   "Barcząca Esports by Yumisu",
+   "Barcząca Esports"
+  ],
+  "last": "2026-08-04"
+ },
+ {
+  "page": "Bomba Team",
+  "short": "BOOM",
+  "league": "RL",
+  "slug": "bomba-team",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Bomba_Teamlogo_square.png",
+  "site": "",
+  "names": [
+   "Bomba Team"
+  ],
+  "last": "2026-08-04"
+ },
+ {
+  "page": "DOCISK",
+  "short": "DOC",
+  "league": "RL",
+  "slug": "docisk",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:DOCISKlogo_square.png",
+  "site": "",
+  "names": [
+   "DOCISK",
+   "Dociskacze",
+   "ESPORT ARENA DOCISK"
+  ],
+  "last": "2026-08-04"
+ },
+ {
+  "page": "GLORE",
+  "short": "GLR",
+  "league": "RL",
+  "slug": "glore",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:GLORElogo_square.png",
+  "site": "http://glore.cz/",
+  "names": [
+   "GLORE",
+   "GLORE.FIFINE"
+  ],
+  "last": "2026-03-31"
+ },
+ {
+  "page": "MY STAR",
+  "short": "STAR",
+  "league": "RL",
+  "slug": "my-star",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:MY_STARlogo_square.png",
+  "site": "http://mystar.gg/",
+  "names": [
+   "MY STAR"
+  ],
+  "last": "2025-07-22"
+ },
+ {
+  "page": "StormMedia Fajnie Mieć Skład",
+  "short": "FMS",
+  "league": "RL",
+  "slug": "stormmedia-fajnie-miec-skad",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:StormMedia_Fajnie_Mieć_Składlogo_square.png",
+  "site": "",
+  "names": [
+   "StormMedia Fajnie Mieć Skład",
+   "Fajnie Mieć Skład"
+  ],
+  "last": "2025-09-05"
+ },
+ {
+  "page": "UP2UMEDIA Cebulaki",
+  "short": "UP2U",
+  "league": "RL",
+  "slug": "up2umedia-cebulaki",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:UP2UMEDIA_Cebulakilogo_square.png",
+  "site": "https://www.up2umedia.pl/",
+  "names": [
+   "UP2UMEDIA Cebulaki"
+  ],
+  "last": "2026-08-04"
+ },
+ {
+  "page": "Zero Tenacity",
+  "short": "Z10",
+  "league": "RL",
+  "slug": "zero-tenacity",
+  "src": "site",
+  "url": "https://www.zerotenacity.com/favicon.png",
+  "site": "https://www.zerotenacity.com/",
+  "names": [
+   "Zero Tenacity",
+   "Z10",
+   "Z10 ESHARK"
+  ],
+  "last": "2025-09-05"
+ },
+ {
+  "page": "devils.one inStreamly",
+  "short": "DV1",
+  "league": "RL",
+  "slug": "devils-one-instreamly",
+  "src": "site",
+  "url": "https://www.devils.one/favicon.ico",
+  "site": "https://www.devils.one/",
+  "names": [
+   "devils.one inStreamly"
+  ],
+  "last": "2026-08-04"
+ },
+ {
+  "page": "BBL Dark Passage",
+  "short": "BLDP",
+  "league": "TCL",
+  "slug": "bbl-dark-passage",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:BBL_Dark_Passagelogo_square.png",
+  "site": "",
+  "names": [
+   "BBL Dark Passage"
+  ],
+  "last": "2025-08-30"
+ },
+ {
+  "page": "Beşiktaş Esports",
+  "short": "BJK",
+  "league": "TCL",
+  "slug": "besiktas-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Beşiktaş_Esportslogo_square.png",
+  "site": "https://www.besiktasesports.com",
+  "names": [
+   "Beşiktaş Esports",
+   "Besiktas",
+   "Besiktas e-Sports Club",
+   "BJK"
+  ],
+  "last": "2025-08-30"
+ },
+ {
+  "page": "BoostGate Esports",
+  "short": "BGT",
+  "league": "TCL",
+  "slug": "boostgate-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:BoostGate_Esportslogo_square.png",
+  "site": "https://www.boostgate.gg/",
+  "names": [
+   "BoostGate Esports",
+   "BoostGate Espor"
+  ],
+  "last": "2026-10-10"
+ },
+ {
+  "page": "Bushido Wildcats",
+  "short": "BW",
+  "league": "TCL",
+  "slug": "bushido-wildcats",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Bushido_Wildcatslogo_square.png",
+  "site": "",
+  "names": [
+   "Bushido Wildcats"
+  ],
+  "last": "2026-07-29"
+ },
+ {
+  "page": "DIA Ozarox Esports",
+  "short": "DIA",
+  "league": "TCL",
+  "slug": "dia-ozarox-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:DIA_Ozarox_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "DIA Ozarox Esports"
+  ],
+  "last": "2026-07-29"
+ },
+ {
+  "page": "Dark Passage",
+  "short": "DP",
+  "league": "TCL",
+  "slug": "dark-passage",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Dark_Passagelogo_square.png",
+  "site": "http://www.dp-gaming.org",
+  "names": [
+   "Dark Passage",
+   "DP"
+  ],
+  "last": "2026-07-29"
+ },
+ {
+  "page": "Misa Esports",
+  "short": "MISA",
+  "league": "TCL",
+  "slug": "misa-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Misa_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Misa Esports"
+  ],
+  "last": "2026-05-19"
+ },
+ {
+  "page": "Ozarox Esports",
+  "short": "OZO",
+  "league": "TCL",
+  "slug": "ozarox-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Ozarox_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "Ozarox Esports"
+  ],
+  "last": "2026-05-19"
+ },
+ {
+  "page": "PCIFIC Esports",
+  "short": "PCF",
+  "league": "TCL",
+  "slug": "pcific-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:PCIFIC_Esportslogo_square.png",
+  "site": "https://www.pcific.com/",
+  "names": [
+   "PCIFIC Esports",
+   "PCIFIC Espor"
+  ],
+  "last": "2026-07-29"
+ },
+ {
+  "page": "Papara SuperMassive",
+  "short": "SUP",
+  "league": "TCL",
+  "slug": "papara-supermassive",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Papara_SuperMassivelogo_square.png",
+  "site": "https://www.supmass.gg/",
+  "names": [
+   "Papara SuperMassive",
+   "Bahçeşehir SuperMassive",
+   "BAU SuperMassive",
+   "BAUSuperMassive",
+   "Supermassive",
+   "SuperMassive eSports"
+  ],
+  "last": "2025-08-30"
+ },
+ {
+  "page": "S2G Esports",
+  "short": "S2G",
+  "league": "TCL",
+  "slug": "s2g-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:S2G_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "S2G Esports"
+  ],
+  "last": "2026-01-20"
+ },
+ {
+  "page": "SU Esports",
+  "short": "SU",
+  "league": "TCL",
+  "slug": "su-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:SU_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "SU Esports"
+  ],
+  "last": "2026-07-29"
+ },
+ {
+  "page": "Shark Attack",
+  "short": "SA",
+  "league": "TCL",
+  "slug": "shark-attack",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:Shark_Attacklogo_square.png",
+  "site": "",
+  "names": [
+   "Shark Attack"
+  ],
+  "last": "2026-10-10"
+ },
+ {
+  "page": "The Forbidden Five",
+  "short": "TFF",
+  "league": "TCL",
+  "slug": "the-forbidden-five",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:The_Forbidden_Fivelogo_square.png",
+  "site": "",
+  "names": [
+   "The Forbidden Five"
+  ],
+  "last": "2025-07-17"
+ },
+ {
+  "page": "ULF Esports",
+  "short": "ULF",
+  "league": "TCL",
+  "slug": "ulf-esports",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:ULF_Esportslogo_square.png",
+  "site": "",
+  "names": [
+   "ULF Esports"
+  ],
+  "last": "2025-08-30"
+ },
+ {
+  "page": "The Agency (North American Team)",
+  "short": "",
+  "league": "Universitaire NA",
+  "slug": "the-agency-north-american-team",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:The_Agency_(North_American_Team)logo_square.png",
+  "site": "",
+  "names": [
+   "The Agency (North American Team)",
+   "The Agency"
+  ],
+  "last": "2026-01-01"
+ },
+ {
+  "page": "University of Texas at Dallas",
+  "short": "UTD",
+  "league": "Universitaire NA",
+  "slug": "university-of-texas-at-dallas",
+  "src": "lp",
+  "url": "https://lol.fandom.com/wiki/File:University_of_Texas_at_Dallaslogo_square.png",
+  "site": "",
+  "names": [
+   "University of Texas at Dallas",
+   "UT Dallas"
+  ],
+  "last": "2026-02-28"
+ }
+]
