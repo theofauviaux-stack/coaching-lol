@@ -23,6 +23,13 @@ let c = R.enableReplayApi('[General]\nWindowMode=2\n[HUD]\nScale=1\n');
 assert.deepStrictEqual(c, { text: '[General]\nEnableReplayApi=1\nWindowMode=2\n[HUD]\nScale=1\n', changed: true });
 assert.strictEqual(R.enableReplayApi(c.text).changed, false, 'déjà activée');
 assert.strictEqual(R.enableReplayApi('[General]\r\nEnableReplayApi=0\r\n').text, '[General]\r\nEnableReplayApi=1\r\n');
+// mode d'affichage du jeu (écran en direct, 1.6.82) : 0 plein écran, 1 fenêtré, 2 sans bordure
+assert.strictEqual(R.windowMode('[FloatingText]\r\nA=1\r\n[General]\r\nWindowMode=0\r\n[HUD]\r\nWindowMode=7\r\n'), 0);
+assert.strictEqual(R.windowMode('[General]\nX=1\n[HUD]\nWindowMode=2\n'), null, 'seulement dans [General]');
+assert.strictEqual(R.windowMode(''), null);
+assert.strictEqual(R.setWindowMode('[General]\r\nEnableReplayApi=1\r\nWindowMode=0\r\nWidth=1\r\n', 2), '[General]\r\nEnableReplayApi=1\r\nWindowMode=2\r\nWidth=1\r\n', 'le reste intact');
+assert.strictEqual(R.setWindowMode('[General]\nX=1\n', 2), '[General]\nWindowMode=2\nX=1\n');
+assert.strictEqual(R.windowMode(R.setWindowMode('', 2)), 2);
 assert.strictEqual(R.enableReplayApi('[HUD]\nScale=1').text, '[HUD]\nScale=1\n[General]\nEnableReplayApi=1\n');
 assert.strictEqual(R.enableReplayApi('').text, '[General]\nEnableReplayApi=1\n');
 

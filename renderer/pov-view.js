@@ -51,7 +51,7 @@ function makeTile(p) {
 function fillTile(t) {
   const p = t.p;
   t.el.querySelector('.ov b').textContent = p.name || 'Joueur';
-  t.el.querySelector('.ov small').textContent = [p.champName, p.role, p.queue === 'soloq' ? 'SoloQ' : 'Perso'].filter(Boolean).join(' · ');
+  t.el.querySelector('.ov small').textContent = [p.champName, p.role, p.queue === 'soloq' ? 'SoloQ' : 'Perso', p.wm === 0 ? '⚠ jeu en plein écran' : ''].filter(Boolean).join(' · ');
   const img = t.el.querySelector('.ov img');
   if (p.icon) { img.src = p.icon; img.hidden = false; } else img.hidden = true;
 }
@@ -219,7 +219,7 @@ function diagUi(t) {
   if (black) {
     t.blackMsg = true;
     if (d.src === 'window') tileMsg(t, 'Image noire', 'Son jeu ne se laisse pas filmer par sa fenêtre : son app passe à l\'écran entier…');
-    else tileMsg(t, 'Image noire', 'Son jeu est sans doute en mode « Plein écran ». Demande-lui de passer en « Sans bordure » : Échap › Vidéo › Mode fenêtre.');
+    else tileMsg(t, 'Image noire', `${t.p.wm === 0 ? 'Son jeu est en mode « Plein écran »' : 'Son jeu est sans doute en mode « Plein écran »'}. Demande-lui de passer en « Sans bordure » : Échap › Vidéo › Mode fenêtre (ça marche tout de suite).`);
   } else if (t.blackMsg) { t.blackMsg = false; tileMsg(t, ''); }
 }
 function renderQ(t) {

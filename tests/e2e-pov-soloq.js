@@ -34,9 +34,14 @@ function launch(phase, dataDir, url, extra) {
   await fake.db.query(`insert into push_keys (hash) values ($1)`, [crypto.createHash('sha256').update(TOKEN).digest('hex')]);
   // faux client LoL : classée Solo/Duo (file 420) en cours
   const t0 = Date.now();
+  let phase = 'InProgress';
+  // réglages du jeu du joueur : « Plein écran »
+  const cfg = path.join(DIR, 'game.cfg');
+  fs.writeFileSync(cfg, '[FloatingText]\r\nDamage_Enabled=1\r\n\r\n[General]\r\nEnableReplayApi=1\r\nWindowMode=0\r\nWidth=1920\r\n\r\n[HUD]\r\nGlobalScale=0.2800\r\n');
   const srv = http.createServer((req, res) => {
     const send = (c, b) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(b)); };
-    if (req.url === '/lol-gameflow/v1/gameflow-phase') return send(200, 'InProgress');
+    if (req.url.startsWith('/__phase')) { phase = new URL(req.url, 'http://x').searchParams.get('p'); return send(200, { ok: true }); }
+    if (req.url === '/lol-gameflow/v1/gameflow-phase') return send(200, phase);
     if (req.url === '/lol-gameflow/v1/session') return send(200, { phase: 'InProgress', map: { gameMode: 'CLASSIC' }, gameData: { gameId: 5555, isCustomGame: false, queue: { id: 420, gameMode: 'CLASSIC', type: 'RANKED_SOLO_5x5' }, teamOne: [{ puuid: 'moiC', championId: 103 }], teamTwo: [{ puuid: 'x', championId: 64 }], playerChampionSelections: [{ puuid: 'moiC', championId: 103 }] } });
     if (req.url === '/lol-summoner/v1/current-summoner') return send(200, { puuid: 'moiC' });
     if (req.url === '/liveclientdata/gamestats') return send(200, { gameTime: 600 + (Date.now() - t0) / 1000 });
@@ -46,7 +51,7 @@ function launch(phase, dataDir, url, extra) {
   const lol = 'http://127.0.0.1:' + srv.address().port;
   await Promise.all([
     launch('coach-soloq', path.join(DIR, 'coach'), fake.url),
-    launch('joueur-soloq', path.join(DIR, 'joueur'), fake.url, { COACHING_LOL_LCU: lol, COACHING_LOL_REPLAY: lol, COACHING_LOL_POV_FORCE_BLACK: '1' })
+    launch('joueur-soloq', path.join(DIR, 'joueur'), fake.url, { COACHING_LOL_LCU: lol, COACHING_LOL_REPLAY: lol, COACHING_LOL_POV_FORCE_BLACK: '1', COACHING_LOL_GAMECFG: cfg })
   ]);
   const R = n => JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-' + n + '.json'), 'utf8'));
   const rc = R('coach-soloq'), rj = R('joueur-soloq');
@@ -63,6 +68,13 @@ function launch(phase, dataDir, url, extra) {
   assert.ok(rc.apresBascule.ct2 > rc.apresBascule.ct1 + 1, 'l\'image continue après la bascule (même liaison) : ' + JSON.stringify(rc.apresBascule));
   assert.ok(/tout son écran/.test(rc.apresBascule.toast) || rc.apresBascule.toast === '', 'annonce : ' + rc.apresBascule.toast);
   assert.ok(rc.reconnexion && rc.reconnexion.ct2 > rc.reconnexion.ct1 + 0.5, 'reconnexion automatique : ' + JSON.stringify(rc.reconnexion));
+  assert.ok(/Plein écran/.test(rj.wmAvert) && /Sans bordure/.test(rj.wmAvert), 'joueur averti : ' + rj.wmAvert);
+  assert.strictEqual(rj.cfgPendant, 'WindowMode=0', 'en partie : fichier du jeu inchangé');
+  assert.strictEqual(rj.wmEnPartie, 'refus', 'en partie : renvoyé aux réglages du jeu');
+  assert.ok(/WindowMode=2/.test(rj.cfgApres) && /Damage_Enabled=1/.test(rj.cfgApres) && /GlobalScale=0.2800/.test(rj.cfgApres) && /\r\n/.test(rj.cfgApres), 'hors partie : Sans bordure, le reste intact : ' + JSON.stringify(rj.cfgApres));
+  assert.ok(rj.sauvegarde, 'copie de sauvegarde');
+  assert.ok(/Sans bordure/.test(rj.wmOk), 'confirmé au joueur : ' + rj.wmOk);
+  assert.ok(/Plein écran/.test(rc.etiquette), 'le coach voit « Plein écran » sur la carte : ' + rc.etiquette);
   srv.close();
   fake.close();
   console.log('✅ Écran en direct en SoloQ (accord séparé du joueur) : OK');

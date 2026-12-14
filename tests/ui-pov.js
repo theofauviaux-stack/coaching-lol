@@ -29,6 +29,8 @@ module.exports = async function ({ app, win, fs, path }) {
       await until(`!!document.querySelector('.pov-card [data-action="pov-open"]')`);
       out.carte = await js(`document.querySelector('.pov-card').innerText.replace(/\\s+/g, ' ').trim()`);
       out.titre = await js(`document.querySelector('.pov-sec h2').innerText.replace(/\\s+/g, ' ').trim()`);
+      await until(`!!document.querySelector('.pov-card .pov-fs')`, 20000);
+      out.etiquette = await js(`document.querySelector('.pov-card .pov-fs').innerText.trim()`);
       await shot('s1-coach');
       await js(`document.querySelector('.pov-card [data-action="pov-open"]').click(); 0`);
       const vw = await findWin(/^Écrans en direct$/);
@@ -71,10 +73,30 @@ module.exports = async function ({ app, win, fs, path }) {
       await waitFile('coach-sq-avant');
       await js(`document.querySelector('[data-action="pov-ranked"]').click(); 0`);
       await until(`state.data.pov.ranked && state.data.pov.live && state.data.pov.queue === 'soloq'`, 30000);
+      // jeu en « Plein écran » : averti ; en partie, le bouton renvoie aux réglages du jeu (fichier inchangé)
+      await until(`state.data.pov.wm === 0 && !!document.querySelector('.pov-wm [data-action="pov-borderless"]')`, 20000);
+      out.wmAvert = await js(`document.querySelector('.pov-wm').innerText.replace(/\\s+/g, ' ').trim()`);
+      await js(`document.querySelector('.pov-wm [data-action="pov-borderless"]').click(); 0`);
+      await wait(1500);
+      out.wmEnPartie = await js(`(document.querySelector('.toast, #toast, .toasts') || document.body).innerText.match(/Tu es en partie[^\\n]*/) ? 'refus' : 'rien'`);
+      out.cfgPendant = fs.readFileSync(process.env.COACHING_LOL_GAMECFG, 'utf8').match(/WindowMode=\d/)[0];
+      await shot('s5-plein-ecran');
       await js(`render(); 0`);
       out.avecAccord = await js(`document.querySelector('.pov-set').innerText.replace(/\\s+/g, ' ').trim().slice(0, 400)`);
       await shot('s4-joueur-avec');
       await waitFile('coach-sq-vu');
+      // partie finie : un clic passe le jeu en « Sans bordure » (game.cfg, copie de sauvegarde)
+      await new Promise(r => require('http').get(process.env.COACHING_LOL_LCU + '/__phase?p=None', res => { res.resume(); res.on('end', r); }));
+      await wait(2500);
+      await js(`render(); 0`);
+      await until(`!!document.querySelector('.pov-wm [data-action="pov-borderless"]')`, 20000);
+      await js(`document.querySelector('.pov-wm [data-action="pov-borderless"]').click(); 0`);
+      await until(`state.data.pov.wm === 2`, 25000);
+      await js(`render(); 0`);
+      out.cfgApres = fs.readFileSync(process.env.COACHING_LOL_GAMECFG, 'utf8');
+      out.sauvegarde = fs.existsSync(process.env.COACHING_LOL_GAMECFG + '.avant-coaching-lol');
+      out.wmOk = await js(`[...document.querySelectorAll('.pov-ok')].map(x => x.innerText).join(' | ')`);
+      await shot('s6-sans-bordure');
     } else if (P === 'coach') {
       await type('4821');
       await until(`state.data.coach && state.data.coach.cloud.linked`);

@@ -49,12 +49,27 @@ const povAudioOk = () => process.platform === 'win32' || (process.platform === '
 function povViewData() {
   if (povIsPlayer()) {
     return {
-      pov: { win: process.platform === 'win32', share: !!store.data.settings.povShare, ranked: !!store.data.settings.povRanked, queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
+      pov: { wm: store.data.settings.povShare ? lolWindowMode() : null, win: process.platform === 'win32', share: !!store.data.settings.povShare, ranked: !!store.data.settings.povRanked, queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
       vods: vodList(), xfers: xferView(), vodWhere: vodWhere()
     };
   }
   if (isCoachMachine()) return { povLive: povList.map(x => Object.assign({}, x, povPlayerView(x), { watching: viewer.tiles.has(x.playerId) })), povVods: vodList(), xfers: xferView(), vodWhere: vodWhere() };
   return {};
+}
+// mode d'affichage du jeu (game.cfg, lu au plus toutes les 15 s) : 0 plein écran, 1 fenêtré, 2 sans bordure, null inconnu.
+// En « Plein écran », la capture ne reçoit pas l'image du jeu (écran noir chez le coach) : il faut « Sans bordure » ou fenêtré.
+let wmCache = null;
+function lolGameCfg() {
+  if (process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_GAMECFG) return process.env.COACHING_LOL_GAMECFG;
+  const ins = lolInstall();
+  return ins ? path.join(path.dirname(ins.config), 'game.cfg') : null;
+}
+function lolWindowMode() {
+  if (wmCache && Date.now() - wmCache.at < 15000) return wmCache.v;
+  let v = null;
+  try { const f = lolGameCfg(); if (f) v = replayMod.windowMode(fs.readFileSync(f, 'utf8')); } catch (e) { /* pas de game.cfg */ }
+  wmCache = { at: Date.now(), v };
+  return v;
 }
 // partie partagée en cours : personnalisée (pas le practice tool ni le tutoriel) ; ou SoloQ (file 420) si le joueur l'a
 // accepté à part (« Aussi en SoloQ », 1.6.79) ; jamais en Flex ni en normale. { gameId, mode, champ, size, queue }
@@ -78,7 +93,7 @@ async function povGame() {
     const all = (gd.teamOne || []).concat(gd.teamTwo || []).find(x => me && x.puuid === me.puuid);
     champ = champOfKey((sel && sel.championId) || (all && all.championId)) || '';
   } catch (e) { /* sans champion */ }
-  return { gameId: gd.gameId || 0, mode, champ, size: ((gd.teamOne || []).length || 0) + 'v' + ((gd.teamTwo || []).length || 0), queue: soloq ? 'soloq' : 'perso' };
+  return { gameId: gd.gameId || 0, mode, champ, size: ((gd.teamOne || []).length || 0) + 'v' + ((gd.teamTwo || []).length || 0), queue: soloq ? 'soloq' : 'perso', wm: lolWindowMode() };
 }
 async function povSay(kind, data) { if (pov.live && povIsPlayer()) return cloud.povSend(session.token, pov.sid, kind, data); }
 function povCloseSender() { try { if (pov.win && !pov.win.isDestroyed()) pov.win.destroy(); } catch (e) { /* déjà fermée */ } pov.win = null; }
@@ -141,7 +156,7 @@ async function watchPov() {
       if (pov.live) await povEnd();
       pov.sid = crypto.randomBytes(16).toString('hex');
       pov.after = 0; pov.stopped = false; pov.gameId = g.gameId;
-      pov.info = { champ: g.champ, mode: g.mode, size: g.size, since: Date.now(), gameId: String(g.gameId || ''), queue: g.queue };
+      pov.info = { champ: g.champ, mode: g.mode, size: g.size, since: Date.now(), gameId: String(g.gameId || ''), queue: g.queue, wm: g.wm };
       const r = await cloud.povSet(session.token, { sid: pov.sid, live: true, info: pov.info });
       if (r && r.error) throw new Error(r.error);
       pov.live = true; pov.hbAt = Date.now(); pov.err = ''; pov.retryAt = 0;
@@ -187,7 +202,7 @@ function povPlayerView(x) {
   const dd = store.data.settings.ddVersion, i = x.info || {};
   return {
     playerId: x.playerId, sid: x.sid, name: x.name, role: x.role, champ: i.champ || '', champName: i.champ ? champName(i.champ) : '',
-    gameId: String(i.gameId || 'p-' + x.playerId), size: i.size || '', since: i.since || 0, mode: i.mode || '', queue: i.queue === 'soloq' ? 'soloq' : 'perso',
+    gameId: String(i.gameId || 'p-' + x.playerId), size: i.size || '', since: i.since || 0, mode: i.mode || '', queue: i.queue === 'soloq' ? 'soloq' : 'perso', wm: typeof i.wm === 'number' ? i.wm : null,
     icon: dd && i.champ ? `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/${i.champ}.png` : ''
   };
 }
@@ -4095,6 +4110,23 @@ function registerIpc() {
   handle('pov:perm', () => { shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'); return { ok: true }; });
   handle('pov:open', id => povOpen(String(id || '')));
   handle('pov:open-game', id => povOpen(String(id || ''), { all: true }));
+  // passer le jeu en « Sans bordure » (game.cfg, copie de sauvegarde à côté) : seulement hors partie, sinon le jeu
+  // réécrit son fichier en quittant ; pendant une partie, c'est Échap › Vidéo › Mode fenêtre (immédiat)
+  handle('pov:borderless', async () => {
+    const f = lolGameCfg();
+    if (!f || !fs.existsSync(f)) throw new Error('Réglages du jeu introuvables : dans LoL, Échap › Vidéo › Mode fenêtre › Sans bordure.');
+    let phase = null;
+    const c = lcuLockfile();
+    if (c) phase = await localJson(c.base, 'GET', '/lol-gameflow/v1/gameflow-phase', null, c.password).catch(() => null);
+    if (['GameStart', 'InProgress', 'Reconnect'].includes(phase)) throw new Error('Tu es en partie : Échap › Vidéo › Mode fenêtre › Sans bordure (ça marche tout de suite).');
+    const txt = fs.readFileSync(f, 'utf8');
+    if (replayMod.windowMode(txt) === 2) return { ok: true, message: 'Ton jeu est déjà en « Sans bordure ».' };
+    try { fs.copyFileSync(f, f + '.avant-coaching-lol'); } catch (e) { /* sauvegarde facultative */ }
+    fs.writeFileSync(f, replayMod.setWindowMode(txt, 2));
+    wmCache = null;
+    refreshView();
+    return { ok: true, message: 'Jeu passé en « Sans bordure » : ce sera actif à ta prochaine partie.' };
+  });
   handle('pov:ranked', on => { store.data.settings.povRanked = !!on; store.save(); pov.gameAt = 0; refreshView(); return { ok: true, message: on ? 'Ton coach pourra aussi voir ton écran en SoloQ.' : 'Plus de partage en SoloQ.' }; });
   handle('pov:audio', on => { store.data.settings.povAudio = !!on; store.save(); refreshView(); return { ok: true, message: on ? 'Le son du jeu partira avec l\'image (à la prochaine demande de ton coach).' : 'Son du jeu coupé.' }; });
   handle('vod:open', id => vodOpen(String(id || '')));

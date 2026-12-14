@@ -72,6 +72,24 @@ function lcuFromArgs(text) {
   return port && pass ? { port: Number(port[1]), password: pass[1], protocol: 'https' } : null;
 }
 
+// game.cfg : mode d'affichage du jeu (1.6.82). WindowMode dans [General] : 0 plein écran, 1 fenêtré, 2 sans bordure.
+// Réglage propre à l'ordinateur (absent de PersistedSettings.json, que Riot synchronise). null si absent.
+function windowMode(cfg) {
+  const t = String(cfg || '');
+  const g = /^\[General\][ \t]*\r?$/m.exec(t);
+  if (!g) return null;
+  const rest = t.slice(g.index + g[0].length);
+  const end = rest.search(/^\[[^\]\r\n]+\][ \t]*\r?$/m);
+  const m = /^[ \t]*WindowMode[ \t]*=[ \t]*(\d+)/m.exec(end >= 0 ? rest.slice(0, end) : rest);
+  return m ? Number(m[1]) : null;
+}
+function setWindowMode(cfg, v) {
+  const text = String(cfg || ''), val = 'WindowMode=' + Number(v);
+  const nl = text.includes('\r\n') ? '\r\n' : '\n';
+  if (/^[ \t]*WindowMode[ \t]*=[^\r\n]*/m.test(text)) return text.replace(/^[ \t]*WindowMode[ \t]*=[^\r\n]*/m, val);
+  if (/^\[General\][ \t]*\r?$/m.test(text)) return text.replace(/^\[General\][ \t]*(?=\r?$)/m, m => m + nl + val);
+  return (text && !text.endsWith(nl) ? text + nl : text) + '[General]' + nl + val + nl;
+}
 // game.cfg : ajoute EnableReplayApi=1 dans [General] (sans toucher au reste)
 function enableReplayApi(cfg) {
   const text = String(cfg || '');
@@ -323,4 +341,4 @@ async function recordGame(io, job, opt = {}) {
   return { clips, camera: key };
 }
 
-module.exports = { pickMoments, clipWindows, lockfileInfo, lcuFromArgs, enableReplayApi, recordGame, videoAt, BEFORE, AFTER, MAX_BYTES, CLEAN_HUD, REPLAY_ERRORS, IMAGE_ERRORS };
+module.exports = { windowMode, setWindowMode, pickMoments, clipWindows, lockfileInfo, lcuFromArgs, enableReplayApi, recordGame, videoAt, BEFORE, AFTER, MAX_BYTES, CLEAN_HUD, REPLAY_ERRORS, IMAGE_ERRORS };

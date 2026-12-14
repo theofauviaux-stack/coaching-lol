@@ -2649,7 +2649,7 @@ function povSection() {
   if (!list.length) return '';
   const mins = x => (x.since ? Math.max(0, Math.floor((Date.now() - x.since) / 60e3)) + ' min' : 'en cours');
   const card = x => `<div class="pov-card ${x.watching ? 'on' : ''}">${x.champ ? splashImg(x.champ, 0, 'pov-bg') : ''}
-      <div class="pov-top"><span class="pov-live"><i></i>EN PARTIE</span><span class="pov-mode ${x.queue === 'soloq' ? 'soloq' : ''}">${povMode(x)}</span></div>
+      <div class="pov-top"><span class="pov-live"><i></i>EN PARTIE</span>${x.wm === 0 ? `<span class="pov-fs" data-tip="Son jeu est en « Plein écran » : image noire probable. Demande-lui « Sans bordure » (Échap › Vidéo › Mode fenêtre).">${icon('alert', 12)} Plein écran</span>` : ''}<span class="pov-mode ${x.queue === 'soloq' ? 'soloq' : ''}">${povMode(x)}</span></div>
       <div class="pov-who">${x.champ ? img(x.champ, 'pov-face') : `<span class="pov-face">${icon('players', 18)}</span>`}<div><b>${esc(x.name)}</b><span>${x.champ ? champ(x.champ) + ' · ' : ''}${esc(x.role || '')}${x.role ? ' · ' : ''}${mins(x)}</span></div></div>
       <button class="btn ${x.watching ? '' : 'primary'} pov-go" data-action="pov-open" data-id="${esc(x.playerId)}">${icon('video', 15)} ${x.watching ? 'Tu regardes · ramener la fenêtre' : 'Voir son écran'}</button></div>`;
   // regroupés par partie : même identifiant de partie côté client LoL
@@ -2663,7 +2663,7 @@ function povSection() {
       <button class="btn primary" data-action="pov-open-game" data-id="${esc(g.players[0].playerId)}">${icon('dashboard', 15)} Tout voir (mosaïque)</button></div>
       <div class="pov-cards">${g.players.map(card).join('')}</div></div>`).join('')}
     ${solo.length ? `<div class="pov-cards">${solo.map(card).join('')}</div>` : ''}
-    <div class="pov-note">${icon('info', 14)} Seuls les joueurs qui l'ont accepté apparaissent ici : en partie personnalisée, et en SoloQ pour ceux qui l'ont aussi activé (jamais en Flex ni en normale). Les joueurs d'une même partie s'ouvrent ensemble.</div></section>`;
+    <div class="pov-note">${icon('info', 14)} Seuls les joueurs qui l'ont accepté apparaissent ici : en partie personnalisée, et en SoloQ pour ceux qui l'ont aussi activé (jamais en Flex ni en normale). Les joueurs d'une même partie s'ouvrent ensemble. Ils doivent jouer en « Sans bordure » ou en fenêtré : en « Plein écran », l'image est noire.</div></section>`;
 }
 // directs enregistrés (multi-VOD) : sur cet ordinateur, jamais sur le serveur
 const humanSize = n => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(n / 1e6)) + ' Mo');
@@ -2715,6 +2715,14 @@ function povBanner() {
   if (!v || !v.watched) return '';
   return `<div class="pov-banner"><span class="pov-dot"></span><span><b>Ton coach regarde ton écran</b> · ${v.queue === 'soloq' ? 'SoloQ' : 'partie personnalisée'}</span><span class="spacer"></span><button class="btn" data-action="pov-stop">Couper</button></div>`;
 }
+// mode d'affichage du jeu : « Sans bordure » (ou fenêtré) pour que l'image passe (1.6.82)
+function povWmLine(v) {
+  const how = 'Échap › Vidéo › Mode fenêtre › Sans bordure';
+  if (v.wm === 2) return `<div class="pov-ok">${icon('check', 15)} Jeu en « Sans bordure » : ton coach voit bien ton écran.</div>`;
+  if (v.wm === 1) return `<div class="pov-ok">${icon('check', 15)} Jeu en fenêtré : ça marche (« Sans bordure » est plus confortable).</div>`;
+  if (v.wm === 0) return `<div class="pov-warn pov-wm">${icon('alert', 15)}<span><b>Ton jeu est en « Plein écran » : ton coach verra un écran noir${v.win ? ' et ta souris peut disparaître' : ''}.</b> Joue en « Sans bordure » (${how}).</span><button class="btn primary" data-action="pov-borderless">Passer en Sans bordure</button></div>`;
+  return `<div class="pov-note">${icon('info', 14)} Joue en « Sans bordure » ou en fenêtré (${how}) : en « Plein écran », ton coach voit un écran noir.</div>`;
+}
 // SoloQ : accord à part, désactivé par défaut (1.6.79)
 function povRankedOpt(v) {
   return `<div class="pov-sub"><div class="pov-row"><span class="tr-ico" style="--c:#69c3d8">${icon('trophy', 16)}</span><div><b>Aussi en SoloQ</b><span>Désactivé par défaut · jamais en Flex ni en normale</span></div>
@@ -2738,6 +2746,7 @@ function povCard() {
     <div class="pov-row"><span class="tr-ico" style="--c:#69c3d8">${icon('video', 18)}</span><div><b>Ton écran en direct pour ton coach</b><span>Pour que ton coach suive tes parties perso${v.ranked ? ' et SoloQ' : ''} en direct</span></div>
       <button class="pov-tg ${v.share ? 'on' : ''}" data-action="pov-share" data-v="${v.share ? '0' : '1'}" role="switch" aria-checked="${v.share}" aria-label="Mon coach peut voir mon écran en partie personnalisée"></button></div>
     <p>Pendant tes parties personnalisées${v.ranked ? ' et tes SoloQ' : ''}, ton coach peut ouvrir ton écran depuis son app, comme un stream : ${v.win ? 'l\'écran où tu joues (sur PC, tout l\'écran : ce que tu ouvres par-dessus le jeu, il le voit aussi)' : 'la fenêtre du jeu seulement'}, en direct de ton ordinateur au sien. ${v.ranked ? 'Jamais en Flex ni en normale.' : 'Jamais en classée ni en normale, sauf si tu actives « Aussi en SoloQ ».'} Tu vois quand il regarde, et tu peux couper à tout moment.</p>
+    ${v.share ? povWmLine(v) : ''}
     ${v.share ? (v.live ? (v.stopped ? `<div class="pov-warn">${icon('alert', 15)} Partage coupé pour cette partie.<button class="btn" data-action="pov-resume">Remettre le partage</button></div>` : `<div class="pov-ok">${icon('radio', 15)} ${v.queue === 'soloq' ? 'En SoloQ' : 'En partie personnalisée'} : ton coach te voit dans « En direct »</div>`) : '') + (v.err && v.err !== 'noperm' && !v.live ? `<div class="pov-warn">${icon('alert', 15)} Le serveur ne répond pas encore pour le partage (${esc(v.err)}). Nouvel essai chaque minute.</div>` : '') + perm + povRankedOpt(v) + povAudioOpt(v) : ''}
   </section>`;
 }
@@ -3310,6 +3319,7 @@ document.addEventListener('click', async e => {
     case 'pov-open-game': apply(await window.api.povOpenGame(el.dataset.id)); break;
     case 'pov-audio': apply(await window.api.povAudio(el.dataset.v === '1')); break;
     case 'pov-ranked': apply(await window.api.povRanked(el.dataset.v === '1')); break;
+    case 'pov-borderless': apply(await window.api.povBorderless()); break;
     case 'vod-open': apply(await window.api.vodOpen(el.dataset.id)); break;
     case 'vod-folder': apply(await window.api.vodFolder(el.dataset.id)); break;
     case 'vod-delete': apply(await window.api.vodDelete(el.dataset.id)); break;
