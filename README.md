@@ -156,15 +156,31 @@ Page « Sélection » (joueurs et coach) : quand l'app est ouverte et le client 
 - Pas de bouton « Regarder » : la page montre seulement les parties. Fin de partie : quand une partie suivie disparaît de la liste, l'app la cherche chez Riot (match-v5) chaque minute pendant 30 min au plus (publiée en général 1 à 5 min après la fin). Victoire ou défaite, K/D/A, KDA, CS et durée de chaque joueur suivi s'affichent en pop-up en haut à droite (« Voir ses parties », fermeture) et en notification de l'ordinateur, puis la partie est ajoutée à « Parties ». Seulement quand l'app est ouverte sur l'ordinateur du coach.
 - Les joueurs ne voient pas cette page : la clé API Riot reste sur l'ordinateur du coach.
 
-### Écran du joueur en direct (1.6.77, parties personnalisées)
+### Écrans en direct, multi-VOD et transfert direct (1.6.77, 1.6.78, parties personnalisées)
 
-- Le joueur l'accepte une fois, dans sa page Séances (« Ton écran en partie personnalisée »). Seulement en partie personnalisée (client LoL : `isCustomGame` ou file -1 ; pas le practice tool ni le tutoriel), jamais en classée ou en normale.
-- Pendant une telle partie, son app se signale au serveur (`pov_set`, `supabase/pov.sql`) avec son champion et le format ; signal renouvelé chaque minute, oublié après 3 min sans nouvelles.
-- Coach (sur son ordinateur) : section « Écrans en direct » en haut de la page En direct (compteur dans le menu), relue toutes les 15 s. « Voir son écran » ouvre une fenêtre (bouton Plein écran) : l'app du joueur filme la fenêtre du jeu (sinon l'écran où il joue), 1280×720, 30 images/s, sans le son, et l'envoie directement à l'app du coach (WebRTC, d'ordinateur à ordinateur, serveurs STUN publics de Google et Cloudflare). Le serveur ne sert qu'à la mise en relation (`pov_send`/`pov_recv`, `coach_pov_send`/`coach_pov_recv` ; messages effacés après 20 min) et ne voit jamais l'image.
-- Chez le joueur : bandeau rouge « Ton coach regarde ton écran · Couper » tant que la fenêtre du coach est ouverte ; « Couper » arrête l'envoi pour cette partie (« Remettre le partage » dans la page Séances). Sur Mac, macOS doit autoriser Coaching LoL dans Réglages Système › Confidentialité et sécurité › Enregistrement de l'écran (bouton dans la carte).
-- Limite connue : sans serveur relais (TURN), certains réseaux très fermés (réseau d'entreprise, partage de connexion de certains opérateurs) empêchent la liaison directe ; la fenêtre du coach affiche alors « L'image ne passe pas ». Si l'app du joueur ne répond pas (fermée, version antérieure à 1.6.77), elle le dit au bout de 30 s.
-- À appliquer une fois dans Supabase › SQL Editor : `supabase/pov.sql` (relançable).
-- Tests : `tests/pov-sql.js` (serveur) et `tests/e2e-pov.js` (deux apps, faux client LoL en partie personnalisée, l'image reçue chez le coach doit avancer).
+**Chez le joueur**
+- Il l'accepte une fois, dans sa page Séances (« Ton écran en partie personnalisée »). Seulement en partie personnalisée (client LoL : `isCustomGame` ou file -1 ; pas le practice tool ni le tutoriel), jamais en classée ou en normale.
+- Pendant une telle partie, son app se signale au serveur (`pov_set`, `supabase/pov.sql`) avec son champion, le format et l'**identifiant de la partie** ; signal renouvelé chaque minute, oublié après 3 min sans nouvelles.
+- Option « Partager aussi le son du jeu » (désactivée par défaut) : tout le son de l'ordinateur, Discord compris (avertissement). Windows ; macOS 13 ou plus (ScreenCaptureKit, `MacLoopbackAudioForScreenShare`) ; sinon l'image part sans le son et l'app du coach le sait.
+- Bandeau rouge « Ton coach regarde ton écran · Couper » ; « Remettre le partage » dans Séances. Sur Mac, autorisation Enregistrement de l'écran (bouton dans la carte).
+
+**Chez le coach : page En direct › Écrans en direct**
+- Les joueurs d'une **même partie** (même identifiant) sont regroupés : « Tout voir (mosaïque) », ou « Voir son écran » (le joueur agrandi, les autres de la partie à côté). Une seule fenêtre « Écrans en direct » ; onglets si plusieurs persos tournent en même temps ; les joueurs de la partie qui arrivent ensuite s'ajoutent seuls.
+- **Image** : 1080p, 30 images/s, priorité à la netteté (minimap, chiffres), débit de départ 3,5 Mbit/s (pas de flou au début), jusqu'à 6 Mbit/s ; H.264 en premier (encodeur de la carte graphique quand il existe : le jeu garde ses FPS). Petite tuile (mosaïque, à côté) : 720p et 1,8 Mbit/s ; le joueur agrandi repasse en pleine qualité. Ligne de qualité sur le joueur agrandi (taille, images/s, débit, codec, carte graphique ou processeur).
+- **Chrono de la partie** : l'app du joueur lit l'API du jeu (`/liveclientdata/gamestats`) et l'envoie par un canal direct ; estimé (≈) sinon.
+- **Moment** (touche M) : note horodatée sur le chrono du jeu, sur le joueur agrandi (ou survolé en mosaïque) ou toute la partie. Gardées sur l'ordinateur du coach (`povNotes`), elles arrivent dans les **moments clés de la partie perso** une fois la partie importée par le joueur (« Notes du coach pendant le direct », envoyées avec les moments).
+- **Revoir 30 s** : tampon en mémoire du joueur agrandi (deux morceaux de 40 s, MediaRecorder) ; pause, −5 s / +5 s, ralenti, « Revenir au direct ».
+- **Enregistrer la partie** : chaque écran de la partie dans un fichier, **sur le disque du coach** (Films ou Vidéos › Coaching LoL › Directs, un dossier par partie avec `partie.json` : fichiers, début et fin, chrono du jeu, notes). Rien sur le serveur.
+- Le serveur ne sert qu'à la mise en relation (`pov_send`/`pov_recv`, `coach_pov_send`/`coach_pov_recv`) ; l'image va d'un ordinateur à l'autre (WebRTC, STUN publics de Google et Cloudflare). Sans relais (TURN), certains réseaux très fermés empêchent la liaison (« L'image ne passe pas »).
+
+**Directs enregistrés (multi-VOD)**
+- Liste sous « Écrans en direct » : Revoir, Envoyer, Dossier, Supprimer. « Revoir » rejoue **tous les écrans synchronisés sur le chrono du jeu** (mosaïque ou un joueur agrandi, barre de temps avec les notes, −10 s / +10 s, ×0,5 / ×1 / ×2, notes ajoutables pendant la relecture). Vidéos servies par `vod://f/<dossier>/<fichier>` (dossier des directs seulement), rendues navigables à la fin de l'enregistrement (src/webm.js).
+
+**Transfert direct au joueur (sans place sur le serveur)**
+- « Envoyer » : par défaut chaque joueur reçoit **son écran et les notes qui le concernent** ; option « les écrans des autres joueurs de la partie ». Le serveur (`supabase/vod.sql`) garde seulement la proposition (titre, noms, tailles et empreintes des fichiers, notes) et la mise en relation.
+- Le joueur clique sur « Recevoir » (Séances › Vidéos de ton coach) : les vidéos partent de l'ordinateur du coach à celui du joueur (canal de données WebRTC, fenêtre cachée `renderer/vod-xfer.html`), par morceaux. Les deux apps doivent être ouvertes ; si la liaison coupe, la reprise se fait là où elle s'était arrêtée. Tailles et empreintes SHA-256 vérifiées à l'arrivée ; avancement visible chez le coach.
+- À appliquer une fois dans Supabase › SQL Editor : `supabase/pov.sql` et `supabase/vod.sql` (relançables).
+- Tests : `tests/pov-sql.js`, `tests/vod-sql.js` (serveur) et `tests/e2e-pov.js` (trois apps : deux joueurs dans la même perso et le coach ; mosaïque, qualité, note au chrono, replay, enregistrement, relecture synchronisée, transfert vérifié octet par octet).
 
 ## Moments clés d'une partie
 

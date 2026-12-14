@@ -129,6 +129,16 @@ class CloudClient {
   coachPovList(key) { return this.rpc('coach_pov_list', { p_key: key }); }
   coachPovSend(key, player, sid, kind, data) { return this.rpc('coach_pov_send', { p_key: key, p_player: player, p_sid: sid, p_kind: kind, p_data: data }); }
   coachPovRecv(key, player, sid, after) { return this.rpc('coach_pov_recv', { p_key: key, p_player: player, p_sid: sid, p_after: after || 0 }); }
+  // transfert direct des parties enregistrées (1.6.78) : mise en relation seulement, les vidéos passent d'ordinateur à ordinateur
+  coachVodOffer(key, playerId, meta) { return this.rpc('coach_vod_offer', { p_key: key, p_player: playerId, p_meta: meta }); }
+  coachVodList(key) { return this.rpc('coach_vod_list', { p_key: key }); }
+  coachVodCancel(key, id) { return this.rpc('coach_vod_cancel', { p_key: key, p_id: id }); }
+  coachVodSend(key, id, kind, data) { return this.rpc('coach_vod_send', { p_key: key, p_id: id, p_kind: kind, p_data: data == null ? null : data }); }
+  coachVodRecv(key, id, after) { return this.rpc('coach_vod_recv', { p_key: key, p_id: id, p_after: after || 0 }); }
+  vodMine(token) { return this.rpc('vod_mine', { p_token: token }); }
+  vodSet(token, id, status, progress) { return this.rpc('vod_set', { p_token: token, p_id: id, p_status: status, p_progress: progress == null ? null : progress }); }
+  vodSend(token, id, kind, data) { return this.rpc('vod_send', { p_token: token, p_id: id, p_kind: kind, p_data: data == null ? null : data }); }
+  vodRecv(token, id, after) { return this.rpc('vod_recv', { p_token: token, p_id: id, p_after: after || 0 }); }
   analysisExportDone(token, id) { return this.rpc('analysis_export_done', { p_token: token, p_id: id }); }
   analysisForget(token, id) { return this.rpc('analysis_forget', { p_token: token, p_id: id }); }
 

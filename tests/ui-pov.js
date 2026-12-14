@@ -1,89 +1,139 @@
-// Écran du joueur en direct, vu des deux apps (lancé par tests/e2e-pov.js). PHASE=coach ou joueur.
+// Écrans en direct (1.6.77, 1.6.78), vus de trois apps : le coach et deux joueurs dans la même partie perso.
+// PHASE=coach, joueurA ou joueurB (lancé par tests/e2e-pov.js).
 module.exports = async function ({ app, win, fs, path }) {
   const { BrowserWindow } = require('electron');
   const dir = process.env.SYNC_DIR;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const js = code => win.webContents.executeJavaScript(code);
-  const shot = async (name, w = win) => { await wait(500); fs.writeFileSync(path.join(dir, name + '.png'), (await w.webContents.capturePage()).toPNG()); };
-  const until = async (code, ms = 40000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(code)) return true; await wait(300); } throw new Error('délai dépassé : ' + code); };
-  const waitFile = async (name, ms = 120000) => { const t = Date.now(); while (!fs.existsSync(path.join(dir, name))) { if (Date.now() - t > ms) throw new Error('attente ' + name); if (fs.readdirSync(dir).some(f => f.startsWith('echec-'))) throw new Error('l\'autre app a échoué'); await wait(200); } };
+  const js = (code, w = win) => w.webContents.executeJavaScript(code);
+  const shot = async (name, w = win) => { await wait(400); fs.writeFileSync(path.join(dir, name + '.png'), (await w.webContents.capturePage()).toPNG()); };
+  const until = async (code, ms = 40000, w = win) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(code, w)) return true; await wait(300); } throw new Error('délai dépassé : ' + code.slice(0, 160)); };
+  const failed = () => fs.readdirSync(dir).some(f => f.startsWith('echec-'));
+  const waitFile = async (name, ms = 240000) => { const t = Date.now(); while (!fs.existsSync(path.join(dir, name))) { if (Date.now() - t > ms) throw new Error('attente ' + name); if (failed()) throw new Error('une autre app a échoué'); await wait(200); } };
   const mark = name => fs.writeFileSync(path.join(dir, name), '1');
   const type = async code => { await js(`(() => { const e = document.querySelector('.wl-eye'); if (e) e.click(); return 1; })()`); await wait(450); for (const k of code) { await js(`document.querySelector('[data-key="${k}"]').click()`); await wait(80); } await wait(900); };
+  const findWin = async (re, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { const w = BrowserWindow.getAllWindows().find(x => !x.isDestroyed() && re.test(x.getTitle())); if (w) return w; await wait(250); } throw new Error('fenêtre introuvable : ' + re); };
   const out = { phase: process.env.PHASE };
+  const P = process.env.PHASE;
   try {
     await wait(1200);
-    if (process.env.PHASE === 'coach') {
+    if (P === 'coach') {
       await type('4821');
       await until(`state.data.coach && state.data.coach.cloud.linked`);
       mark('coach-pret');
-      // le joueur apparaît dans « En direct »
-      await until(`(state.data.povLive || []).length === 1`, 90000);
+      // les deux joueurs, dans la même partie : regroupés, « Tout voir (mosaïque) »
+      await until(`(state.data.povLive || []).length === 2`, 120000);
       await js(`state.page = 'direct'; render(); 0`);
-      await until(`!!document.querySelector('.pov-card [data-action="pov-open"]')`);
-      out.carte = await js(`document.querySelector('.pov-card').innerText.replace(/\\s+/g, ' ').trim()`);
-      out.badge = await js(`(document.querySelector('.nav [data-page="direct"] .badge, [data-page="direct"] .nav-badge, [data-page="direct"] .badge') || {}).textContent || ''`);
-      await shot('p1-coach-en-direct');
-      await js(`document.querySelector('.pov-card [data-action="pov-open"]').click(); 0`);
-      // fenêtre de visionnage : de vraies images arrivent
-      let view = null;
-      for (let i = 0; i < 60 && !view; i++) { view = BrowserWindow.getAllWindows().find(w => /^Écran de /.test(w.getTitle())); await wait(250); }
-      out.titre = view ? view.getTitle() : null;
-      const t0 = Date.now();
-      let a = null, b = null;
-      while (Date.now() - t0 < 60000) {
-        a = await view.webContents.executeJavaScript(`({ w: document.getElementById('v').videoWidth, t: document.getElementById('v').currentTime, live: !document.getElementById('live').classList.contains('off'), msg: document.getElementById('msg').innerText.trim() })`);
-        if (a.w > 0 && a.t > 0.5 && a.live) break;
-        await wait(500);
-      }
-      await wait(2000);
-      b = await view.webContents.executeJavaScript(`({ w: document.getElementById('v').videoWidth, h: document.getElementById('v').videoHeight, t: document.getElementById('v').currentTime })`);
-      out.video = { avant: a, apres: b };
-      await shot('p2-coach-fenetre', view);
+      await until(`!!document.querySelector('.pov-game [data-action="pov-open-game"]')`);
+      out.groupe = await js(`document.querySelector('.pov-game .pov-ghead').innerText.replace(/\\s+/g, ' ').trim()`);
+      await shot('c1-en-direct');
+      await js(`document.querySelector('.pov-game [data-action="pov-open-game"]').click(); 0`);
+      const vw = await findWin(/^Écrans en direct$/);
+      await until(`S.tiles.size === 2 && S.layout === 'mosaic'`, 20000, vw);
+      await until(`[...S.tiles.values()].every(t => t.v.videoWidth > 0 && t.v.currentTime > 1 && t.clock && t.enc)`, 90000, vw);
+      out.mosaique = await js(`[...S.tiles.values()].map(t => ({ name: t.p.name, w: t.v.videoWidth, h: t.v.videoHeight, codec: t.enc.codec, impl: t.enc.impl, level: t.enc.level, clock: Math.round(t.clock.t), audio: t.audio }))`, vw);
+      await shot('c2-mosaique', vw);
+      // un joueur agrandi : pleine qualité pour lui, image légère pour l'autre
+      await js(`S.focus = [...S.tiles.values()].find(t => t.p.name === 'secretalmasty').id; S.layout = 'focus'; applyLayout(); 0`, vw);
+      await until(`(() => { const a = S.tiles.get(S.focus), b = [...S.tiles.values()].find(t => t !== a); return a.enc && b.enc && a.enc.level === 'high' && b.enc.level === 'low' && a.enc.h > b.enc.h; })()`, 30000, vw);
+      out.focus = await js(`[...S.tiles.values()].sort((a, b) => (b.id === S.focus) - (a.id === S.focus)).map(t => ({ name: t.p.name, big: t.el.classList.contains('big'), h: t.enc.h, level: t.enc.level, q: t.el.querySelector('.q').innerText }))`, vw);
+      // « Moment » : note au chrono du jeu
+      await js(`momentOpen(); document.getElementById('popin').value = 'Push trop tard avant le dragon'; 0`, vw);
+      await shot('c3-moment', vw);
+      await js(`momentSave(); 0`, vw);
+      await until(`(S.notes[String(S.game)] || []).length === 1`, 10000, vw);
+      out.note = await js(`S.notes[String(S.game)][0]`, vw);
+      // « Revoir 30 s »
+      await until(`(() => { const t = S.tiles.get(S.focus); return t && t.buf && t.buf.age() > 7; })()`, 30000, vw);
+      await js(`replayStart(); 0`, vw);
+      await until(`S.rp && S.rp.v.currentTime > 0.5 && !S.rp.v.paused`, 15000, vw);
+      out.replay = await js(`({ total: Math.round(S.rp.total), parts: S.rp.parts.length, t: S.rp.v.currentTime })`, vw);
+      await shot('c4-replay', vw);
+      await js(`replayStop(); 0`, vw);
+      // enregistrement de la partie (disque du coach)
+      await js(`recToggle(); 0`, vw);
+      await until(`!!S.rec && [...S.tiles.values()].every(t => t.rec && t.rec.part)`, 20000, vw);
+      await wait(8000);
+      await shot('c5-rec', vw);
+      await js(`recToggle(); 0`, vw);
+      await until(`!S.rec && document.getElementById('toast').classList.contains('on')`, 30000, vw);
+      out.toastRec = await js(`document.getElementById('toast').innerText`, vw);
+      vw.close();
+      mark('coach-vu');
+      // la liste des directs enregistrés, puis la relecture multi-écrans synchronisée
+      await until(`(state.data.povVods || []).length === 1`, 20000);
       await js(`render(); 0`);
-      out.boutonApres = await js(`document.querySelector('.pov-card [data-action="pov-open"]').textContent.trim()`);
-      mark('coach-regarde');
-      await waitFile('joueur-a-coupe');
-      const msg = () => view.webContents.executeJavaScript(`document.getElementById('msg').innerText.replace(/\\s+/g, ' ').trim()`);
-      for (let i = 0; i < 40 && !/coupé/.test(await msg()); i++) await wait(250);
-      await wait(5000); // la liste du coach se met à jour entre-temps : le message reste
-      out.msgCoupe = await msg();
-      await shot('p5-coach-coupe', view);
-      view.close();
-      mark('coach-ferme');
-      await waitFile('joueur-fini');
+      await until(`!!document.querySelector('.vod-row [data-action="vod-open"]')`);
+      out.vodRow = await js(`document.querySelector('.vod-row').innerText.replace(/\\s+/g, ' ').trim()`);
+      await js(`document.querySelector('.vod-row [data-action="vod-open"]').click(); 0`);
+      const pw = await findWin(/^Partie perso du /);
+      await until(`S.vod && S.tiles.size === 2 && S.vod.end - S.vod.start > 4`, 20000, pw);
+      await js(`vodPlay(true); 0`, pw);
+      await wait(4000);
+      out.vod = await js(`(() => { const V = S.vod; return { span: Math.round(V.end - V.start), g: Math.round((V.g - V.start) * 10) / 10, notes: (S.notes[String(S.game)] || []).length, tiles: [...S.tiles.values()].map(t => ({ name: t.p.name, ct: Math.round(t.v.currentTime * 10) / 10, want: t.part ? Math.round((V.g - t.part.gameStart) * 10) / 10 : null, w: t.v.videoWidth })) }; })()`, pw);
+      await shot('c6-vod', pw);
+      await js(`vodPlay(false); vodSeek(S.vod.start + 1); 0`, pw);
+      await wait(800);
+      out.vodSeek = await js(`Math.round((S.vod.g - S.vod.start) * 10) / 10`, pw);
+      pw.close();
+      // envoi au joueur A : son écran et les notes, d'ordinateur à ordinateur
+      await js(`document.querySelector('.vod-row [data-action="vod-send"]').click(); 0`);
+      await until(`document.querySelectorAll('.vod-p').length === 2`);
+      await shot('c7-envoyer');
+      await js(`(() => { const b = [...document.querySelectorAll('.vod-p')].find(x => !/secretalmasty/.test(x.closest('label').innerText)); b.checked = false; document.querySelector('[data-action="vod-send-go"]').click(); return 1; })()`);
+      await until(`(state.data.xfers || []).length === 1`, 30000);
+      mark('coach-envoye');
+      await until(`(state.data.xfers || []).some(x => x.status === 'fini')`, 180000);
+      await js(`render(); 0`);
+      out.xferCoach = await js(`state.data.xfers.map(x => [x.name, x.status])`);
+      await shot('c8-envoye');
+      mark('coach-fini');
     } else {
-      await type('7391');
+      const A = P === 'joueurA';
+      await type(A ? '7391' : '7392');
       await until(`state.data.session && state.data.session.role === 'joueur'`);
       await waitFile('coach-pret');
-      // son accord, sur sa page Séances
       await js(`state.page = 'seances'; render(); 0`);
       await until(`!!document.querySelector('.pov-set [data-action="pov-share"]')`);
-      out.avant = await js(`document.querySelector('.pov-set').innerText.replace(/\\s+/g, ' ').trim().slice(0, 80)`);
       await js(`document.querySelector('.pov-set [data-action="pov-share"]').click(); 0`);
-      await until(`state.data.pov && state.data.pov.share && state.data.pov.live`, 60000);
-      out.carte = await js(`document.querySelector('.pov-set').innerText.replace(/\\s+/g, ' ').trim()`);
-      await shot('p3-joueur-seances');
-      await waitFile('coach-regarde');
-      await until(`state.data.pov.watched && !!document.querySelector('.pov-banner')`);
-      out.bandeau = await js(`document.querySelector('.pov-banner').innerText.replace(/\\s+/g, ' ').trim()`);
-      await shot('p4-joueur-bandeau');
-      await js(`document.querySelector('.pov-banner [data-action="pov-stop"]').click(); 0`);
-      await until(`!state.data.pov.watched && !document.querySelector('.pov-banner') && state.data.pov.stopped`, 30000);
-      out.apresCoupure = true;
-      out.reprendre = await js(`!!document.querySelector('.pov-set [data-action="pov-resume"]')`);
-      mark('joueur-a-coupe');
-      await waitFile('coach-ferme');
-      // il coupe le partage : plus dans la liste du coach
-      await js(`document.querySelector('.pov-set [data-action="pov-share"]').click(); 0`);
-      await until(`!state.data.pov.share && !state.data.pov.live`);
-      out.coupe = true;
-      mark('joueur-fini');
+      await until(`state.data.pov && state.data.pov.share`);
+      if (!A) { // le joueur B veut aussi envoyer le son (sur ce Linux de test : pas de son, l'image part quand même)
+        await until(`!!document.querySelector('[data-action="pov-audio"]')`);
+        await js(`document.querySelector('[data-action="pov-audio"]').click(); 0`);
+        await until(`state.data.pov.audio`);
+        await shot('b1-son');
+      }
+      await until(`state.data.pov.live`, 60000);
+      await waitFile('coach-vu');
+      if (A) {
+        await waitFile('coach-envoye');
+        await until(`(state.data.xfers || []).some(x => x.status === 'attente')`, 30000);
+        await js(`render(); 0`);
+        await until(`!!document.querySelector('[data-action="vod-accept"]')`);
+        out.offre = await js(`document.querySelector('.vod-card').innerText.replace(/\\s+/g, ' ').trim().slice(0, 200)`);
+        await shot('a1-offre');
+        await js(`document.querySelector('[data-action="vod-accept"]').click(); 0`);
+        await until(`(state.data.vods || []).some(v => v.received)`, 180000);
+        await js(`render(); 0`);
+        out.recu = await js(`state.data.vods.filter(v => v.received).map(v => ({ bytes: v.bytes, players: v.players.map(p => p.name), notes: v.notes }))`);
+        await shot('a2-recu');
+        await js(`document.querySelector('.vod-card [data-action="vod-open"]').click(); 0`);
+        const pw = await findWin(/^Partie perso du /);
+        await until(`S.vod && S.tiles.size === 1`, 20000, pw);
+        await js(`vodPlay(true); 0`, pw);
+        await wait(2500);
+        out.vodJoueur = await js(`({ ct: [...S.tiles.values()][0].v.currentTime, w: [...S.tiles.values()][0].v.videoWidth, notes: (S.notes[String(S.game)] || []).map(n => n.text), moment: !document.getElementById('moment').hidden })`, pw);
+        await shot('a3-vod', pw);
+        pw.close();
+        mark('joueurA-recu');
+      }
+      await waitFile('coach-fini');
     }
   } catch (e) {
     out.exception = e.message;
-    try { out.etat = await js(`JSON.stringify({ pov: state.data.pov, povLive: state.data.povLive, page: state.page })`); } catch (x) { /* fenêtre fermée */ }
-    mark('echec-' + process.env.PHASE);
+    try { out.etat = await js(`JSON.stringify({ pov: state.data.pov, povLive: (state.data.povLive || []).length, xfers: state.data.xfers, vods: (state.data.vods || state.data.povVods || []).length, page: state.page })`); } catch (x) { /* fenêtre fermée */ }
+    for (const w of BrowserWindow.getAllWindows()) { try { if (/Écrans en direct|Partie perso/.test(w.getTitle())) out['fenetre_' + w.getTitle().slice(0, 12)] = await js(`JSON.stringify([...S.tiles.values()].map(t => ({ id: t.id, w: t.v.videoWidth, ct: t.v.currentTime, state: t.pc && t.pc.connectionState, clock: t.clock, enc: t.enc, audio: t.audio })))`, w); } catch (x) { /* ignoré */ } }
+    mark('echec-' + P);
   }
-  fs.writeFileSync(path.join(dir, 'resultat-' + process.env.PHASE + '.json'), JSON.stringify(out, null, 1));
+  fs.writeFileSync(path.join(dir, 'resultat-' + P + '.json'), JSON.stringify(out, null, 1));
   app.quit();
 };

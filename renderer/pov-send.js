@@ -1,45 +1,153 @@
-// Émetteur caché, chez le joueur (1.6.77) : filme la fenêtre du jeu (sinon l'écran) quand son coach demande à voir,
-// et l'envoie en direct à l'app du coach. 1280 × 720 au plus, 30 images/s, 2,5 Mbit/s : léger pour le jeu.
-let cfg = null, pc = null, stream = null, pending = [];
+// Émetteur caché, chez le joueur (1.6.77, 1.6.78) : filme la fenêtre du jeu (sinon l'écran) quand son coach demande à
+// voir, et l'envoie en direct à l'app du coach.
+// 1.6.78 : 1080p, priorité à la netteté (minimap, chiffres), débit de départ élevé (pas de flou au début), jusqu'à
+// 6 Mbit/s, H.264 en premier (encodeur de la carte graphique quand il existe : le jeu garde ses FPS), qualité réduite
+// quand le coach le regarde en petit (mosaïque), son du jeu en option, et un canal d'infos avec l'app du coach
+// (chrono de la partie, qualité, encodeur utilisé).
+let cfg = {}, pc = null, stream = null, pending = [], sender = null, dc = null, level = 'high', statT = null, last = null;
 const log = (s, d) => window.pov.state(s, d);
+const send = o => { try { if (dc && dc.readyState === 'open') dc.send(JSON.stringify(o)); } catch (e) { /* canal fermé */ } };
 
 function stop(reason) {
+  clearInterval(statT);
   if (pc) { try { pc.close(); } catch (e) { /* déjà fermée */ } }
-  pc = null;
+  pc = null; sender = null; dc = null; last = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
   pending = [];
   log('idle', reason || '');
 }
 
-async function start() {
-  stop('restart');
+// H.264 d'abord (profil de base, le plus souvent accéléré par la carte graphique), puis VP8, VP9, AV1
+function preferH264(tr) {
+  const rank = c => {
+    const m = c.mimeType.toLowerCase(), f = c.sdpFmtpLine || '';
+    if (m === 'video/h264') return /packetization-mode=1/.test(f) ? (/profile-level-id=42e0/.test(f) ? 0 : 1) : 2;
+    return { 'video/vp8': 3, 'video/vp9': 4, 'video/av1': 5 }[m] || 6;
+  };
+  for (const caps of [RTCRtpSender.getCapabilities && RTCRtpSender.getCapabilities('video'), RTCRtpReceiver.getCapabilities('video')]) {
+    try { if (caps) { tr.setCodecPreferences(caps.codecs.slice().sort((a, b) => rank(a) - rank(b))); return; } } catch (e) { /* liste refusée : la suivante */ }
+  }
+}
+
+// Réglages de la réponse du coach : débit de départ (sinon le navigateur part de 0,3 Mbit/s et l'image reste floue
+// plusieurs secondes) et son en stéréo, en bonne qualité.
+function tuneSdp(sdp) {
+  const lines = sdp.split('\r\n');
+  let kind = '';
+  const vpts = new Set(), apts = new Set(), fmtp = new Set();
+  for (const l of lines) {
+    if (l.startsWith('m=')) kind = l.slice(2, 7);
+    let m = /^a=rtpmap:(\d+) (H264|VP8|VP9|AV1)\/90000/i.exec(l);
+    if (m && kind === 'video') vpts.add(m[1]);
+    m = /^a=rtpmap:(\d+) opus\//i.exec(l);
+    if (m && kind === 'audio') apts.add(m[1]);
+    m = /^a=fmtp:(\d+) /.exec(l);
+    if (m) fmtp.add(m[1]);
+  }
+  const vx = `x-google-start-bitrate=${cfg.startKbps || 3500};x-google-min-bitrate=600;x-google-max-bitrate=${Math.round((cfg.bps || 6e6) / 1000)}`;
+  const ax = 'stereo=1;sprop-stereo=1;maxaveragebitrate=128000';
+  const out = [];
+  for (const l of lines) {
+    let m = /^a=fmtp:(\d+) (.*)$/.exec(l);
+    if (m && vpts.has(m[1])) { out.push(`${l};${vx}`); continue; }
+    if (m && apts.has(m[1])) { out.push(`${l};${ax}`); continue; }
+    out.push(l);
+    m = /^a=rtpmap:(\d+) /.exec(l);
+    if (m && !fmtp.has(m[1])) {
+      if (vpts.has(m[1])) out.push(`a=fmtp:${m[1]} ${vx}`);
+      if (apts.has(m[1])) out.push(`a=fmtp:${m[1]} ${ax}`);
+    }
+  }
+  return out.join('\r\n');
+}
+
+async function setQuality(l) {
+  level = l === 'low' ? 'low' : 'high';
+  if (!sender) return;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: cfg.sourceId, maxWidth: cfg.w || 1280, maxHeight: cfg.h || 720, maxFrameRate: cfg.fps || 30 } }
-    });
-  } catch (e) { log('error', 'capture : ' + e.message); return; }
+    const p = sender.getParameters();
+    if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    const hi = level === 'high';
+    Object.assign(p.encodings[0], { maxBitrate: hi ? cfg.bps || 6e6 : cfg.lowBps || 1.8e6, maxFramerate: cfg.fps || 30, scaleResolutionDownBy: hi ? 1 : cfg.lowScale || 1.5 });
+    p.degradationPreference = 'maintain-resolution';
+    await sender.setParameters(p);
+  } catch (e) { /* réglages par défaut */ }
+}
+
+// image (et son si demandé) : la fenêtre du jeu, sinon l'écran
+async function capture(audio) {
+  const max = { width: { max: cfg.w || 1920 }, height: { max: cfg.h || 1080 }, frameRate: { max: cfg.fps || 30 } };
+  let why = '';
+  if (audio) {
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: max, audio: true });
+      const vt = s.getVideoTracks()[0];
+      if (vt) await vt.applyConstraints(max).catch(() => {});
+      if (s.getAudioTracks().length) return { s, why: '' };
+      why = 'aucun son reçu';
+      s.getTracks().forEach(t => t.stop());
+    } catch (e) { why = e.message || 'son indisponible'; }
+  }
+  const s = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: cfg.sourceId, maxWidth: cfg.w || 1920, maxHeight: cfg.h || 1080, maxFrameRate: cfg.fps || 30 } }
+  });
+  return { s, why: audio ? why || 'son indisponible' : '' };
+}
+
+// l'encodeur réellement utilisé, la taille et le débit envoyés (affichés chez le coach)
+async function stats() {
+  if (!pc) return;
+  try {
+    const r = await pc.getStats();
+    let o = null, codec = '';
+    r.forEach(x => { if (x.type === 'outbound-rtp' && x.kind === 'video') o = x; });
+    if (!o) return;
+    r.forEach(x => { if (x.id === o.codecId) codec = (x.mimeType || '').split('/')[1] || ''; });
+    const now = performance.now();
+    const kbps = last ? Math.round(((o.bytesSent - last.b) * 8) / (now - last.t)) : 0;
+    last = { b: o.bytesSent, t: now };
+    send({ type: 'enc', codec, impl: o.encoderImplementation || '', hw: !!o.powerEfficientEncoder, w: o.frameWidth || 0, h: o.frameHeight || 0, fps: Math.round(o.framesPerSecond || 0), kbps, level });
+  } catch (e) { /* stats indisponibles */ }
+}
+
+async function start(audio) {
+  stop('restart');
+  let cap;
+  try { cap = await capture(audio); } catch (e) { log('error', 'capture : ' + e.message); return; }
+  stream = cap.s;
   pc = new RTCPeerConnection(window.POV_RTC);
-  const track = stream.getVideoTracks()[0];
-  try { track.contentHint = 'motion'; } catch (e) { /* ancien Chromium */ }
-  const sender = pc.addTrack(track, stream);
+  dc = pc.createDataChannel('info', { ordered: true });
+  dc.onopen = () => { send({ type: 'audio', on: !!stream.getAudioTracks().length, why: cap.why }); stats(); };
+  dc.onmessage = e => { try { const m = JSON.parse(e.data); if (m.type === 'quality') setQuality(m.level); } catch (x) { /* ignoré */ } };
+  const vt = stream.getVideoTracks()[0];
+  try { vt.contentHint = 'detail'; } catch (e) { /* ancien Chromium */ }
+  const tr = pc.addTransceiver(vt, { direction: 'sendonly', streams: [stream] });
+  sender = tr.sender;
+  preferH264(tr);
+  const at = stream.getAudioTracks()[0];
+  if (at) { try { at.contentHint = 'music'; } catch (e) { /* ignoré */ } pc.addTransceiver(at, { direction: 'sendonly', streams: [stream] }); }
   pc.onicecandidate = e => { if (e.candidate) window.pov.signal('ice', e.candidate.toJSON()); };
   pc.onconnectionstatechange = () => log(pc ? pc.connectionState : 'closed');
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
-  // débit plafonné : le jeu garde la main sur la connexion du joueur
-  try { const p = sender.getParameters(); p.encodings = [Object.assign({}, (p.encodings || [])[0], { maxBitrate: cfg.bps || 2500000, maxFramerate: cfg.fps || 30 })]; await sender.setParameters(p); } catch (e) { /* débit par défaut */ }
+  await setQuality(level);
   window.pov.signal('offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
-  log('offering');
+  statT = setInterval(stats, 3000);
+  log('offering', cap.why ? 'son : ' + cap.why : '');
 }
 
-window.pov.onInit(c => { cfg = c; });
+window.pov.onInit(c => { cfg = Object.assign({}, c); });
+window.pov.onGame && window.pov.onGame(g => send({ type: 'clock', t: g.t, at: Date.now() }));
 window.pov.onSignal(async m => {
   try {
-    if (m.kind === 'watch') { if (m.sourceId) cfg = Object.assign({}, cfg, { sourceId: m.sourceId }); await start(); }
-    else if (m.kind === 'answer' && pc) {
-      await pc.setRemoteDescription(m.data);
+    if (m.kind === 'watch') {
+      if (m.sourceId) cfg.sourceId = m.sourceId;
+      level = m.data && m.data.q === 'low' ? 'low' : 'high';
+      await start(!!m.audio);
+    } else if (m.kind === 'answer' && pc) {
+      await pc.setRemoteDescription({ type: m.data.type, sdp: tuneSdp(m.data.sdp) });
       for (const c of pending) await pc.addIceCandidate(c).catch(() => {});
       pending = [];
     } else if (m.kind === 'ice' && m.data) {

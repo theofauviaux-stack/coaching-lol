@@ -1639,9 +1639,16 @@ function momentsHtml() {
   const sum = `<div class="mo-sum">${lane('at10', 10)}${lane('at15', 15)}<div><span>Vision</span><b>${m.vision.placed} wards · ${m.vision.control} pink${m.vision.control > 1 ? 's' : ''}</b><em class="muted">${m.vision.killed} détruite${m.vision.killed > 1 ? 's' : ''}</em></div></div>`;
   return momentsHead(S, sub) + `
     <div class="mo-body">
-      <div>${A && S.goalsOpen ? `<div id="an-goals-box">${analysisGoalsHtml(S)}</div>` : ''}${seg}${visual}${gone}${A ? `<div id="an-thread-box">${threadHtml(S)}</div>` : ''}${!A || !mo ? sum : ''}${foot}</div>
+      <div>${A && S.goalsOpen ? `<div id="an-goals-box">${analysisGoalsHtml(S)}</div>` : ''}${seg}${visual}${gone}${A ? `<div id="an-thread-box">${threadHtml(S)}</div>` : ''}${liveNotesHtml(m)}${!A || !mo ? sum : ''}${foot}</div>
       <div class="mo-list">${m.moments.length || A ? momentsRows(S) : '<div class="empty">Aucun moment notable.</div>'}</div>
     </div>`;
+}
+// notes du coach prises pendant le direct de cette partie perso (1.6.78)
+function liveNotesHtml(m) {
+  const L = (m && m.liveNotes) || [];
+  if (!L.length) return '';
+  const f = t => { const n = Math.max(0, Math.floor(t)); return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
+  return `<div class="mo-live"><h4>${icon('target', 14)} Notes du coach pendant le direct</h4>${L.map(n => `<div class="mo-ln"><b>${n.approx ? '≈' : ''}${f(n.t)}</b><span>${esc(n.text)}</span></div>`).join('')}</div>`;
 }
 // ---- envoi au coach (joueur) : choix des vidéos et commentaires
 function sendPicks() {
@@ -1936,7 +1943,7 @@ function pageSeances() {
   }).join('');
   return `<div class="row"><h1>Séances</h1><span class="spacer"></span>${tabs}${canEdit() ? `<button class="btn primary" data-action="new-session">${icon('plus', 16)} Nouvelle séance</button>` : ''}</div>
     <div class="sub">${canEdit() ? 'Pour chaque séance : l\'axe travaillé, les exercices, un indicateur à suivre et une cible. Le joueur remplit sa fiche une fois les exercices faits.' : 'Tes séances, les exercices à faire et ta fiche à remplir une fois qu\'ils sont faits.'}</div>
-    ${isPlayerSpace() ? povCard() : ''}
+    ${isPlayerSpace() ? povCard() + vodCard() : ''}
     ${cards || `<div class="empty">${canEdit() ? 'Aucune séance pour ce joueur. Crée la première après votre prochain échange.' : 'Pas encore de séance.'}</div>`}`;
 }
 function fmtDelta(v, f) {
@@ -2630,19 +2637,78 @@ const POVL = () => D().povLive || [];
 function povSection() {
   const list = POVL();
   if (!list.length) return '';
-  const mins = x => (x.info && x.info.since ? Math.max(0, Math.floor((Date.now() - x.info.since) / 60e3)) + ' min' : 'en cours');
+  const mins = x => (x.since ? Math.max(0, Math.floor((Date.now() - x.since) / 60e3)) + ' min' : 'en cours');
+  const card = x => `<div class="pov-card ${x.watching ? 'on' : ''}">${x.champ ? splashImg(x.champ, 0, 'pov-bg') : ''}
+      <div class="pov-top"><span class="pov-live"><i></i>EN PARTIE</span><span class="pov-mode">Perso${x.size && x.size !== '0v0' ? ' · ' + esc(x.size) : ''}</span></div>
+      <div class="pov-who">${x.champ ? img(x.champ, 'pov-face') : `<span class="pov-face">${icon('players', 18)}</span>`}<div><b>${esc(x.name)}</b><span>${x.champ ? champ(x.champ) + ' · ' : ''}${esc(x.role || '')}${x.role ? ' · ' : ''}${mins(x)}</span></div></div>
+      <button class="btn ${x.watching ? '' : 'primary'} pov-go" data-action="pov-open" data-id="${esc(x.playerId)}">${icon('video', 15)} ${x.watching ? 'Tu regardes · ramener la fenêtre' : 'Voir son écran'}</button></div>`;
+  // regroupés par partie : même identifiant de partie côté client LoL
+  const games = [];
+  for (const x of list) { let g = games.find(y => y.id === x.gameId); if (!g) games.push(g = { id: x.gameId, players: [] }); g.players.push(x); }
+  const solo = games.filter(g => g.players.length === 1).map(g => g.players[0]);
+  const multi = games.filter(g => g.players.length > 1);
   return `<section class="pov-sec"><h2>${icon('video', 17)} Écrans en direct <span class="pov-cnt"><i></i>${list.length} en partie personnalisée</span></h2>
-    <div class="pov-cards">${list.map(x => `<div class="pov-card ${x.watching ? 'on' : ''}">${x.info.champ ? splashImg(x.info.champ, 0, 'pov-bg') : ''}
-      <div class="pov-top"><span class="pov-live"><i></i>EN PARTIE</span><span class="pov-mode">Perso${x.info.size && x.info.size !== '0v0' ? ' · ' + esc(x.info.size) : ''}</span></div>
-      <div class="pov-who">${x.info.champ ? img(x.info.champ, 'pov-face') : `<span class="pov-face">${icon('players', 18)}</span>`}<div><b>${esc(x.name)}</b><span>${x.info.champ ? champ(x.info.champ) + ' · ' : ''}${esc(x.role || '')}${x.role ? ' · ' : ''}${mins(x)}</span></div></div>
-      <button class="btn ${x.watching ? '' : 'primary'} pov-go" data-action="pov-open" data-id="${esc(x.playerId)}">${icon('video', 15)} ${x.watching ? 'Tu regardes · ramener la fenêtre' : 'Voir son écran'}</button></div>`).join('')}</div>
-    <div class="pov-note">${icon('info', 14)} Seuls les joueurs qui l'ont accepté apparaissent ici, et seulement en partie personnalisée (jamais en classée).</div></section>`;
+    ${multi.map(g => `<div class="pov-game"><div class="pov-ghead"><b>${icon('players', 15)} Même partie · ${g.players.length} de tes joueurs</b><span class="muted small">Perso${g.players[0].size && g.players[0].size !== '0v0' ? ' ' + esc(g.players[0].size) : ''} · depuis ${mins(g.players[0])}</span><span class="spacer"></span>
+      <button class="btn primary" data-action="pov-open-game" data-id="${esc(g.players[0].playerId)}">${icon('dashboard', 15)} Tout voir (mosaïque)</button></div>
+      <div class="pov-cards">${g.players.map(card).join('')}</div></div>`).join('')}
+    ${solo.length ? `<div class="pov-cards">${solo.map(card).join('')}</div>` : ''}
+    <div class="pov-note">${icon('info', 14)} Seuls les joueurs qui l'ont accepté apparaissent ici, et seulement en partie personnalisée (jamais en classée). Les joueurs d'une même partie s'ouvrent ensemble.</div></section>`;
+}
+// directs enregistrés (multi-VOD) : sur cet ordinateur, jamais sur le serveur
+const humanSize = n => (n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(n / 1e6)) + ' Mo');
+const durTxt = s => (s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') : Math.max(1, Math.round(s / 60)) + ' min');
+function vodFaces(v) { return `<div class="vod-faces">${v.players.slice(0, 5).map(p => (p.champ ? img(p.champ, 'vod-face') : `<span class="vod-face">${icon('players', 14)}</span>`)).join('')}</div>`; }
+function vodSection() {
+  const vods = (D().povVods || []).filter(v => !v.received);
+  if (!vods.length) return '';
+  const X = D().xfers || [];
+  const st = { attente: 'en attente', en_cours: 'envoi', pause: 'en pause', fini: 'reçu', refuse: 'refusé', annule: 'annulé' };
+  return `<section class="pov-sec"><h2>${icon('folder', 17)} Directs enregistrés <span class="muted small" style="font-weight:500">sur cet ordinateur · ${esc(D().vodWhere || 'Vidéos › Coaching LoL › Directs')}</span></h2>
+    <div class="vod-list">${vods.slice(0, 8).map(v => {
+      const xs = X.filter(x => x.vodId === v.id && x.status !== 'annule');
+      return `<div class="vod-row">${vodFaces(v)}<div class="vod-main"><b>Partie perso du ${dateTimeFr(v.date)}</b>
+        <span class="muted small">${esc(v.players.map(p => p.name).join(', '))} · ${durTxt(v.duration)} · ${humanSize(v.bytes)}${v.notes ? ` · ${v.notes} note${v.notes > 1 ? 's' : ''}` : ''}</span>
+        ${xs.length ? `<span class="vod-xfs">${xs.map(x => `<span class="chip ${x.status === 'fini' ? 'accent' : ''}">${esc(x.name)} · ${x.status === 'en_cours' ? Math.round(x.progress * 100) + ' %' : st[x.status]}${['attente', 'en_cours', 'pause'].includes(x.status) ? ` <button class="vod-x" data-action="vod-cancel" data-id="${x.id}" data-tip="Annuler l'envoi">×</button>` : ''}</span>`).join('')}</span>` : ''}</div>
+        <button class="btn primary" data-action="vod-open" data-id="${esc(v.id)}">${icon('play', 14)} Revoir</button>
+        <button class="btn" data-action="vod-send" data-id="${esc(v.id)}" data-tip="D'ordinateur à ordinateur : rien ne passe par le serveur">${icon('send', 14)} Envoyer</button>
+        <button class="icon-btn" data-action="vod-folder" data-id="${esc(v.id)}" data-tip="Ouvrir le dossier">${icon('folder', 16)}</button>
+        <button class="icon-btn" data-action="vod-delete" data-id="${esc(v.id)}" data-tip="Supprimer de cet ordinateur">${icon('trash', 16)}</button></div>`;
+    }).join('')}</div></section>`;
+}
+function openVodSend(id) {
+  const v = (D().povVods || []).find(x => x.id === id);
+  if (!v) return;
+  const known = v.players.filter(p => (D().players || []).some(q => q.id === p.playerId));
+  openModal(`<div class="mo-head"><h2>${icon('send', 17)} Envoyer la partie</h2><span class="spacer"></span><button class="icon-btn" data-action="close-modal">${icon('close', 18)}</button></div>
+    <div class="vod-send"><p class="muted small">La vidéo part directement de ton ordinateur à celui du joueur, sans passer par le serveur. Il la reçoit quand il clique sur « Recevoir » ; vos deux apps doivent être ouvertes pendant l'envoi (reprise automatique si ça coupe).</p>
+    ${known.map(p => `<label class="vod-pick"><input type="checkbox" class="vod-p" value="${esc(p.playerId)}" checked>${p.champ ? img(p.champ, 'vod-face') : ''}<b>${esc(p.name)}</b><span class="muted small">son écran et tes notes</span></label>`).join('') || '<div class="empty">Aucun de tes joueurs dans cette partie.</div>'}
+    <label class="vod-pick"><input type="checkbox" id="vod-all"><span>Envoyer aussi <b>les écrans des autres joueurs</b> de la partie (multi-VOD, ${humanSize(v.bytes)})</span></label>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-action="close-modal">Annuler</button><button class="btn primary" data-action="vod-send-go" data-id="${esc(v.id)}">${icon('send', 15)} Envoyer</button></div></div>`);
+}
+// chez le joueur : vidéos proposées et reçues
+function vodCard() {
+  const offers = D().xfers || [], got = (D().vods || []).filter(v => v.received);
+  if (!offers.length && !got.length) return '';
+  return `<section class="pov-set vod-card"><span class="th-bg" style="--c:#c3ec7f" aria-hidden="true"><i></i>${icon('play', 160)}</span>
+    <div class="pov-row"><span class="tr-ico" style="--c:#c3ec7f">${icon('play', 18)}</span><div><b>Vidéos de ton coach</b><span>Tes parties perso enregistrées par ton coach, avec ses notes</span></div></div>
+    ${offers.map(x => `<div class="vod-row">${icon('video', 18)}<div class="vod-main"><b>${esc(x.title)}</b><span class="muted small">${x.all ? 'tous les écrans de la partie' : 'ton écran'}${x.notes ? ` · ${x.notes} note${x.notes > 1 ? 's' : ''} du coach` : ''} · ${humanSize(x.bytes)}</span>
+      ${x.status === 'attente' ? '' : `<div class="vod-bar"><i style="width:${Math.round(x.progress * 100)}%"></i></div><span class="muted tiny">${x.err ? esc(x.err) : x.waiting ? 'En attente de l\'app de ton coach : elle doit être ouverte.' : 'Réception… ' + Math.round(x.progress * 100) + ' %'} · garde l'app ouverte</span>`}</div>
+      ${x.status === 'attente' ? `<button class="btn primary" data-action="vod-accept" data-id="${x.id}">${icon('download', 14)} Recevoir</button><button class="btn ghost" data-action="vod-refuse" data-id="${x.id}">Refuser</button>` : ''}</div>`).join('')}
+    ${got.map(v => `<div class="vod-row">${vodFaces(v)}<div class="vod-main"><b>Partie perso du ${dateTimeFr(v.date)}</b><span class="muted small">${durTxt(v.duration)} · ${humanSize(v.bytes)}${v.notes ? ` · ${v.notes} note${v.notes > 1 ? 's' : ''} du coach` : ''}</span></div>
+      <button class="btn primary" data-action="vod-open" data-id="${esc(v.id)}">${icon('play', 14)} Revoir</button><button class="icon-btn" data-action="vod-folder" data-id="${esc(v.id)}" data-tip="Ouvrir le dossier">${icon('folder', 16)}</button><button class="icon-btn" data-action="vod-delete" data-id="${esc(v.id)}" data-tip="Supprimer de cet ordinateur">${icon('trash', 16)}</button></div>`).join('')}
+  </section>`;
 }
 // bandeau du joueur : son coach regarde
 function povBanner() {
   const v = D().pov;
   if (!v || !v.watched) return '';
   return `<div class="pov-banner"><span class="pov-dot"></span><span><b>Ton coach regarde ton écran</b> · partie personnalisée</span><span class="spacer"></span><button class="btn" data-action="pov-stop">Couper</button></div>`;
+}
+function povAudioOpt(v) {
+  return `<div class="pov-sub"><div class="pov-row"><span class="tr-ico" style="--c:#c3ec7f">${icon('waves', 16)}</span><div><b>Partager aussi le son du jeu</b><span>Désactivé par défaut</span></div>
+    <button class="pov-tg ${v.audio ? 'on' : ''}" data-action="pov-audio" data-v="${v.audio ? '0' : '1'}" role="switch" aria-checked="${v.audio}" aria-label="Partager aussi le son du jeu"></button></div>
+    <div class="pov-warn">${icon('alert', 15)} Tout le son de ton ordinateur part avec l'image, <b>Discord compris</b> : ton coach entend ton vocal.</div>
+    ${v.audioOk ? '' : `<div class="pov-note">${v.mac ? 'Ton Mac a besoin de macOS 13 ou plus pour envoyer le son : l\'image partira sans le son.' : 'Sur cet ordinateur, l\'image part sans le son.'}</div>`}</div>`;
 }
 // carte du joueur (page Séances) : son accord, l'autorisation de macOS
 function povCard() {
@@ -2655,12 +2721,12 @@ function povCard() {
     <div class="pov-row"><span class="tr-ico" style="--c:#69c3d8">${icon('video', 18)}</span><div><b>Ton écran en partie personnalisée</b><span>Pour que ton coach suive tes parties perso en direct</span></div>
       <button class="pov-tg ${v.share ? 'on' : ''}" data-action="pov-share" data-v="${v.share ? '0' : '1'}" role="switch" aria-checked="${v.share}" aria-label="Mon coach peut voir mon écran en partie personnalisée"></button></div>
     <p>Pendant tes parties personnalisées, ton coach peut ouvrir ton écran depuis son app, comme un stream : la fenêtre du jeu seulement, sans le son, en direct de ton ordinateur au sien. Jamais en classée ni en normale. Tu vois quand il regarde, et tu peux couper à tout moment.</p>
-    ${v.share ? (v.live ? (v.stopped ? `<div class="pov-warn">${icon('alert', 15)} Partage coupé pour cette partie.<button class="btn" data-action="pov-resume">Remettre le partage</button></div>` : `<div class="pov-ok">${icon('radio', 15)} En partie personnalisée : ton coach te voit dans « En direct »</div>`) : '') + (v.err && v.err !== 'noperm' && !v.live ? `<div class="pov-warn">${icon('alert', 15)} Le serveur ne répond pas encore pour le partage (${esc(v.err)}). Nouvel essai chaque minute.</div>` : '') + perm : ''}
+    ${v.share ? (v.live ? (v.stopped ? `<div class="pov-warn">${icon('alert', 15)} Partage coupé pour cette partie.<button class="btn" data-action="pov-resume">Remettre le partage</button></div>` : `<div class="pov-ok">${icon('radio', 15)} En partie personnalisée : ton coach te voit dans « En direct »</div>`) : '') + (v.err && v.err !== 'noperm' && !v.live ? `<div class="pov-warn">${icon('alert', 15)} Le serveur ne répond pas encore pour le partage (${esc(v.err)}). Nouvel essai chaque minute.</div>` : '') + perm + povAudioOpt(v) : ''}
   </section>`;
 }
 function pageDirect() {
   const L = LIVE();
-  const head = '<h1>En direct</h1><div class="sub">Les parties classées Solo/Duo en cours de tes joueurs, avec leurs adversaires. Vérification automatique chaque minute.</div>' + povSection();
+  const head = '<h1>En direct</h1><div class="sub">Les parties classées Solo/Duo en cours de tes joueurs, avec leurs adversaires. Vérification automatique chaque minute.</div>' + povSection() + vodSection();
   if (!L || !L.enabled) return head + `<div class="empty">Ajoute ta clé API Riot dans Paramètres › Général pour voir les parties en direct.</div>`;
   const games = L.games || [];
   const status = `<div class="lv-status"><span class="dot ${L.error ? 'err' : 'on'}"></span><span>${L.error ? 'Dernière vérification impossible : ' + esc(L.error) : L.checkedAt ? 'Vérifié ' + esc(ago(L.checkedAt)) : 'Première vérification en cours…'}</span><span class="spacer"></span><button class="btn" data-action="live-refresh">${icon('sync', 15)} Vérifier maintenant</button></div>`;
@@ -3224,6 +3290,24 @@ document.addEventListener('click', async e => {
     case 'pov-resume': apply(await window.api.povResume()); break;
     case 'pov-perm': await window.api.povPerm(); break;
     case 'pov-open': apply(await window.api.povOpen(el.dataset.id)); break;
+    case 'pov-open-game': apply(await window.api.povOpenGame(el.dataset.id)); break;
+    case 'pov-audio': apply(await window.api.povAudio(el.dataset.v === '1')); break;
+    case 'vod-open': apply(await window.api.vodOpen(el.dataset.id)); break;
+    case 'vod-folder': apply(await window.api.vodFolder(el.dataset.id)); break;
+    case 'vod-delete': apply(await window.api.vodDelete(el.dataset.id)); break;
+    case 'vod-send': openVodSend(el.dataset.id); break;
+    case 'vod-send-go': {
+      const ids = [...document.querySelectorAll('.vod-p:checked')].map(x => x.value);
+      el.disabled = true;
+      el.innerHTML = '<span class="spinner"></span> Préparation…';
+      const r = await window.api.vodOffer({ vodId: el.dataset.id, playerIds: ids, all: !!($('#vod-all') && $('#vod-all').checked) });
+      if (r && r.ok) closeModal();
+      apply(r);
+      break;
+    }
+    case 'vod-cancel': apply(await window.api.vodCancel(el.dataset.id)); break;
+    case 'vod-accept': apply(await window.api.vodAccept(el.dataset.id)); break;
+    case 'vod-refuse': apply(await window.api.vodRefuse(el.dataset.id)); break;
     case 'memo-sort': state.memoSort = el.dataset.v; memoAgain(); break;
     case 'memo-role': state.memoRole = el.dataset.v; state.memoRef = null; if (state.memoSort !== 'nom') state.memoSort = null; memoAgain(); break;
     case 'memo-q-clear': state.memoQ = ''; memoAgain(); break;

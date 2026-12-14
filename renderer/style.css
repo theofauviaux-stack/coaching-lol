@@ -1807,3 +1807,32 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .pov-tg.on::after { left: 22px; background: #0d1113; }
 .pov-ok { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent); margin-top: 6px; }
 .pov-warn { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #f0a35e; margin-top: 6px; flex-wrap: wrap; }
+/* ======================================== directs : parties, enregistrements, transfert (1.6.78) */
+.pov-game { border: 1px solid rgba(195, 236, 127, .25); border-radius: 14px; padding: 12px; margin-bottom: 12px; background: rgba(195, 236, 127, .03); }
+.pov-ghead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.pov-ghead b { display: inline-flex; align-items: center; gap: 7px; font: 800 14px Manrope, sans-serif; }
+.pov-sec .pov-cards + .pov-cards { margin-top: 12px; }
+.vod-list { display: flex; flex-direction: column; gap: 8px; }
+.vod-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #151a1d; position: relative; z-index: 1; }
+.vod-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.vod-main b { font: 800 13.5px Manrope, sans-serif; }
+.vod-faces { display: flex; flex: none; }
+.vod-face { width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 0 0 2px #151a1d; margin-left: -6px; display: grid; place-items: center; background: #1d2427; }
+.vod-faces > :first-child { margin-left: 0; }
+.vod-xfs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+.vod-xfs .chip { font-size: 11px; }
+.vod-x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 13px; line-height: 1; }
+.vod-bar { height: 5px; border-radius: 5px; background: #2c3438; overflow: hidden; margin: 4px 0 2px; max-width: 420px; }
+.vod-bar i { display: block; height: 100%; background: var(--accent); }
+.vod-card .vod-row { margin-top: 8px; }
+.vod-send { padding: 4px 2px; }
+.vod-send p { margin: 0 0 12px; line-height: 1.5; }
+.vod-pick { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 7px; cursor: pointer; }
+.vod-pick .vod-face { margin-left: 0; width: 26px; height: 26px; }
+.pov-sub { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.pov-sub .pov-row b { font-size: 13.5px; }
+.mo-live { margin: 10px 0; border: 1px solid rgba(240, 163, 94, .35); border-radius: 12px; padding: 10px 12px; background: rgba(240, 163, 94, .05); }
+.mo-live h4 { margin: 0 0 6px; font: 800 13px Manrope, sans-serif; display: flex; align-items: center; gap: 7px; color: #f0a35e; }
+.mo-ln { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; }
+.mo-ln:first-of-type { border-top: 0; }
+.mo-ln b { font: 800 12px Manrope, sans-serif; color: var(--accent); min-width: 40px; }

@@ -1,28 +1,135 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ddragon.leagueoflegends.com data:">
-<title>Écran du joueur</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ddragon.leagueoflegends.com data:; media-src 'self' blob: vod:">
+<title>Écrans en direct</title>
+<link rel="stylesheet" href="fonts.css">
 <style>
-  html, body { margin: 0; height: 100%; background: #0d1113; color: #e8ecea; font: 13px 'DM Sans', system-ui, sans-serif; overflow: hidden; }
-  header { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: linear-gradient(180deg, rgba(13, 17, 19, .92), rgba(13, 17, 19, 0)); transition: opacity .3s; }
-  body.idle header { opacity: 0; } body.idle:hover header { opacity: 1; }
-  header img { width: 30px; height: 30px; border-radius: 8px; }
-  header b { font: 800 15px Manrope, system-ui, sans-serif; }
-  header .sub { color: #aab2b6; font-size: 12px; }
-  .live { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 99px; background: #e5484d; color: #fff; font-weight: 800; font-size: 11px; letter-spacing: .05em; }
-  .live i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: p 1.4s infinite; }
-  .live.off { background: #3a4247; } .live.off i { animation: none; opacity: .5; }
-  @keyframes p { 50% { opacity: .3; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #0b0e10; color: #e8ecea; font: 13px 'DM Sans', system-ui, sans-serif; overflow: hidden; user-select: none; }
+  button { border: 1px solid #2c3438; border-radius: 9px; padding: 6px 11px; background: #1b2125; color: inherit; font: 600 12px 'DM Sans', system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  button:hover { background: #232a2f; } button:disabled { opacity: .45; cursor: default; }
+  button.p { background: #c3ec7f; border-color: #c3ec7f; color: #0d1113; }
+  svg { flex: none; }
   .sp { flex: 1; }
-  button { border: 0; border-radius: 9px; padding: 7px 12px; background: rgba(255, 255, 255, .1); color: inherit; font: 600 12.5px inherit; cursor: pointer; }
-  button:hover { background: rgba(255, 255, 255, .18); }
-  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-  #msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 30px; color: #aab2b6; font-size: 14px; line-height: 1.6; z-index: 1; pointer-events: none; }
-  #msg b { display: block; color: #e8ecea; font-size: 16px; margin-bottom: 4px; }
+  #bar { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 12px; background: #101417; border-bottom: 1px solid #1e2427; }
+  #bar b.t { font: 800 14px Manrope, system-ui, sans-serif; }
+  .seg { display: inline-flex; border: 1px solid #2c3438; border-radius: 9px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; background: transparent; color: #aab2b6; }
+  .seg button.on { background: #c3ec7f; color: #0d1113; }
+  #games { display: inline-flex; gap: 4px; }
+  #games button { padding: 5px 9px; font-size: 11.5px; color: #aab2b6; }
+  #games button.on { border-color: rgba(195, 236, 127, .6); color: #c3ec7f; }
+  .clock { font: 800 13px Manrope, system-ui, sans-serif; padding: 3px 9px; border-radius: 7px; background: #161b1e; border: 1px solid #2a3135; }
+  #rec { border-color: rgba(229, 72, 77, .5); color: #ff9a9d; }
+  #rec i { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
+  #rec.on { background: #e5484d; color: #fff; border-color: #e5484d; } #rec.on i { background: #fff; animation: p 1.2s infinite; }
+  #stage { position: absolute; left: 0; right: 0; top: 46px; bottom: 54px; display: grid; gap: 8px; padding: 8px; }
+  .tile { position: relative; overflow: hidden; background: #000; border-radius: 10px; border: 1px solid #1e2427; min-height: 0; min-width: 0; cursor: pointer; }
+  .tile.big { cursor: default; }
+  .tile.hl { border-color: rgba(195, 236, 127, .55); }
+  .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .tile .ov { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px 9px; background: linear-gradient(180deg, rgba(8, 10, 12, .86), rgba(8, 10, 12, 0)); z-index: 2; transition: opacity .3s; }
+  body.idle .tile .ov { opacity: 0; } body.idle .tile:hover .ov { opacity: 1; }
+  .tile .ov img { width: 26px; height: 26px; border-radius: 7px; box-shadow: 0 0 0 1.5px #c3ec7f; }
+  .tile.big .ov img { width: 32px; height: 32px; }
+  .tile .ov b { font: 800 13px Manrope, system-ui, sans-serif; display: block; white-space: nowrap; }
+  .tile.big .ov b { font-size: 15px; }
+  .tile .ov small { color: #b8c0c3; font-size: 11px; white-space: nowrap; }
+  .live { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; background: #e5484d; color: #fff; font: 800 10px Manrope, system-ui, sans-serif; letter-spacing: .05em; white-space: nowrap; }
+  .live i { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: p 1.4s infinite; }
+  .live.off { background: #3a4247; } .live.off i { animation: none; opacity: .5; }
+  .live.vod { background: #2a3a4a; } .live.vod i { animation: none; }
+  @keyframes p { 50% { opacity: .3; } }
+  .q { font-size: 10.5px; color: #c8cfd2; padding: 3px 8px; border-radius: 7px; background: rgba(13, 17, 19, .75); border: 1px solid rgba(255, 255, 255, .1); white-space: nowrap; }
+  .q b { color: #c3ec7f; } .q.warn b { color: #f0a35e; }
+  .tile:not(.big) .q { display: none; }
+  .tile .x { padding: 2px 7px; border-radius: 7px; background: rgba(13, 17, 19, .7); font-size: 14px; line-height: 1; }
+  .tile .msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: #aab2b6; font-size: 13px; line-height: 1.55; z-index: 1; pointer-events: none; }
+  .tile .msg b { display: block; color: #e8ecea; font-size: 15px; margin-bottom: 3px; }
+  .tile:not(.big) .msg { font-size: 11.5px; } .tile:not(.big) .msg b { font-size: 13px; }
+  .tile .recdot { position: absolute; right: 9px; bottom: 9px; z-index: 2; font: 800 10px Manrope, system-ui, sans-serif; color: #fff; background: #e5484d; padding: 2px 7px; border-radius: 99px; }
+  .tile .mute { position: absolute; left: 9px; bottom: 9px; z-index: 2; color: #aab2b6; background: rgba(13, 17, 19, .7); border-radius: 7px; padding: 3px 6px; display: none; }
+  .tile.big .mute { display: none !important; }
+  #notes .n > div, #notes .empty { min-width: 0; overflow-wrap: anywhere; }
+  #notes { overflow-x: hidden; background: #12171a; border: 1px solid #1e2427; border-radius: 10px; padding: 10px 11px; overflow: auto; min-height: 0; }
+  #notes h4 { margin: 0 0 6px; font: 800 12.5px Manrope, system-ui, sans-serif; display: flex; align-items: center; gap: 6px; }
+  #notes h4 span { color: #8f989d; font: 600 11px 'DM Sans', system-ui, sans-serif; }
+  #notes .n { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid #1e2427; font-size: 11.5px; line-height: 1.4; cursor: default; }
+  body.mode-vod #notes .n { cursor: pointer; } body.mode-vod #notes .n:hover { background: #161c20; }
+  #notes .n:first-of-type { border-top: 0; }
+  #notes .t { font: 800 11px Manrope, system-ui, sans-serif; color: #c3ec7f; min-width: 38px; }
+  #notes .w { color: #8f989d; }
+  #notes .empty { color: #6f787d; font-size: 11.5px; line-height: 1.5; }
+  body.mosaic #notes { display: none; }
+  body.mosaic.notes-open #notes { display: block; position: absolute; right: 8px; top: 54px; bottom: 62px; width: 280px; z-index: 5; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+  #ctl { position: absolute; left: 0; right: 0; bottom: 0; height: 54px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #101417; border-top: 1px solid #1e2427; }
+  .kbd { font: 700 10px 'DM Sans', system-ui, sans-serif; padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .25); color: #c8cfd2; }
+  #moment { border-color: rgba(195, 236, 127, .55); color: #c3ec7f; }
+  .vol { display: inline-flex; align-items: center; gap: 7px; color: #aab2b6; }
+  .vol input { width: 90px; accent-color: #c3ec7f; }
+  #tl { flex: 1; height: 26px; position: relative; cursor: pointer; display: none; }
+  body.mode-vod #tl { display: block; }
+  #tl .track { position: absolute; left: 0; right: 0; top: 11px; height: 5px; border-radius: 5px; background: #2c3438; }
+  #tl .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: #c3ec7f; }
+  #tl .knob { position: absolute; top: -4px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transform: translateX(-6px); }
+  #tl .mk { position: absolute; top: -6px; width: 9px; height: 9px; transform: translateX(-4px) rotate(45deg); background: #f0a35e; border: 1px solid #0b0e10; }
+  #tl .mk:hover::after { content: attr(data-tip); position: absolute; bottom: 14px; left: -4px; transform: rotate(-45deg); transform-origin: left bottom; white-space: nowrap; background: #12171a; border: 1px solid #2c3438; padding: 4px 7px; border-radius: 6px; font-size: 11px; color: #e8ecea; }
+  .vodonly { display: none; } body.mode-vod .vodonly { display: inline-flex; } body.mode-vod .liveonly { display: none !important; }
+  #time { font: 800 12px Manrope, system-ui, sans-serif; color: #c8cfd2; min-width: 92px; text-align: center; }
+  #pop { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); width: min(560px, 90vw); border-radius: 12px; background: rgba(16, 20, 23, .97); border: 1px solid rgba(195, 236, 127, .45); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); padding: 11px 12px; z-index: 10; display: none; }
+  #pop.on { display: block; }
+  #pop .h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #aab2b6; margin-bottom: 7px; }
+  #pop .h b { color: #c3ec7f; font: 800 13px Manrope, system-ui, sans-serif; }
+  #pop input { width: 100%; border: 1px solid #2c3438; border-radius: 8px; padding: 8px 10px; background: #0d1113; color: #e8ecea; font: 13px 'DM Sans', system-ui, sans-serif; outline: none; user-select: text; }
+  #pop input:focus { border-color: rgba(195, 236, 127, .6); }
+  #pop .f { display: flex; justify-content: space-between; margin-top: 7px; font-size: 11px; color: #8f989d; gap: 10px; }
+  #rp { position: absolute; inset: 0; z-index: 3; background: #000; display: none; }
+  #rp.on { display: block; }
+  #rp video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #rp .badge { position: absolute; left: 10px; top: 46px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: #f0a35e; color: #1a1206; font: 800 11px Manrope, system-ui, sans-serif; letter-spacing: .04em; z-index: 2; }
+  .rponly { display: none; } body.replaying .rponly { display: inline-flex; } body.replaying .norp { display: none !important; }
+  #rpbar { flex: 1; height: 5px; border-radius: 5px; background: #2c3438; position: relative; cursor: pointer; }
+  #rpbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: #f0a35e; }
+  #toast { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); background: #161b1e; border: 1px solid #2c3438; border-radius: 10px; padding: 9px 13px; z-index: 20; display: none; align-items: center; gap: 10px; box-shadow: 0 10px 26px rgba(0, 0, 0, .45); }
+  #toast.on { display: flex; }
+  #empty { position: absolute; inset: 46px 0 54px; display: none; place-items: center; text-align: center; color: #8f989d; line-height: 1.6; }
+  #empty.on { display: grid; } #empty b { color: #e8ecea; font-size: 15px; display: block; }
 </style></head>
-<body>
-  <video id="v" autoplay playsinline muted></video>
-  <div id="msg"><div><b>Connexion à son écran…</b>Son app filme la fenêtre du jeu et te l'envoie en direct.</div></div>
-  <header><img id="ico" alt="" hidden><div><b id="who">Joueur</b><div class="sub" id="info"></div></div><span class="live off" id="live"><i></i>EN DIRECT</span><span class="sp"></span><button id="fs">Plein écran</button></header>
+<body class="mode-live focus">
+  <div id="bar">
+    <b class="t" id="title">Écrans en direct</b>
+    <span id="games"></span>
+    <span class="seg"><button data-l="focus" class="on" id="l-focus"></button><button data-l="mosaic" id="l-mosaic"></button></span>
+    <span class="clock" id="clock" hidden>00:00</span>
+    <span class="sp"></span>
+    <button id="rec" class="liveonly"><i></i><span>Enregistrer la partie</span></button>
+    <button id="folder" hidden></button>
+    <button id="fs"></button>
+  </div>
+  <div id="stage"></div>
+  <div id="empty"><div><b>Aucun écran pour l'instant</b>Les joueurs en partie personnalisée apparaîtront ici.</div></div>
+  <div id="ctl">
+    <button id="play" class="vodonly" title="Lecture / pause (Espace)"></button>
+    <button id="back10" class="vodonly" title="Reculer de 10 s (←)">−10 s</button>
+    <button id="fwd10" class="vodonly" title="Avancer de 10 s (→)">+10 s</button>
+    <div id="tl"><div class="track"><span class="fill"></span><span class="knob"></span></div></div>
+    <span id="time" class="vodonly">00:00 / 00:00</span>
+    <button id="speed" class="vodonly" title="Vitesse">×1</button>
+    <button id="replay" class="liveonly norp" title="Revoir les 30 dernières secondes du joueur agrandi"></button>
+    <span class="rponly" id="rptime" style="font:800 12px Manrope,system-ui,sans-serif;color:#f0a35e;min-width:48px">−0:30</span>
+    <div id="rpbar" class="rponly"><i></i></div>
+    <button id="rppause" class="rponly"></button>
+    <button id="rpb5" class="rponly">−5 s</button>
+    <button id="rpf5" class="rponly">+5 s</button>
+    <button id="rpslow" class="rponly">Ralenti ×0,5</button>
+    <button id="rplive" class="rponly p"></button>
+    <span class="sp liveonly norp"></span>
+    <button id="moment" title="Noter ce moment (touche M)"></button>
+    <button id="notesbtn" hidden></button>
+    <span class="vol" id="vol" hidden><span id="volico"></span><input type="range" min="0" max="1" step="0.05" value="0.8" id="volr" title="Son du jeu (joueur agrandi)"></span>
+  </div>
+  <div id="pop"><div class="h"><span id="popico"></span><b id="poptime">Moment</b><span id="popwho"></span></div><input id="popin" maxlength="400" placeholder="Ce que tu as vu…"><div class="f"><span>Entrée pour enregistrer · Échap pour annuler</span><span id="pophint">rangée dans les moments clés de la partie</span></div></div>
+  <div id="toast"></div>
   <script src="pov-rtc.js"></script><script src="pov-view.js"></script>
 </body></html>
