@@ -1831,6 +1831,7 @@ body.has-ambient .db .dash-card { background: rgba(22, 27, 31, .84); backdrop-fi
 .vod-pick .vod-face { margin-left: 0; width: 26px; height: 26px; }
 .pov-sub { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
 .pov-sub .pov-row b { font-size: 13.5px; }
+.pov-sub .pov-mic { margin-top: 14px; }
 /* 1.6.84 : tout activer en un clic */
 .pov-all { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), rgba(255, 255, 255, .02)); position: relative; }
 .pov-all > div { display: flex; flex-direction: column; min-width: 0; flex: 1; }

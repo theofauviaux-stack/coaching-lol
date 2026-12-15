@@ -125,6 +125,9 @@ module.exports = async function ({ app, win, fs, path }) {
       await until(`[...S.tiles.values()].every(t => t.v.videoWidth > 0 && t.v.currentTime > 1 && t.clock && t.enc)`, 90000, vw);
       out.mosaique = await js(`[...S.tiles.values()].map(t => ({ name: t.p.name, w: t.v.videoWidth, h: t.v.videoHeight, codec: t.enc.codec, impl: t.enc.impl, level: t.enc.level, clock: Math.round(t.clock.t), audio: t.audio }))`, vw);
       await shot('c2-mosaique', vw);
+      // 1.6.85 : la voix du joueur A (son micro) arrive chez le coach
+      await until(`(() => { const t = [...S.tiles.values()].find(x => x.p.name === 'secretalmasty'); return !!(t.audio && t.stream && t.stream.getAudioTracks().length); })()`, 20000, vw);
+      out.voix = await js(`(async () => { const t = [...S.tiles.values()].find(x => x.p.name === 'secretalmasty'); const tr = t.stream.getAudioTracks()[0]; const ctx = new AudioContext(); await ctx.resume(); const an = ctx.createAnalyser(); an.fftSize = 2048; ctx.createMediaStreamSource(new MediaStream([tr])).connect(an); const buf = new Float32Array(an.fftSize); let max = 0; for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 70)); an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; max = Math.max(max, Math.sqrt(s / buf.length)); } ctx.close(); return { max: Math.round(max * 1000) / 1000, q: t.el.querySelector('.q').innerText }; })()`, vw);
       // un joueur agrandi : pleine qualité pour lui, image légère pour l'autre
       await js(`S.focus = [...S.tiles.values()].find(t => t.p.name === 'secretalmasty').id; S.layout = 'focus'; applyLayout(); 0`, vw);
       await until(`(() => { const a = S.tiles.get(S.focus), b = [...S.tiles.values()].find(t => t !== a); return a.enc && b.enc && a.enc.level === 'high' && b.enc.level === 'low' && a.enc.h > b.enc.h; })()`, 30000, vw);
@@ -190,6 +193,15 @@ module.exports = async function ({ app, win, fs, path }) {
       await until(`!!document.querySelector('.pov-set [data-action="pov-share"]')`);
       await js(`document.querySelector('.pov-set [data-action="pov-share"]').click(); 0`);
       await until(`state.data.pov && state.data.pov.share`);
+      if (A) { // 1.6.85 : le joueur A partage sa voix (micro factice de Chromium : un bip)
+        await until(`!!document.querySelector('[data-action="pov-mic"]')`);
+        await js(`document.querySelector('[data-action="pov-mic"]').click(); 0`);
+        await until(`state.data.pov.mic`);
+        out.tgMic = await js(`[...document.querySelectorAll('.pov-tg')].map(b => b.dataset.action + (b.dataset.q ? ':' + b.dataset.q : '') + '=' + b.classList.contains('on'))`);
+        await wait(800);
+        out.tgMic2 = await js(`[...document.querySelectorAll('.pov-tg')].map(b => b.dataset.action + (b.dataset.q ? ':' + b.dataset.q : '') + '=' + b.classList.contains('on'))`);
+        await shot('a1-micro');
+      }
       if (!A) { // le joueur B veut aussi envoyer le son (sur ce Linux de test : pas de son, l'image part quand même)
         await until(`!!document.querySelector('[data-action="pov-audio"]')`);
         await js(`document.querySelector('[data-action="pov-audio"]').click(); 0`);

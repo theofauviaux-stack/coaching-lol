@@ -58,7 +58,7 @@ function fakeLol(puuid, championId) {
   const t0 = Date.now();
   await Promise.all([
     launch('coach', path.join(DIR, 'coach'), fake.url),
-    launch('joueurA', path.join(DIR, 'joueurA'), fake.url, { COACHING_LOL_LCU: lolA.url, COACHING_LOL_REPLAY: lolA.url }),
+    launch('joueurA', path.join(DIR, 'joueurA'), fake.url, { COACHING_LOL_LCU: lolA.url, COACHING_LOL_REPLAY: lolA.url, COACHING_LOL_FAKE_MIC: '1' }),
     launch('joueurB', path.join(DIR, 'joueurB'), fake.url, { COACHING_LOL_LCU: lolB.url, COACHING_LOL_REPLAY: lolB.url })
   ]);
   const R = n => JSON.parse(fs.readFileSync(path.join(DIR, 'resultat-' + n + '.json'), 'utf8'));
@@ -73,6 +73,10 @@ function fakeLol(puuid, championId) {
   for (const t of rc.mosaique) { assert.ok(t.w > 0 && t.clock >= 300, 'image et chrono du jeu : ' + JSON.stringify(t)); assert.strictEqual(t.codec.toUpperCase(), 'H264', 'H.264 en premier'); }
   const b = rc.mosaique.find(t => t.name === 'Test');
   assert.ok(b.audio && b.audio.on === false, 'son demandé mais impossible sur ce système de test : l\'image part quand même');
+  const a = rc.mosaique.find(t => t.name === 'secretalmasty');
+  assert.ok(a.audio && a.audio.on && a.audio.mic, 'voix du joueur A (micro) envoyée : ' + JSON.stringify(a.audio));
+  assert.ok(rc.voix && rc.voix.max > 0.01, 'voix du joueur A entendue chez le coach : ' + JSON.stringify(rc.voix));
+  assert.ok(/voix/.test(rc.voix.q), 'ligne de qualité : ' + rc.voix.q);
   const [fa, fb] = rc.focus;
   assert.ok(fa.big && !fb.big && fa.level === 'high' && fb.level === 'low' && fa.h > fb.h, 'qualité selon la taille : ' + JSON.stringify(rc.focus));
   assert.ok(/H\.264/.test(fa.q), 'ligne de qualité : ' + fa.q);

@@ -185,7 +185,7 @@ function newPc(t) {
       if (m.type === 'clock') {
         t.clock = { t: m.t, at: Date.now() };
         if (S.rec && String(t.p.gameId) === String(S.rec.gameId) && Date.now() - (S.rec.clockAt || 0) > 5000) { S.rec.clockAt = Date.now(); window.pov.recClock({ id: S.rec.id, t: m.t, at: Date.now() }); }
-      } else if (m.type === 'enc') { t.enc = m; renderQ(t); } else if (m.type === 'audio') { t.audio = m; applyLayout(); }
+      } else if (m.type === 'enc') { t.enc = m; renderQ(t); } else if (m.type === 'audio') { t.audio = m; applyLayout(); renderQ(t); }
       else if (m.type === 'diag') { t.diag = m; diagUi(t); }
       else if (m.type === 'source') { t.src = m.kind; if (m.ok && m.kind === 'screen') toast(`${esc(t.p.name)} : la fenêtre du jeu restait noire, son app filme maintenant tout son écran.`); diagUi(t); }
       else if (m.type === 'black') { t.still = true; diagUi(t); }
@@ -231,7 +231,10 @@ function renderQ(t) {
   const where = e.hw ? 'carte graphique' : 'processeur';
   q.hidden = false;
   q.classList.toggle('warn', e.h && e.h < 700 && e.level === 'high');
-  q.innerHTML = `<b>${e.h}p</b> · ${e.fps} i/s · ${(e.kbps / 1000).toFixed(1).replace('.', ',')} Mb/s · ${esc(codec)} (${where})${e.src === 'screen' && t.src === 'screen' ? ' · écran entier' : ''}`;
+  // son reçu (1.6.85) : celui de son ordinateur, sa voix (micro), ou rien ; et pourquoi le micro manque
+  const a = t.audio || {};
+  const snd = a.on ? (a.mic && a.sys !== false ? 'son + voix' : a.mic ? 'voix seule' : 'son sans sa voix') : 'sans son';
+  q.innerHTML = `<b>${e.h}p</b> · ${e.fps} i/s · ${(e.kbps / 1000).toFixed(1).replace('.', ',')} Mb/s · ${esc(codec)} (${where})${e.src === 'screen' && t.src === 'screen' ? ' · écran entier' : ''} · ${snd}${a.micWhy ? ' (' + esc(a.micWhy) + ')' : ''}`;
   q.title = e.impl ? 'Encodeur : ' + e.impl : '';
 }
 window.pov.onSignal(async m => {

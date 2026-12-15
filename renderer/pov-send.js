@@ -20,6 +20,7 @@ function stop(reason) {
   pc = null; sender = null; dc = null; last = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
+  if (mix) { mix.tracks.forEach(t => { try { t.stop(); } catch (e) { /* déjà arrêtée */ } }); try { mix.ctx.close(); } catch (e) { /* déjà fermé */ } mix = null; }
   pending = [];
   log('idle', reason || '');
 }
@@ -85,8 +86,33 @@ async function setQuality(l) {
   } catch (e) { /* réglages par défaut */ }
 }
 
-// image (et son si demandé) : la fenêtre du jeu, sinon l'écran
-async function capture(audio) {
+// la voix du joueur (1.6.85) : son micro, mélangé au son de l'ordinateur. Le son de l'ordinateur ne contient pas sa voix
+// (seulement ce qu'il entend : le jeu, les autres sur Discord) ; sans le son de l'ordinateur, le micro seul.
+let mix = null;
+async function withMic(cap) {
+  let mic;
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({ video: false, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) { return Object.assign({}, cap, { mic: false, micWhy: e.name === 'NotAllowedError' ? 'micro refusé' : e.name === 'NotFoundError' ? 'aucun micro' : (e.message || 'micro indisponible') }); }
+  const sys = cap.s.getAudioTracks()[0];
+  const ctx = new AudioContext({ sampleRate: 48000 });
+  const dst = ctx.createMediaStreamDestination();
+  dst.channelCount = 2;
+  if (sys) ctx.createMediaStreamSource(new MediaStream([sys])).connect(dst);
+  const g = ctx.createGain(); g.gain.value = 1.2;
+  ctx.createMediaStreamSource(mic).connect(g).connect(dst);
+  try { await ctx.resume(); } catch (e) { /* déjà actif */ }
+  mix = { ctx, tracks: [...mic.getTracks(), ...(sys ? [sys] : [])] };
+  return Object.assign({}, cap, { s: new MediaStream([...cap.s.getVideoTracks(), dst.stream.getAudioTracks()[0]]), mic: true, micWhy: '' });
+}
+
+// image (et son si demandé) : la fenêtre du jeu, sinon l'écran ; puis la voix du joueur s'il l'a accepté
+async function capture(audio, mic) {
+  const c = await captureScreen(audio);
+  c.sys = !!c.s.getAudioTracks().length;
+  return mic ? withMic(c) : Object.assign(c, { mic: false, micWhy: '' });
+}
+async function captureScreen(audio) {
   const max = { width: { max: cfg.w || 1920 }, height: { max: cfg.h || 1080 }, frameRate: { max: cfg.fps || 30 } };
   let why = '';
   if (audio) {
@@ -161,7 +187,7 @@ function watchImage() {
     // toujours noir en filmant l'écran : jeu en « Plein écran » (le joueur est prévenu une fois)
     if (dark >= 8 && cfg.srcKind === 'screen' && !warned) { warned = true; log('stillblack', ''); send({ type: 'black', still: true }); }
     // image présente mais rien d'encodé : on repart sans H.264
-    if (noenc >= 6 && !triedVp8) { triedVp8 = true; noH264 = true; send({ type: 'codec', h264: false }); start(cfg.audio); }
+    if (noenc >= 6 && !triedVp8) { triedVp8 = true; noH264 = true; send({ type: 'codec', h264: false }); start(cfg.audio, cfg.mic); }
   }, 1000);
 }
 // change la source filmée sans couper la liaison (même émetteur, nouvelle piste)
@@ -183,14 +209,14 @@ async function switchSource(id) {
   watchImage();
 }
 
-async function start(audio) {
+async function start(audio, mic) {
   stop('restart');
   let cap;
-  try { cap = await capture(audio); } catch (e) { log('error', 'capture : ' + e.message); return; }
+  try { cap = await capture(audio, mic); } catch (e) { log('error', 'capture : ' + e.message); return; }
   stream = cap.s;
   pc = new RTCPeerConnection(window.POV_RTC);
   dc = pc.createDataChannel('info', { ordered: true });
-  dc.onopen = () => { send({ type: 'audio', on: !!stream.getAudioTracks().length, why: cap.why }); stats(); };
+  dc.onopen = () => { send({ type: 'audio', on: !!stream.getAudioTracks().length, why: cap.why, sys: cap.sys, mic: cap.mic, micWhy: cap.micWhy }); stats(); };
   dc.onmessage = e => { try { const m = JSON.parse(e.data); if (m.type === 'quality') setQuality(m.level); } catch (x) { /* ignoré */ } };
   const vt = stream.getVideoTracks()[0];
   try { vt.contentHint = 'detail'; } catch (e) { /* ancien Chromium */ }
@@ -216,10 +242,13 @@ window.pov.onSignal(async m => {
   try {
     if (m.kind === 'watch') {
       if (m.sourceId) { cfg.sourceId = m.sourceId; cfg.srcKind = m.srcKind || (String(m.sourceId).startsWith('window') ? 'window' : 'screen'); }
-      cfg.audio = !!m.audio; cfg.forceBlack = !!m.forceBlack;
+      cfg.audio = !!m.audio; cfg.mic = !!m.mic; cfg.forceBlack = !!m.forceBlack;
       triedScreen = false; triedVp8 = false; warned = false;
       level = m.data && m.data.q === 'low' ? 'low' : 'high';
-      await start(!!m.audio);
+      await start(cfg.audio, cfg.mic);
+    } else if (m.kind === 'sound') { // le joueur change le son ou le micro pendant que son coach regarde : l'envoi repart
+      cfg.audio = !!m.audio; cfg.mic = !!m.mic;
+      if (pc) await start(cfg.audio, cfg.mic);
     } else if (m.kind === 'source' && m.sourceId) {
       await switchSource(m.sourceId);
     } else if (m.kind === 'answer' && pc) {

@@ -49,7 +49,7 @@ const povAudioOk = () => process.platform === 'win32' || (process.platform === '
 function povViewData() {
   if (povIsPlayer()) {
     return {
-      pov: { wm: store.data.settings.povShare ? lolWindowMode() : null, win: process.platform === 'win32', share: !!store.data.settings.povShare, ranked: Object.values(povRankedOk()).some(Boolean), rq: povRankedOk(), queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
+      pov: { wm: store.data.settings.povShare ? lolWindowMode() : null, win: process.platform === 'win32', share: !!store.data.settings.povShare, ranked: Object.values(povRankedOk()).some(Boolean), rq: povRankedOk(), queue: pov.info ? pov.info.queue || 'perso' : '', audio: !!store.data.settings.povAudio, audioOk: povAudioOk(), mic: !!store.data.settings.povMic, live: pov.live, watched: pov.watched, stopped: pov.stopped, perm: povPerm(), mac: process.platform === 'darwin', err: pov.err },
       vods: vodList(), xfers: xferView(), vodWhere: vodWhere()
     };
   }
@@ -200,7 +200,7 @@ async function watchPov() {
         const src = await povSource();
         pov.display = { source: src, audio: !!store.data.settings.povAudio && povAudioOk() };
         const fakeWin = !!(process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_POV_FORCE_BLACK); // tests : fenêtre du jeu noire
-        w.webContents.send('pov:signal', { kind: 'watch', sourceId: src.id, srcKind: fakeWin ? 'window' : undefined, forceBlack: fakeWin, audio: pov.display.audio, data: m.data });
+        w.webContents.send('pov:signal', { kind: 'watch', sourceId: src.id, srcKind: fakeWin ? 'window' : undefined, forceBlack: fakeWin, audio: pov.display.audio, mic: !!store.data.settings.povMic, data: m.data });
         pov.watched = true;
         refreshView();
       } else if (pov.win && !pov.win.isDestroyed()) pov.win.webContents.send('pov:signal', m);
@@ -938,6 +938,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 // son de l'ordinateur avec l'écran (option du joueur, 1.6.78) : sur macOS 13 ou plus, ScreenCaptureKit
 if (process.platform === 'darwin') app.commandLine.appendSwitch('enable-features', 'MacLoopbackAudioForScreenShare,MacSckSystemAudioLoopbackOverride');
+// tests : micro factice de Chromium (un bip), pour vérifier que la voix du joueur arrive chez le coach
+if (process.env.COACHING_LOL_TEST && process.env.COACHING_LOL_FAKE_MIC) app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 const { spawn } = require('child_process');
 
 const REPO = 'theofauviaux-stack/coaching-lol';
@@ -4110,13 +4112,14 @@ function registerIpc() {
   });
   // tout d'un coup (1.6.84) : persos, SoloQ, Flex, 5v5 classée et son du jeu ; ou tout couper
   handle('pov:all', async on => {
-    Object.assign(store.data.settings, { povShare: !!on, povRanked: !!on, povFlex: !!on, pov5v5: !!on, povAudio: !!on });
+    Object.assign(store.data.settings, { povShare: !!on, povRanked: !!on, povFlex: !!on, pov5v5: !!on, povAudio: !!on, povMic: !!on });
     store.save();
+    if (on && process.platform === 'darwin') { try { await systemPreferences.askForMediaAccess('microphone'); } catch (e) { /* refusé */ } }
     if (on && process.platform === 'darwin' && povPerm() !== 'granted') { try { await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }); } catch (e) { /* demande de macOS */ } }
     if (!on) await povEnd('stopped');
     pov.gameAt = 0;
     refreshView();
-    return { ok: true, message: on ? 'Tout est activé : ton coach peut voir ton écran en perso, SoloQ, Flex et 5v5 classée' + (povAudioOk() ? ', avec le son du jeu.' : ' (sans le son : pas possible sur cet ordinateur).') : 'Tout est coupé : ton coach ne voit plus ton écran.' };
+    return { ok: true, message: on ? 'Tout est activé : ton coach peut voir ton écran en perso, SoloQ, Flex et 5v5 classée, et entendre ta voix' + (povAudioOk() ? ' et le son de ton ordinateur.' : ' (le son de l\'ordinateur : pas possible sur cet ordinateur).') : 'Tout est coupé : ton coach ne voit plus ton écran.' };
   });
   handle('pov:stop', async () => {
     pov.stopped = true; pov.watched = false;
@@ -4162,7 +4165,17 @@ function registerIpc() {
     const n = q === 'soloq' ? 'en SoloQ' : q === 'flex' ? 'en Flex' : 'en 5v5 classée';
     return { ok: true, message: on ? 'Ton coach pourra aussi voir ton écran ' + n + '.' : 'Plus de partage ' + n + '.' };
   });
-  handle('pov:audio', on => { store.data.settings.povAudio = !!on; store.save(); refreshView(); return { ok: true, message: on ? 'Le son du jeu partira avec l\'image (à la prochaine demande de ton coach).' : 'Son du jeu coupé.' }; });
+  // son de l'ordinateur et voix du joueur : appliqués tout de suite si le coach regarde (1.6.85 : l'envoi repart, 1 à 2 s)
+  const povAudioNow = () => { if (pov.win && !pov.win.isDestroyed() && pov.watched) { pov.display = Object.assign({}, pov.display, { audio: !!store.data.settings.povAudio && povAudioOk() }); pov.win.webContents.send('pov:signal', { kind: 'sound', audio: pov.display.audio, mic: !!store.data.settings.povMic }); } };
+  handle('pov:audio', on => { store.data.settings.povAudio = !!on; store.save(); povAudioNow(); refreshView(); return { ok: true, message: on ? 'Le son de ton ordinateur part avec l\'image.' : 'Son de l\'ordinateur coupé.' }; });
+  // ta voix (micro), mélangée au son de l'ordinateur (1.6.85) : le son de l'ordinateur ne contient pas la voix du joueur
+  handle('pov:mic', async on => {
+    let ok = true;
+    if (on && process.platform === 'darwin') { try { ok = await systemPreferences.askForMediaAccess('microphone'); } catch (e) { ok = false; } }
+    store.data.settings.povMic = !!on; store.save(); povAudioNow(); refreshView();
+    if (!ok) return { ok: false, message: 'macOS refuse le micro à Coaching LoL : Réglages Système › Confidentialité et sécurité › Micro.' };
+    return { ok: true, message: on ? 'Ton coach entend ta voix (ton micro).' : 'Micro coupé : ton coach n\'entend plus ta voix.' };
+  });
   handle('vod:open', id => vodOpen(String(id || '')));
   handle('vod:offer', o => vodOffer(o || {}));
   handle('vod:accept', id => vodAccept(id));

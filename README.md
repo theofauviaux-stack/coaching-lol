@@ -9,6 +9,13 @@ Application privée (Mac et Windows) de suivi de coaching League of Legends.
 - Tableau de bord interactif (survol des points = détail de la partie, clic = panneau de détail), forme récente, objectifs, champions, adversaires.
 - Séances de coaching avec indicateur suivi : moyenne avant et depuis la séance, cible, courbe partie par partie.
 
+## 1.6.85 : la voix du joueur
+
+- Le son de l'ordinateur ne contient pas la voix du joueur : seulement ce qu'il entend (le jeu, ses mates sur Discord). Nouvel accord **« Partager aussi ta voix (ton micro) »**. Le micro est mélangé au son de l'ordinateur, ou envoyé seul. Avertissement : le coach l'entend même s'il est muet sur Discord. « Tout activer » l'inclut.
+- Son et micro changés pendant que le coach regarde : appliqués tout de suite (l'envoi repart en 1 à 2 s).
+- Chez le coach, la ligne de qualité dit ce qui arrive : « son + voix », « voix seule », « son sans sa voix » ou « sans son », et pourquoi le micro manque.
+- Mac : texte d'autorisation du micro (NSMicrophoneUsageDescription) et demande à macOS à l'activation.
+
 ## 1.6.84 : tout accepter en un clic
 
 - Carte « Ton écran en direct » du joueur : un bouton **Tout activer** coche d'un coup les persos, la SoloQ, la Flex, la 5v5 classée et le son du jeu. L'avertissement « Discord compris » reste à côté. **Tout couper** coupe tout. Les réglages un par un restent en dessous.

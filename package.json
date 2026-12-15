@@ -1,7 +1,7 @@
 {
   "name": "coaching-lol",
   "productName": "Coaching LoL",
-  "version": "1.6.84",
+  "version": "1.6.85",
   "description": "Suivi privé de coaching League of Legends : parties SoloQ au rôle coaché, objectifs, sessions.",
   "main": "main.js",
   "author": "Theo Fauviaux",
@@ -65,7 +65,8 @@
       ],
       "identity": null,
       "extendInfo": {
-        "NSAudioCaptureUsageDescription": "Coaching LoL envoie le son du jeu à ton coach pendant tes parties personnalisées, seulement si tu l'as activé."
+        "NSAudioCaptureUsageDescription": "Coaching LoL envoie le son du jeu à ton coach pendant tes parties personnalisées, seulement si tu l'as activé.",
+        "NSMicrophoneUsageDescription": "Coaching LoL envoie ta voix à ton coach pendant les parties qu'il regarde, seulement si tu l'as activé."
       }
     },
     "afterPack": "build/signer-mac.js",

@@ -2742,16 +2742,19 @@ const povRkList = v => { const rq = v.rq || { soloq: !!v.ranked }; const n = POV
 // un seul bouton pour tout accepter (1.6.84) : persos, les 3 files classées et le son ; les réglages un par un restent dessous
 function povAllRow(v) {
   const rq = v.rq || {};
-  const all = v.share && rq.soloq && rq.flex && rq['5v5'] && v.audio;
+  const all = v.share && rq.soloq && rq.flex && rq['5v5'] && v.audio && v.mic;
   return all
-    ? `<div class="pov-all on"><span class="pov-all-ico">${icon('check', 16)}</span><div><b>Tout est activé</b><span>Persos, SoloQ, Flex, 5v5 classée et son du jeu</span></div><button class="btn" data-action="pov-all" data-v="0">Tout couper</button></div>`
-    : `<div class="pov-all"><span class="pov-all-ico">${icon('video', 16)}</span><div><b>Tout activer en un clic</b><span>Persos, SoloQ, Flex, 5v5 classée et son du jeu · le son part avec l'image, <b>Discord compris</b></span></div><button class="btn primary" data-action="pov-all" data-v="1">Tout activer</button></div>`;
+    ? `<div class="pov-all on"><span class="pov-all-ico">${icon('check', 16)}</span><div><b>Tout est activé</b><span>Persos, SoloQ, Flex, 5v5 classée, son de l'ordinateur et ta voix</span></div><button class="btn" data-action="pov-all" data-v="0">Tout couper</button></div>`
+    : `<div class="pov-all"><span class="pov-all-ico">${icon('video', 16)}</span><div><b>Tout activer en un clic</b><span>Persos, SoloQ, Flex, 5v5 classée, son de l'ordinateur et ta voix · <b>Discord et ton micro compris</b></span></div><button class="btn primary" data-action="pov-all" data-v="1">Tout activer</button></div>`;
 }
 function povAudioOpt(v) {
   return `<div class="pov-sub"><div class="pov-row"><span class="tr-ico" style="--c:#c3ec7f">${icon('waves', 16)}</span><div><b>Partager aussi le son du jeu</b><span>Désactivé par défaut</span></div>
     <button class="pov-tg ${v.audio ? 'on' : ''}" data-action="pov-audio" data-v="${v.audio ? '0' : '1'}" role="switch" aria-checked="${v.audio}" aria-label="Partager aussi le son du jeu"></button></div>
     <div class="pov-warn">${icon('alert', 15)} Tout le son de ton ordinateur part avec l'image, <b>Discord compris</b> : ton coach entend ton vocal.</div>
-    ${v.audioOk ? '' : `<div class="pov-note">${v.mac ? 'Ton Mac a besoin de macOS 13 ou plus pour envoyer le son : l\'image partira sans le son.' : 'Sur cet ordinateur, l\'image part sans le son.'}</div>`}</div>`;
+    ${v.audioOk ? '' : `<div class="pov-note">${v.mac ? 'Ton Mac a besoin de macOS 13 ou plus pour envoyer le son : l\'image partira sans le son.' : 'Sur cet ordinateur, l\'image part sans le son.'}</div>`}
+    <div class="pov-row pov-mic"><span class="tr-ico" style="--c:#f0a35e">${icon('mic', 16)}</span><div><b>Partager aussi ta voix (ton micro)</b><span>Le son de l'ordinateur ne contient pas ta voix : sans ça, ton coach entend tes mates sur Discord mais pas toi</span></div>
+    <button class="pov-tg ${v.mic ? 'on' : ''}" data-action="pov-mic" data-v="${v.mic ? '0' : '1'}" role="switch" aria-checked="${!!v.mic}" aria-label="Partager aussi ma voix"></button></div>
+    <div class="pov-warn">${icon('alert', 15)} Ton coach t'entend <b>même si tu es muet sur Discord</b>. Coupe ici si tu ne veux plus.</div></div>`;
 }
 // carte du joueur (page Séances) : son accord, l'autorisation de macOS
 function povCard() {
@@ -3350,6 +3353,7 @@ document.addEventListener('click', async e => {
     case 'pov-open-game': apply(await window.api.povOpenGame(el.dataset.id)); break;
     case 'pov-audio': apply(await window.api.povAudio(el.dataset.v === '1')); break;
     case 'pov-all': apply(await window.api.povAll(el.dataset.v === '1')); break;
+    case 'pov-mic': apply(await window.api.povMic(el.dataset.v === '1')); break;
     case 'pov-ranked': apply(await window.api.povRanked(el.dataset.v === '1', el.dataset.q || 'soloq')); break;
     case 'pov-borderless': apply(await window.api.povBorderless()); break;
     case 'vod-open': apply(await window.api.vodOpen(el.dataset.id)); break;
