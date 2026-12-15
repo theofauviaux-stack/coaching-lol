@@ -55,9 +55,27 @@ function fakeLol(puuid, championId) {
   const lolA = await fakeLol('moiA', key('LeeSin') || 64);
   const lolB = await fakeLol('moiB', key('Ahri') || 103);
 
+  // app mobile du coach (1.6.86) : le site, branché sur le faux serveur ; pros en direct envoyés « par le Mac »
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'build-mobile.js'), path.join(DIR, 'site'), fake.url, 'test']);
+  (async () => {
+    for (let i = 0; i < 200; i++) {
+      const n = (await fake.db.query(`select id from players`)).rows;
+      if (n.length) {
+        const pro = (id, team, short, role, c, champion) => ({ puuid: 'pu-' + id, teamId: 100, championId: c, champion, gameName: id, tagLine: 'EUW', pro: { id, team, short, lg: 'LEC', role } });
+        const foe = (k, c, champion) => ({ puuid: 'en-' + k, teamId: 200, championId: c, champion, gameName: 'Joueur' + k, tagLine: 'EUW' });
+        const view = { at: Date.now(), n: { Jungle: 3 }, regions: ['EUW'], live: [{ id: 'Elyoya', login: 'elyoya' }], games: [{ gameId: 777, platformId: 'EUW1', reg: 'EUW', startTime: Date.now() - 1102e3, length: 0, fetchedAt: Date.now(), teamId: 100,
+          allies: [pro('Canna', 'Karmine Corp', 'KC', 'Top', 150, 'Gnar'), pro('Elyoya', 'Movistar KOI', 'MKOI', 'Jungle', 254, 'Vi'), { puuid: 'm', teamId: 100, championId: 268, champion: 'Azir', gameName: 'Mid', tagLine: 'EUW' }, { puuid: 'a', teamId: 100, championId: 110, champion: 'Varus', gameName: 'Adc', tagLine: 'EUW' }, { puuid: 's', teamId: 100, championId: 497, champion: 'Rakan', gameName: 'Sup', tagLine: 'EUW' }],
+          enemies: [foe(1, 68, 'Rumble'), foe(2, 5, 'XinZhao'), foe(3, 61, 'Orianna'), foe(4, 145, 'Kaisa'), foe(5, 111, 'Nautilus')], bans: { allies: [], enemies: [] } }] };
+        await fake.db.query(`select coach_moments_push($1, $2)`, [TOKEN, JSON.stringify([{ playerId: n[0].id, matchId: 'pros-en-direct', date: Date.now(), data: view }])]);
+        return;
+      }
+      await new Promise(r => setTimeout(r, 500));
+    }
+  })().catch(() => {});
+
   const t0 = Date.now();
   await Promise.all([
-    launch('coach', path.join(DIR, 'coach'), fake.url),
+    launch('coach', path.join(DIR, 'coach'), fake.url, { COACHING_LOL_MOBILE_SITE: path.join(DIR, 'site'), COACHING_LOL_FAKE_API: fake.url }),
     launch('joueurA', path.join(DIR, 'joueurA'), fake.url, { COACHING_LOL_LCU: lolA.url, COACHING_LOL_REPLAY: lolA.url, COACHING_LOL_FAKE_MIC: '1' }),
     launch('joueurB', path.join(DIR, 'joueurB'), fake.url, { COACHING_LOL_LCU: lolB.url, COACHING_LOL_REPLAY: lolB.url })
   ]);
@@ -77,6 +95,16 @@ function fakeLol(puuid, championId) {
   assert.ok(a.audio && a.audio.on && a.audio.mic, 'voix du joueur A (micro) envoyée : ' + JSON.stringify(a.audio));
   assert.ok(rc.voix && rc.voix.max > 0.01, 'voix du joueur A entendue chez le coach : ' + JSON.stringify(rc.voix));
   assert.ok(/voix/.test(rc.voix.q), 'ligne de qualité : ' + rc.voix.q);
+  // app mobile du coach (1.6.86) : relié par le code du Mac, il prend l'écran du joueur A, note, pros en direct
+  const T = rc.tel;
+  assert.ok(T && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(T.code), 'code du Mac : ' + JSON.stringify(T && T.code));
+  assert.ok(T.qr, 'QR code affiché');
+  assert.deepStrictEqual(T.liste.sort(), ['Test', 'secretalmasty'], 'les deux joueurs en direct sur le téléphone');
+  assert.ok(T.image.w > 0 && T.image.t > 1, 'image du joueur A sur le téléphone : ' + JSON.stringify(T.image));
+  assert.ok(T.pris, 'l\'app Mac voit que le téléphone a pris la main sur le joueur A');
+  assert.ok(T.noteMac, 'note du téléphone rangée dans l\'app Mac : ' + JSON.stringify(T.notesMac));
+  assert.ok(/Elyoya/.test(T.pros) && /Movistar KOI/.test(T.pros) && /Voir son stream/.test(T.pros), 'pros en direct sur le téléphone : ' + T.pros);
+  assert.deepStrictEqual(T.telephones, ['iPhone'], 'téléphone listé dans Paramètres › Téléphone');
   const [fa, fb] = rc.focus;
   assert.ok(fa.big && !fb.big && fa.level === 'high' && fb.level === 'low' && fa.h > fb.h, 'qualité selon la taille : ' + JSON.stringify(rc.focus));
   assert.ok(/H\.264/.test(fa.q), 'ligne de qualité : ' + fa.q);
@@ -91,17 +119,17 @@ function fakeLol(puuid, championId) {
   assert.strictEqual(meta.gameId, '4242');
   assert.strictEqual(meta.parts.length, 2, 'un fichier par joueur');
   for (const p of meta.parts) assert.ok(fs.statSync(path.join(vroot, vdirs[0], p.file)).size > 50000 && p.wallEnd > p.wallStart, 'vidéo écrite : ' + p.file);
-  assert.ok(meta.clock.length >= 1 && meta.notes.length === 1, 'chrono et notes avec la partie');
+  assert.ok(meta.clock.length >= 1 && meta.notes.length === 2, 'chrono et notes avec la partie (la note du Mac et celle du téléphone)');
   // relecture synchronisée
   assert.ok(rc.vod.span >= 5 && rc.vod.g >= 2, 'lecture : ' + JSON.stringify(rc.vod));
   for (const t of rc.vod.tiles) assert.ok(t.w > 0 && Math.abs(t.ct - t.want) < 0.8, 'écrans synchronisés : ' + JSON.stringify(rc.vod.tiles));
-  assert.strictEqual(rc.vod.notes, 1);
+  assert.strictEqual(rc.vod.notes, 2);
   assert.ok(Math.abs(rc.vodSeek - 1) < 0.3, 'saut dans la partie : ' + rc.vodSeek);
   // transfert au joueur A : son écran seulement, intact
   assert.deepStrictEqual(rc.xferCoach, [['secretalmasty', 'fini']]);
   assert.strictEqual(ra.recu.length, 1);
   assert.deepStrictEqual(ra.recu[0].players, ['secretalmasty'], 'son écran seulement');
-  assert.strictEqual(ra.recu[0].notes, 1, 'avec la note du coach');
+  assert.strictEqual(ra.recu[0].notes, 2, 'avec les notes du coach (Mac et téléphone)');
   const mine = meta.parts.find(p => p.playerId === d.players.find(p => p.riotId === 'secretalmasty#EUW').id);
   const rroot = path.join(DIR, 'joueurA', 'directs');
   const rdir = fs.readdirSync(rroot)[0];

@@ -2359,10 +2359,32 @@ function pageParametres() {
   const tab = state.settingsTab;
   const p = player();
   const tabs = `<div class="tabs"><button class="${tab === 'joueur' ? 'on' : ''}" data-action="stab" data-v="joueur">${icon('user', 16)} ${p ? esc(p.riotId) : 'Joueur'}</button>
-    <button class="${tab === 'general' ? 'on' : ''}" data-action="stab" data-v="general">${icon('settings', 16)} Général</button></div>`;
-  return `<h1>Paramètres</h1><div class="sub">${tab === 'joueur' ? 'Réglages propres à ce joueur. Ils s\'appliquent aussi à son espace.' : 'Réglages de l\'app et modèles utilisés pour les nouveaux joueurs.'}</div>${tabs}
-    ${tab === 'joueur' ? settingsJoueur(p) : settingsGeneral()}`;
+    <button class="${tab === 'general' ? 'on' : ''}" data-action="stab" data-v="general">${icon('settings', 16)} Général</button>
+    <button class="${tab === 'telephone' ? 'on' : ''}" data-action="stab" data-v="telephone">${icon('phone', 16)} Téléphone</button></div>`;
+  const sub = tab === 'joueur' ? 'Réglages propres à ce joueur. Ils s\'appliquent aussi à son espace.' : tab === 'telephone' ? 'Regarde les écrans en direct de tes joueurs et les pros en direct depuis ton iPhone.' : 'Réglages de l\'app et modèles utilisés pour les nouveaux joueurs.';
+  return `<h1>Paramètres</h1><div class="sub">${sub}</div>${tabs}
+    ${tab === 'joueur' ? settingsJoueur(p) : tab === 'telephone' ? settingsTelephone() : settingsGeneral()}`;
 }
+
+// app mobile du coach (1.6.86) : relier un iPhone par un code (et son QR code), voir les téléphones reliés, les délier
+function settingsTelephone() {
+  const pc = state.phoneCode && state.phoneCode.until > Date.now() ? state.phoneCode : null;
+  const phones = state.phones || [];
+  const when = t => (t ? new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+  return `<section class="card ph-card">
+    <div class="ph-head"><span class="tr-ico" style="--c:#c3ec7f">${icon('phone', 18)}</span><div><b>Coaching LoL sur ton iPhone</b><span>Les écrans en direct de tes joueurs (son, mosaïque, notes, replay) et les pros en direct. Le téléphone a son propre accès, limité à regarder : ni ton code ni ta clé Riot n'y vont.</span></div>
+      <button class="btn primary" data-action="phone-code">${icon('phone', 15)} ${pc ? 'Nouveau code' : 'Relier un iPhone'}</button></div>
+    ${pc ? `<div class="ph-pair"><div class="ph-qr">${pc.qr}</div>
+      <div class="ph-steps"><div class="ph-code">${esc(pc.code)}</div><span class="muted small">Valable jusqu'à ${new Date(pc.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · 3 téléphones au plus</span>
+        <ol><li><b>Scanne le QR code</b> avec l'appareil photo de l'iPhone : Safari ouvre Coaching LoL (ou va sur <span class="ph-url">${esc(pc.site.replace(/^https:\/\//, ''))}</span>).</li>
+          <li><b>Ajoute-la à l'écran d'accueil</b> : Partager › « Sur l'écran d'accueil ».</li>
+          <li><b>Ouvre-la depuis son icône</b> et tape ce code : elle est reliée.</li></ol></div></div>` : ''}
+    ${phones.length ? `<div class="ph-list">${phones.map(p => `<div class="ph-row"><span class="ph-ico">${icon('phone', 16)}</span><div><b>${esc(p.label || 'iPhone')}</b><span class="muted small">Relié le ${esc(when(p.createdAt))}${p.seenAt ? ' · vu le ' + esc(when(p.seenAt)) : ''}</span></div><button class="btn" data-action="phone-revoke" data-id="${esc(p.id)}">Délier</button></div>`).join('')}</div>`
+      : `<p class="muted small" style="margin:14px 0 0">${state.phones ? 'Aucun téléphone relié.' : 'Chargement…'}</p>`}
+    <div class="pov-note" style="margin-top:12px">${icon('info', 14)} En Wi-Fi, l'image passe sans souci ; en 4G, certaines connexions ne passent pas. Les pros en direct ne s'affichent sur le téléphone que si cette app est ouverte. Un seul endroit regarde un joueur à la fois : l'ouvrir sur le téléphone le coupe ici.</div>
+  </section>`;
+}
+async function loadPhones() { const r = await window.api.phoneList(); state.phones = (r && r.phones) || []; if (state.page === 'parametres') render(); }
 
 function roleDefault(k, role) {
   const o = D().settings.objectives[k];
@@ -3485,7 +3507,9 @@ document.addEventListener('click', async e => {
     case 'gen-code': { const r = await window.api.newCode(); if (r.ok) $('#code-input').value = r.code; break; }
     case 'toggle-code': state.showCodes[id] = !state.showCodes[id]; render(); break;
     case 'close-modal': closeModal(); break;
-    case 'stab': state.settingsTab = el.dataset.v; render(); break;
+    case 'stab': state.settingsTab = el.dataset.v; render(); if (el.dataset.v === 'telephone') loadPhones(); break;
+    case 'phone-code': { const r = await window.api.phoneCode(); if (r && r.ok) { state.phoneCode = r; render(); loadPhones(); } else apply(r); break; }
+    case 'phone-revoke': { const r = await window.api.phoneRevoke(el.dataset.id); if (r && r.phones) state.phones = r.phones; apply(r); break; }
     case 'gen-pcode': { const r = await window.api.newCode(); if (r.ok) $('#pcode').value = r.code; break; }
     case 'save-pcode': if (p) apply(await window.api.savePlayer({ id: p.id, code: $('#pcode').value.trim() }), 'Code enregistré. Donne-le à ' + gameName(p) + '.'); break;
     case 'reset-objectives': if (p && confirm('Revenir aux objectifs du rôle pour ce joueur ?')) apply(await window.api.savePlayer({ id: p.id, objectives: {} }), 'Objectifs du rôle rétablis.'); break;

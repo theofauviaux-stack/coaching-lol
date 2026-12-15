@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Coaching LoL mobile (1.6.86) : web app du coach sur iPhone, à ajouter à l'écran d'accueil -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Coaching LoL">
+<meta name="theme-color" content="#0f1214">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https://ddragon.leagueoflegends.com; media-src 'self' blob:; connect-src 'self' https://*.supabase.co https://ddragon.leagueoflegends.com http://127.0.0.1:* http://localhost:*; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Coaching LoL</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="teams.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

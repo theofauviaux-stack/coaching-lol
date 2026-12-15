@@ -225,12 +225,12 @@ async function start(audio, mic) {
   preferH264(tr);
   const at = stream.getAudioTracks()[0];
   if (at) { try { at.contentHint = 'music'; } catch (e) { /* ignoré */ } pc.addTransceiver(at, { direction: 'sendonly', streams: [stream] }); }
-  pc.onicecandidate = e => { if (e.candidate) window.pov.signal('ice', e.candidate.toJSON()); };
+  pc.onicecandidate = e => { if (e.candidate) window.pov.signal('ice', Object.assign(e.candidate.toJSON(), { v: cfg.viewer || 'mac' })); };
   pc.onconnectionstatechange = () => log(pc ? pc.connectionState : 'closed');
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
   await setQuality(level);
-  window.pov.signal('offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
+  window.pov.signal('offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp, v: cfg.viewer || 'mac' });
   statT = setInterval(stats, 3000);
   watchImage();
   log('offering', cap.why ? 'son : ' + cap.why : '');
@@ -238,9 +238,12 @@ async function start(audio, mic) {
 
 window.pov.onInit(c => { cfg = Object.assign({}, c); });
 window.pov.onGame && window.pov.onGame(g => send({ type: 'clock', t: g.t, at: Date.now() }));
+const forOther = m => ['answer', 'ice'].includes(m.kind) && ((m.data && m.data.v) || 'mac') !== (cfg.viewer || 'mac');
 window.pov.onSignal(async m => {
   try {
+    if (forOther(m)) return; // réponse d'un spectateur qui n'a plus la main (1.6.86)
     if (m.kind === 'watch') {
+      cfg.viewer = String((m.data && m.data.v) || 'mac');
       if (m.sourceId) { cfg.sourceId = m.sourceId; cfg.srcKind = m.srcKind || (String(m.sourceId).startsWith('window') ? 'window' : 'screen'); }
       cfg.audio = !!m.audio; cfg.mic = !!m.mic; cfg.forceBlack = !!m.forceBlack;
       triedScreen = false; triedVp8 = false; warned = false;

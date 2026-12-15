@@ -9,6 +9,17 @@ Application privée (Mac et Windows) de suivi de coaching League of Legends.
 - Tableau de bord interactif (survol des points = détail de la partie, clic = panneau de détail), forme récente, objectifs, champions, adversaires.
 - Séances de coaching avec indicateur suivi : moyenne avant et depuis la séance, cible, courbe partie par partie.
 
+## 1.6.86 : l'app mobile du coach (iPhone)
+
+- **Web app** dans `mobile/`, publiée sur GitHub Pages (`.github/workflows/pages.yml`, site construit par `tools/build-mobile.js`) : https://theofauviaux-stack.github.io/coaching-lol/
+  - écrans en direct des joueurs (son, mosaïque des joueurs d'une même partie, Moment / notes au chrono, replay 30 s, qualité économie) ;
+  - pros en direct (envoyés par l'app Mac, avec le lien de leur stream).
+- **Relier un téléphone** : app Mac › Paramètres › Téléphone. Code de 8 caractères et QR code, valable 15 min, 3 téléphones au plus.
+  - Le téléphone tire son propre jeton et n'en envoie que le haché. Il ne peut que regarder ; on le délie depuis le Mac ou depuis le téléphone.
+  - Serveur : `supabase/mobile.sql`.
+- **Un spectateur à la fois** : la mise en relation est étiquetée (`v` : « mac » ou « tel-… »). Le dernier qui demande prend la main ; l'autre affiche « regardé ailleurs » sans reprendre la main tout seul. Les joueurs doivent être en 1.6.86 pour être regardés depuis le téléphone.
+- Les notes prises sur le téléphone sont reprises par l'app Mac (toutes les 30 s), rangées avec les siennes, enregistrées avec la partie et envoyées au joueur.
+
 ## 1.6.85 : la voix du joueur
 
 - Le son de l'ordinateur ne contient pas la voix du joueur : seulement ce qu'il entend (le jeu, ses mates sur Discord). Nouvel accord **« Partager aussi ta voix (ton micro) »**. Le micro est mélangé au son de l'ordinateur, ou envoyé seul. Avertissement : le coach l'entend même s'il est muet sur Discord. « Tout activer » l'inclut.

@@ -172,6 +172,7 @@ function newPc(t) {
   const pc = new RTCPeerConnection(window.POV_RTC);
   t.pc = pc;
   pc.onicecandidate = e => { if (e.candidate) window.pov.signal('ice', e.candidate.toJSON(), t.id); };
+  t.taken = false;
   pc.ontrack = e => {
     if (!t.stream) { t.stream = e.streams[0] || new MediaStream(); t.v.srcObject = t.stream; }
     if (!t.stream.getTracks().includes(e.track)) t.stream.addTrack(e.track);
@@ -241,6 +242,8 @@ window.pov.onSignal(async m => {
   const t = S.tiles.get(m.playerId);
   if (!t) return;
   try {
+    // pour le téléphone du coach (1.6.86) : pas pour cette fenêtre
+    if (['offer', 'ice'].includes(m.kind) && m.data && m.data.v && m.data.v !== 'mac') return;
     if (m.kind === 'offer') {
       t.cut = false;
       const pc = newPc(t);
@@ -256,6 +259,13 @@ window.pov.onSignal(async m => {
     } else if (m.kind === 'state' && m.data) {
       const s = m.data.s;
       if (s === 'ended' && t.cut) return;
+      if (s === 'taken' && m.data.v === 'mac') { // le coach le regarde maintenant sur son téléphone
+        t.cut = true; t.taken = true; clearTimeout(t.retryT); stopRecTile(t); if (t.pc) t.pc.close(); t.connected = false; tileLive(t, false);
+        window.pov.state('taken', '', t.id);
+        tileMsg(t, 'Tu le regardes sur ton téléphone.', 'Ferme son écran ici puis rouvre-le pour reprendre la main sur ton Mac.');
+        applyLayout(); return;
+      }
+      if (s === 'taken') return;
       if (['stopped', 'ended'].includes(s)) { stopRecTile(t); if (t.buf) { t.buf.stop(); t.buf = null; } if (t.pc) t.pc.close(); t.connected = false; }
       if (s === 'stopped') { t.cut = true; tileLive(t, false); tileMsg(t, 'Le joueur a coupé le partage.', 'Il peut le remettre depuis sa page Séances.'); }
       if (s === 'ended') { tileLive(t, false); tileMsg(t, 'Partie terminée.', 'Son écran reviendra ici à sa prochaine partie partagée.'); }

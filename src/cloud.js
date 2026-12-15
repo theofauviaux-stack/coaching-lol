@@ -30,7 +30,8 @@ const ERREURS = {
   partie_invalide: 'Partie illisible : elle n\'a pas pu être envoyée.',
   journal_invalide: 'Journal du tournage illisible.',
   progression_invalide: 'Progression du cours illisible : elle n\'a pas pu être enregistrée.',
-  trop_de_parties: 'Trop de parties personnalisées en attente : ton coach doit d\'abord ouvrir son app pour les reprendre.'
+  trop_de_parties: 'Trop de parties personnalisées en attente : ton coach doit d\'abord ouvrir son app pour les reprendre.',
+  trop_de_telephones: '8 téléphones déjà reliés : délie-en un d\'abord.'
 };
 
 // Adresse du projet et clé publique : publiques par conception (les tables sont fermées, seules
@@ -127,6 +128,11 @@ class CloudClient {
   povSend(token, sid, kind, data) { return this.rpc('pov_send', { p_token: token, p_sid: sid, p_kind: kind, p_data: data }); }
   povRecv(token, sid, after) { return this.rpc('pov_recv', { p_token: token, p_sid: sid, p_after: after || 0 }); }
   coachPovList(key) { return this.rpc('coach_pov_list', { p_key: key }); }
+  // app mobile du coach (mobile.sql, 1.6.86) : relier un téléphone, la liste, délier, ses notes
+  coachPhoneCode(key, codeHash) { return this.rpc('coach_phone_code', { p_key: key, p_code_hash: codeHash }); }
+  coachPhoneList(key) { return this.rpc('coach_phone_list', { p_key: key }); }
+  coachPhoneRevoke(key, id) { return this.rpc('coach_phone_revoke', { p_key: key, p_id: id }); }
+  coachPhoneNotes(key, after) { return this.rpc('coach_phone_notes', { p_key: key, p_after: after || 0 }); }
   coachPovSend(key, player, sid, kind, data) { return this.rpc('coach_pov_send', { p_key: key, p_player: player, p_sid: sid, p_kind: kind, p_data: data }); }
   coachPovRecv(key, player, sid, after) { return this.rpc('coach_pov_recv', { p_key: key, p_player: player, p_sid: sid, p_after: after || 0 }); }
   // transfert direct des parties enregistrées (1.6.78) : mise en relation seulement, les vidéos passent d'ordinateur à ordinateur

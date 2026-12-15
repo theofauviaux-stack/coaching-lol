@@ -192,8 +192,14 @@ async function watchPov() {
     const r = await cloud.povRecv(session.token, pov.sid, pov.after);
     for (const m of (r && r.messages) || []) {
       pov.after = Math.max(pov.after, m.id);
+      // spectateur (1.6.86) : l'app Mac du coach (« mac », ou rien pour les anciennes versions) ou son téléphone
+      // (« tel-… ») ; un seul à la fois : le dernier qui demande prend la main, le précédent est prévenu
+      const vid = String((m.data && m.data.v) || 'mac').slice(0, 40);
+      if (m.kind === 'bye' && vid !== (pov.viewer || 'mac')) continue;
       if (m.kind === 'watch') {
-        if (pov.stopped) { await povSay('state', { s: 'stopped' }); continue; }
+        if (pov.stopped) { await povSay('state', { s: 'stopped', v: vid }); continue; }
+        if (pov.watched && pov.viewer && pov.viewer !== vid) await povSay('state', { s: 'taken', v: pov.viewer, by: vid }).catch(() => {});
+        pov.viewer = vid;
         pov.fastUntil = Date.now() + 60e3;
         if (povPerm() !== 'granted' && process.platform === 'darwin') { await povSay('state', { s: 'noperm' }); pov.err = 'noperm'; refreshView(); continue; }
         const w = await povSender();
@@ -283,7 +289,7 @@ function povAddTile(x) {
   (async () => {
     await viewer.readyP;
     if (v.stopped) return;
-    try { await cloud.coachPovSend(getPushToken(), x.playerId, v.sid, 'watch', { at: Date.now() }); } catch (e) { /* nouvel essai par le joueur */ }
+    try { await cloud.coachPovSend(getPushToken(), x.playerId, v.sid, 'watch', { at: Date.now(), v: 'mac' }); } catch (e) { /* nouvel essai par le joueur */ }
     const tick = async () => {
       if (v.stopped || !viewer.win || viewer.win.isDestroyed()) return;
       if (!v.busy) {
@@ -323,7 +329,7 @@ ipcMain.on('pov:out', (e, m) => {
   }
   if (!fromViewer(e)) return;
   const v = viewer.tiles.get(m.playerId);
-  if (v && ['answer', 'ice'].includes(m.kind)) { v.fastUntil = Date.now() + 60e3; cloud.coachPovSend(getPushToken(), v.playerId, v.sid, m.kind, m.data).catch(() => {}); }
+  if (v && ['answer', 'ice'].includes(m.kind)) { v.fastUntil = Date.now() + 60e3; cloud.coachPovSend(getPushToken(), v.playerId, v.sid, m.kind, Object.assign({}, m.data, { v: 'mac' })).catch(() => {}); }
 });
 ipcMain.on('pov:state', (e, st) => {
   if (!st) return;
@@ -340,10 +346,12 @@ ipcMain.on('pov:state', (e, st) => {
   const v = viewer.tiles.get(st.playerId);
   if (!v) return;
   if (st.s === 'frames') { try { v.frames = JSON.parse(st.detail); } catch (x) { /* ignoré */ } } else v.state = st.s;
+  if (st.s === 'taken') v.taken = true; // regardé depuis le téléphone (1.6.86)
   // liaison perdue : on redemande son écran (son app relance l'envoi), au plus toutes les 20 s
   if (st.s === 'retry' && Date.now() - (v.retryAt || 0) > (FAST ? 3000 : 20e3)) {
     v.retryAt = Date.now(); v.fastUntil = Date.now() + 60e3;
-    cloud.coachPovSend(getPushToken(), v.playerId, v.sid, 'watch', { at: Date.now(), retry: true }).catch(() => {});
+    if (v.taken) return; // regardé depuis le téléphone : l'app Mac ne reprend pas la main toute seule
+    cloud.coachPovSend(getPushToken(), v.playerId, v.sid, 'watch', { at: Date.now(), retry: true, v: 'mac' }).catch(() => {});
   }
 });
 ipcMain.on('pov:close-tile', (e, id) => {
@@ -376,6 +384,57 @@ function withLiveNotes(playerId, matchId, m) {
   }
   return m;
 }
+// app mobile du coach (1.6.86) : notes prises sur le téléphone pendant un direct, rangées avec celles du Mac
+let phoneNotesBusy = false;
+async function pullPhoneNotes() {
+  if (!cloud || !isCoachMachine() || phoneNotesBusy || !getPushToken()) return;
+  phoneNotesBusy = true;
+  try {
+    const r = await cloud.coachPhoneNotes(getPushToken(), store.data.phoneNotesAfter || 0);
+    const list = (r && r.notes) || [];
+    if (!list.length) return;
+    store.data.povNotes = store.data.povNotes || {};
+    const games = new Set();
+    for (const n of list) {
+      store.data.phoneNotesAfter = Math.max(store.data.phoneNotesAfter || 0, Number(n.id) || 0);
+      const gid = String(n.gameId || ''), text = String(n.text || '').trim().slice(0, 400);
+      if (!gid || !text || gid === 'inconnue') continue;
+      const G = store.data.povNotes[gid] || (store.data.povNotes[gid] = { date: Date.now(), notes: [] });
+      const id = 'tel-' + n.id;
+      if (G.notes.some(x => x.id === id)) continue;
+      G.notes.push({ id, t: Math.max(0, Number(n.t) || 0), approx: !!n.approx, text, playerId: n.playerId ? String(n.playerId) : null, at: Date.parse(n.at) || Date.now(), phone: true });
+      G.notes.sort((a, b) => a.t - b.t);
+      games.add(gid);
+    }
+    store.save();
+    for (const gid of games) vodSyncNotes(gid);
+    if (games.size) { setTimeout(pushMoments, FAST ? 300 : 3000); povPushPlayers(); refreshView(); }
+  } catch (e) { /* hors ligne : au prochain tour */ } finally { phoneNotesBusy = false; }
+}
+// relier un téléphone : code de 8 caractères (sans 0/O ni 1/I), valable 15 min, et son QR code (adresse de la web app)
+const MOBILE_URL = process.env.COACHING_LOL_MOBILE_URL || 'https://theofauviaux-stack.github.io/coaching-lol/';
+const PHONE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+async function phoneCode() {
+  if (!cloud || !isCoachMachine() || !getPushToken()) return { ok: false, message: 'Réservé à l\'app du coach, reliée au serveur.' };
+  const b = crypto.randomBytes(8);
+  const raw = [...b].map(x => PHONE_ABC[x % PHONE_ABC.length]).join('');
+  const r = await cloud.coachPhoneCode(getPushToken(), crypto.createHash('sha256').update(raw).digest('hex'));
+  if (r && r.error) return { ok: false, message: r.error };
+  const code = raw.slice(0, 4) + '-' + raw.slice(4);
+  const url = MOBILE_URL + '#code=' + code;
+  const qrGen = require('qrcode-generator');
+  const q = qrGen(0, 'M'); q.addData(url); q.make();
+  const n = q.getModuleCount(), cell = 6, pad = 4, size = (n + pad * 2) * cell;
+  let path = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) path += `M${(x + pad) * cell} ${(y + pad) * cell}h${cell}v${cell}h-${cell}z`;
+  const qr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="220" height="220" role="img" aria-label="QR code pour relier ton iPhone"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#0f1214"/></svg>`;
+  return { ok: true, code, url, site: MOBILE_URL, qr, until: Date.now() + 15 * 60e3 };
+}
+async function phoneList() {
+  if (!cloud || !isCoachMachine() || !getPushToken()) return { ok: true, phones: [] };
+  try { const r = await cloud.coachPhoneList(getPushToken()); return { ok: true, phones: (r && r.phones) || [] }; } catch (e) { return { ok: false, phones: [], message: e.message }; }
+}
+
 ipcMain.handle('pov:note', (e, n) => {
   if (!isCoachMachine() || !n) return { ok: false, message: 'Réservé au coach.' };
   const gid = String(n.gameId || ''), text = String(n.text || '').trim().slice(0, 400);
@@ -896,7 +955,10 @@ function pushProsLive() {
     proLivePushT = null;
     proLivePushAt = Date.now();
     const v = proLive.view();
-    const data = { at: v.at, n: v.n, regions: v.regions, games: v.games.slice(0, 30) };
+    // 1.6.86 : avec les pros en live sur Twitch (leur chaîne), pour le bouton « Voir son stream » du téléphone
+    let live = [];
+    try { live = (((streams && streams.view()) || {}).live || []).map(s => ({ id: s.id, login: s.login })).filter(s => s.id && s.login).slice(0, 60); } catch (e) { live = []; }
+    const data = { at: v.at, n: v.n, regions: v.regions, games: v.games.slice(0, 30), live };
     const items = store.data.players.map(p => ({ playerId: p.id, matchId: PROS_LIVE_ROW, date: Date.now(), data }));
     try { for (let i = 0; i < items.length; i += 40) await cloud.coachMomentsPush(getPushToken(), items.slice(i, i + 40)); } catch (e) { /* prochain changement */ }
   }, wait);
@@ -4141,6 +4203,15 @@ function registerIpc() {
   handle('pov:open-game', id => povOpen(String(id || ''), { all: true }));
   // passer le jeu en « Sans bordure » (game.cfg, copie de sauvegarde à côté) : seulement hors partie, sinon le jeu
   // réécrit son fichier en quittant ; pendant une partie, c'est Échap › Vidéo › Mode fenêtre (immédiat)
+  // app mobile du coach (1.6.86) : relier un téléphone (code + QR), la liste, délier
+  handle('phone:code', () => phoneCode());
+  handle('phone:list', () => phoneList());
+  handle('phone:revoke', async id => {
+    if (!cloud || !isCoachMachine() || !getPushToken()) return { ok: false, message: 'Réservé au coach.' };
+    const r = await cloud.coachPhoneRevoke(getPushToken(), String(id || ''));
+    if (r && r.error) return { ok: false, message: r.error };
+    return Object.assign(await phoneList(), { message: 'Téléphone délié : il ne voit plus rien.' });
+  });
   handle('pov:borderless', async () => {
     const f = lolGameCfg();
     if (!f || !fs.existsSync(f)) throw new Error('Réglages du jeu introuvables : dans LoL, Échap › Vidéo › Mode fenêtre › Sans bordure.');
@@ -4406,6 +4477,7 @@ app.whenReady().then(async () => {
         setInterval(pollPovList, 1500);
         setInterval(pollVodXfers, 1500);
         setInterval(pollVodMine, 1500);
+        setInterval(pullPhoneNotes, 1500);
         setInterval(watchChampSelect, 700);
         setInterval(scanGameLogs, 3000);
         setInterval(purgeClips, 3000);
@@ -4441,6 +4513,7 @@ app.whenReady().then(async () => {
     setInterval(watchPov, FAST ? 300 : 1000); // écran du joueur en direct (1.6.77), parties personnalisées
     setInterval(pollPovList, FAST ? 1500 : 15 * 1000); setTimeout(pollPovList, 3000);
     setInterval(pollVodXfers, 15 * 1000); setTimeout(pollVodXfers, 5000); // envois des parties enregistrées (coach)
+    setInterval(pullPhoneNotes, 30 * 1000); setTimeout(pullPhoneNotes, 8000); // notes prises sur le téléphone (1.6.86)
     setInterval(pollVodMine, 30 * 1000); setTimeout(pollVodMine, 6000); // vidéos proposées par le coach (joueur)
     setInterval(watchChampSelect, FAST ? 700 : 2000); // sélection des champions : picks, builds et runes en direct
     startStreams(); // streams des pros en live

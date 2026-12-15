@@ -9,6 +9,12 @@ const SIG = {
   coach_push: { p_key: 'text', p: 'jsonb' },
   // écran du joueur en direct (pov.sql)
   pov_set: { p_token: 'text', p: 'jsonb' }, pov_send: { p_token: 'text', p_sid: 'text', p_kind: 'text', p_data: 'jsonb' }, pov_recv: { p_token: 'text', p_sid: 'text', p_after: 'bigint' },
+  // app mobile du coach (mobile.sql, 1.6.86)
+  coach_phone_code: { p_key: 'text', p_code_hash: 'text' }, coach_phone_list: { p_key: 'text' }, coach_phone_revoke: { p_key: 'text', p_id: 'uuid' }, coach_phone_notes: { p_key: 'text', p_after: 'bigint' },
+  phone_pair: { p_code: 'text', p_token_hash: 'text', p_label: 'text' }, phone_hello: { p_token: 'text' }, phone_unpair: { p_token: 'text' },
+  phone_pov_list: { p_token: 'text' }, phone_pov_send: { p_token: 'text', p_player: 'text', p_sid: 'text', p_kind: 'text', p_data: 'jsonb' },
+  phone_pov_recv: { p_token: 'text', p_player: 'text', p_sid: 'text', p_after: 'bigint' }, phone_pros_live: { p_token: 'text' },
+  phone_note_add: { p_token: 'text', p_player: 'text', p_game: 'text', p_t: 'real', p_approx: 'boolean', p_text: 'text' },
   coach_pov_list: { p_key: 'text' }, coach_vod_offer: { p_key: 'text', p_player: 'text', p_meta: 'jsonb' }, coach_vod_list: { p_key: 'text' }, coach_vod_cancel: { p_key: 'text', p_id: 'bigint' },
   coach_vod_send: { p_key: 'text', p_id: 'bigint', p_kind: 'text', p_data: 'jsonb' }, coach_vod_recv: { p_key: 'text', p_id: 'bigint', p_after: 'bigint' },
   vod_mine: { p_token: 'text' }, vod_set: { p_token: 'text', p_id: 'bigint', p_status: 'text', p_progress: 'real' }, vod_send: { p_token: 'text', p_id: 'bigint', p_kind: 'text', p_data: 'jsonb' }, vod_recv: { p_token: 'text', p_id: 'bigint', p_after: 'bigint' }, coach_pov_send: { p_key: 'text', p_player: 'text', p_sid: 'text', p_kind: 'text', p_data: 'jsonb' }, coach_pov_recv: { p_key: 'text', p_player: 'text', p_sid: 'text', p_after: 'bigint' },
@@ -47,7 +53,7 @@ async function prepareDb(db, { twice = false } = {}) {
   await db.exec(`create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
                  grant usage on schema public to anon, authenticated, service_role;`);
   await db.exec(STORAGE_SQL);
-  for (const f of ['schema.sql', 'analyses.sql', 'personnalisees.sql', 'journaux.sql', 'cours.sql', 'pov.sql', 'vod.sql']) {
+  for (const f of ['schema.sql', 'analyses.sql', 'personnalisees.sql', 'journaux.sql', 'cours.sql', 'pov.sql', 'vod.sql', 'mobile.sql']) {
     const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', f), 'utf8');
     await db.exec(sql);
     if (twice) await db.exec(sql); // relançable
@@ -94,6 +100,11 @@ async function startFake() {
   const hits = { uploads: 0, downloads: 0, deletes: 0 };
   let queue = Promise.resolve(); // une requête à la fois (PGlite n'a qu'une connexion)
   const server = http.createServer((req, res) => {
+    // la web app du téléphone (1.6.86) appelle depuis une autre origine, comme le vrai Supabase le permet
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'apikey, authorization, content-type, x-client-info');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     const chunks = [];
     req.on('data', c => { chunks.push(c); });
     req.on('end', () => {
